@@ -59,6 +59,9 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
     from session_client import study
 
     check(len(args) >= 2, "放样 JSON/文件/-，用 帮助 放样 查看编辑和出图选项")
+    if args[1] == "--快览" and generated is None:
+        check(len(args) >= 3 and not args[2].startswith("--"), "loft --quick recipe.json")
+        args = [args[0], args[2], args[1], *args[3:]]
     raw = read_recipe(args[1]) if generated is None else None
     previous = name = focus = mode = None
     shade = None
@@ -66,6 +69,8 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
     exposure_value = fill = None
     views = None
     extras = []
+    quick = False
+    size = dest = policy = sample_count = None
     edits = []
     flags = args[2:]
     indexed = "--索引" in flags
@@ -112,6 +117,24 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
         elif flag == "--曝光":
             check(exposure_value is None, "曝光重复")
             exposure_value = float(take(1)[0])
+        elif flag == "--快览":
+            check(not quick, "--quick 重复")
+            quick = True
+        elif flag == "--定尺寸":
+            check(size is None, "--size 重复")
+            size = list(map(int, take(2)))
+        elif flag == "--输出":
+            check(dest is None, "--output 重复")
+            from fast_preview import destination
+            dest = destination(take(1)[0])
+        elif flag == "--渲染设备":
+            check(policy is None, "--device 重复")
+            policy = take(1)[0]
+            check(policy in ("hybrid", "cpu"), "--device hybrid 或 cpu")
+        elif flag == "--渲染采样":
+            check(sample_count is None, "--samples 重复")
+            sample_count = int(take(1)[0])
+            check(1 <= sample_count <= 4096, "--samples 范围 1–4096")
         elif flag == "--视角":
             check(views is None, "视角重复")
             views = read_recipe(take(1)[0])
@@ -168,6 +191,15 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
                 radii = []
                 while flags and not flags[0].startswith("--"):
                     radii.append(float(flags.pop(0)))
+    if quick:
+        check(mode in (None, "出图") and not focus and shade in (None, "灰模")
+              and exposure_value is None and fill is None and policy is None and sample_count is None,
+              "--quick 仅支持全件预览。材质、灯光、局部机位和采样选项请用 --render")
+        from fast_preview import settings
+        quick_settings = settings(views, size, shade == "灰模")
+        mode = "出图"
+    check(quick or (size is None and dest is None), "--size 和 --output 只用于 --quick")
+    check((policy is None and sample_count is None) or mode == "出图", "--device 和 --samples 只用于 --render")
     check(not options or mode in ("深度", "曲率", "总览"), "测量选项需要 --深度、--连续、--曲率或 --总览")
     check(
         previous is None or mode in ("出图", "回装", "深度", "曲率", "总览"),
@@ -252,9 +284,17 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
         from morpheion_core.routes import overview_options
 
         mode = dict(部件=name, 总览=overview_options(options))
-    if focus or shade or exposure_value is not None or views is not None or fill is not None:
-        mode = dict(局部=focus, 部件=name, 着色=shade, 视角=views, 曝光=exposure_value or 0,补光=fill or 0)
-    result,info=study(raw,mode,quiet,previous)
+    if quick:
+        mode = {"quick_preview": quick_settings}
+    elif mode == "出图" and any(x is not None for x in (focus, shade, exposure_value, views, fill, policy, sample_count)):
+        mode = dict(局部=focus, 部件=name, 着色=shade, 视角=views, 曝光=exposure_value or 0, 补光=fill or 0,
+                    render_policy=policy or "hybrid", render_samples=sample_count)
+    result, info = study(raw, mode, quiet, previous)
+    if quick:
+        if dest:
+            from fast_preview import export_preview
+            export_preview(result, dest)
+        return dict(**info, **result), 2 if result.get("提示") or result["clipped"] else 0
     if "总览" in result:
         from overview import report_chart
 

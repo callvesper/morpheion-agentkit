@@ -46,6 +46,9 @@ def reason(error):
 def _measurements(op, data):
     """Keep counts only. User-selected dimension names and object IDs never enter the log."""
     metrics = {}
+    if data.get("preview_only") is True and data.get("renderer") == "cpu_raster":
+        metrics["quick_views"] = len(data.get("images", []))
+        metrics["raster_ms"] = round(1000 * data.get("preview_seconds", 0))
     if op == "plan":
         if "entries" in data:
             metrics["planned_checks"] = len(data["entries"])

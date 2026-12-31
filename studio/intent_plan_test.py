@@ -22,7 +22,16 @@ def plan(doc, *extra):
 class IntentPlan(unittest.TestCase):
     def test_catalog_and_paging(self):
         page = lambda *args: query("help", "--capabilities", *args, "--verbose")
-        rows = page("--limit", "100")["entries"]
+        rows = []
+        offset = 0
+        while offset is not None:
+            chunk = page("--limit", "100", "--offset", str(offset))
+            rows.extend(chunk["entries"])
+            offset = chunk["next_offset"]
+            if offset is not None:
+                self.assertEqual(offset, len(rows))
+                self.assertTrue(chunk["entries"])
+        self.assertEqual(len(rows), len(KEYS))
         self.assertEqual({r["tool"] for r in rows}, set(KEYS))
         self.assertNotIn("__utf8_", json.dumps(rows))
         self.assertEqual(page("--offset", "3", "--limit", "2")["entries"], rows[3:5])

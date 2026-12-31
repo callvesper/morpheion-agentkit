@@ -7,6 +7,7 @@ from command_catalog import COMMANDS, GROUPS, SESSION, TESTS, checks, guide, ove
 from morpheion_core.core import check
 
 FLAGS = pairs("""
+    quick:快览 device:渲染设备 samples:渲染采样
     resume:续测 log:日志 days:天数 isolated:独立进程 status:后台状态 stop:停试修
     numeric:数值 visual:观感 rank:排序
     coupled:双轴 sparse:稀疏 envelope:包络 audit:分区验收 balance:受力

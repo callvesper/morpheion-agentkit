@@ -245,6 +245,8 @@ TOOLS = {
 
 # Specialized inputs that cannot be substituted for the default template.
 MODES = {
+    "views --quick": Tool("工程 CPU 多角度快览", "model.blend --output output-dir", "查看轮廓与遮挡，材质和透明另验", words="快渲 无显卡"),
+    "loft --quick": Tool("放样 CPU 多角度快览", "recipe.json --output output-dir", "核对形体，正式光影用 --render", words="快渲 无显卡"),
     "inspect --delivery": Tool("冷开验收工程尺寸与拓扑", "input.blend --spec spec.json", "核对实际场景单位、世界坐标、量测范围和偏差", words="交付 单位 尺寸精度"),
     "preview --fit": Tool("原网锚点试修", "job.json output-dir", "同站复测邻环、反例和归零，另查装配"),
     "preview --rank": Tool(

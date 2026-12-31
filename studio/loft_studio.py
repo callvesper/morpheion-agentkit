@@ -695,9 +695,20 @@ def study(recipe, previous, mode, progress):
     shade = None
     angles = None
     ev = fill = 0
+    policy, sample_count = "hybrid", None
+    quick, reference_mesh = None, None
+    if type(mode) is dict and set(mode) == {"quick_preview"}:
+        from fast_preview import loft_mesh, publish, settings
+        quick = settings(**mode["quick_preview"])
+        mode = "快览"
     if type(mode) is dict:
         from morpheion_core.routes import number, vec
 
+        mode = mode.copy()
+        policy = mode.pop("render_policy", "hybrid")
+        sample_count = mode.pop("render_samples", None)
+        check(policy in ("hybrid", "cpu") and (sample_count is None or
+              (type(sample_count) is int and 1 <= sample_count <= 4096)), "无效的 Cycles 参数")
         check(
             set(mode) - {"补光"} == {"局部", "部件", "着色", "视角", "曝光"}
             and mode["着色"] in (None, "斑马", "原材", "灰模"),
@@ -721,7 +732,7 @@ def study(recipe, previous, mode, progress):
         mode = "出图"
     check(mode not in ("样件", "区域求值") or previous is None, "样件和区域求值不能附带原稿")
     check(
-        bpy.app.background and c.mode == "OBJECT" and mode in ("回装", "出图", "样件", "区域求值"),
+        bpy.app.background and c.mode == "OBJECT" and mode in ("回装", "出图", "样件", "区域求值", "快览"),
         "请在座舱后台回装放样",
     )
     before = snapshot(c)
@@ -730,13 +741,16 @@ def study(recipe, previous, mode, progress):
         if previous is not None:
             with separate(c, previous, transient=mode == "回装") as prior:
                 output["原稿"] = evaluate(c, prior)
+                if quick:
+                    reference_mesh = loft_mesh(prior, previous)
         with separate(c, recipe, transient=mode in ("回装", "区域求值")) as current:
             result = evaluate(c, current, selected or mode == "区域求值", distances=selected is None, outline=outline)
             output.update(result)
-            if mode == "出图":
-                output.update(
-                    picture(current, recipe, previous, progress, closeup, shade, angles, ev, fill=fill)
-                )
+            if quick:
+                output.update(publish(loft_mesh(current, recipe), reference_mesh, quick))
+            elif mode == "出图":
+                output.update(picture(current, recipe, previous, progress, closeup, shade, angles, ev,
+                                      fill=fill, policy=policy, sample_count=sample_count))
             elif mode == "样件":
                 if result["提示"] and any("函数网格" in x for x in current.outputs.values()):
                     output["未写样件"] = "函数件有待复核提示，请先处理接缝、修形或相交"
@@ -1017,7 +1031,8 @@ def stripe_material(group):
     return m
 
 
-def picture(group, recipe, previous, progress, closeup, shade, angles, ev, head=False, fill=0):
+def picture(group, recipe, previous, progress, closeup, shade, angles, ev, head=False, fill=0,
+            *, policy="hybrid", sample_count=None):
     from devices import devices
 
     scene = group.scene
@@ -1032,6 +1047,7 @@ def picture(group, recipe, previous, progress, closeup, shade, angles, ev, head=
         previous,
         dict(
             输出="出图",
+            render_policy=policy, render_samples=sample_count,
             着色=shade,
             视角=angles,
             曝光=ev,
@@ -1066,6 +1082,8 @@ def picture(group, recipe, previous, progress, closeup, shade, angles, ev, head=
         if zebra:
             scene.cycles.samples = 12
             scene.cycles.use_denoising = False
+        if sample_count is not None:
+            scene.cycles.samples = sample_count
         render = scene.render
         render.resolution_percentage = 100
         render.resolution_x = (
@@ -1101,6 +1119,7 @@ def picture(group, recipe, previous, progress, closeup, shade, angles, ev, head=
                 编号=key,
                 机位=camera,
                 逐次设备=[],
+                render_policy=policy, render_samples=scene.cycles.samples,
                 PID=os.getpid(),
                 Blender=bpy.app.version_string,
                 配方=recipe,
@@ -1119,7 +1138,7 @@ def picture(group, recipe, previous, progress, closeup, shade, angles, ev, head=
                         ob.hide_render = k != index
                 dst = Path(stage) / f"take{index}.exr" if prior else png
                 render.filepath = str(dst)
-                active = devices(scene)
+                active = devices(scene, policy)
                 record["逐次设备"].append(dict(帧=index + 1, 设备=active))
                 atomic(folder / "device.json", record)
                 progress("Cycles", "头模测量" if head else "独立放样", index + 1, active)
@@ -1137,7 +1156,8 @@ def picture(group, recipe, previous, progress, closeup, shade, angles, ev, head=
             png.replace(path)
             atomic(status, record)
         brief = {k: v for k, v in camera.items() if k not in ("几何", "试样到机位", "相距米", "单片像素")}
-        return dict(图片=str(path), 记录=str(status), 机位=brief, 设备=active)
+        return dict(图片=str(path), 记录=str(status), 机位=brief, 设备=active,
+                    render_policy=policy, render_samples=scene.cycles.samples)
     finally:
         scene.view_layers[0].material_override = None
         for ob in copies:

@@ -51,7 +51,8 @@ KEYS = (*TOOLS, *MODES)
 GROUP = {key: name for name, ids in GROUPS.items() for key in ids}
 # Public template placeholders. Output directories and --write destinations are not inputs.
 OUTPUTS = {"output-dir", "output.blend", "cuts", "capture"}
-OUTPUT_FILES = {"export": ["blend"], "contact": ["json"], "contact --balance": ["json"],
+OUTPUT_FILES = {"views --quick": ["json", "images"], "loft --quick": ["json", "images"],
+                "export": ["blend"], "contact": ["json"], "contact --balance": ["json"],
                 "sections": ["json", "html"], "preview --fit": ["json", "blend_optional"],
                 "inspect --delivery": ["json"], "dataset render": ["json", "images"]}
 

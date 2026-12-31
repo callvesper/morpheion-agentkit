@@ -143,6 +143,13 @@ try {
   const fresh=await call('morpheion_agentkit_plan',{...qa,intent:{checks,inputs:['input.blend','spec.json']}})
   assert.deepEqual(fresh.current_items.map(r=>r.category),checks.map(r=>r.category))
   const items=['F2','F3','F5']
+  if(process.platform==='linux'){
+    const shot=await resume('morpheion_agentkit_execute',{...qa,items,argv:[
+      'loft','knob.json','--render','--quick','--size','128','160','--output','quick-check']})
+    assert.equal(shot.model_results.preview_only,true)
+    assert.ok(shot.bindings.every(r=>!r.linked && !r.eligible))
+    assert.ok(existsSync('quick-check/view-03.png'))
+  }
   const criteria=['inspect','--delivery','model.blend','--spec','spec.json','--next']
   const part=await resume('morpheion_agentkit_execute',{...qa,items,argv:criteria})
   assert.deepEqual(part.bindings.map(r=>r.eligible),[true,false,false])

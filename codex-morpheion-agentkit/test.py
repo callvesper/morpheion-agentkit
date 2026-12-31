@@ -128,6 +128,11 @@ def check_tools(argv,home,work,root,env):
             saved=call("execute",argv=["export","knob.json","knob.blend","--verify"])["model_results"]
             inspected=call("execute",argv=["inspect","--delivery","knob.blend","--spec","checks.json"])["model_results"]
             assert saved["verified"] and inspected["passed"] and inspected["model_sha256"]==saved["sha256"]
+            if sys.platform.startswith("linux") and shutil.which("g++"):
+                snap = call("execute", argv=["views", "--quick", "knob.blend", "--output", "qa-views",
+                                            "--size", "128", "160"])
+                assert snap["model_results"]["preview_only"] and len(snap["model_results"]["images"]) == 3
+                assert (work/"qa-views/result.json").is_file()
             menu = call("search", capabilities=True, category="topology", input="blend", verbose=True)
             assert menu["entries"][0]["tool"] == "inspect --delivery"
             call("plan", fail=True, checks=[{"category":"delivery", "extra":1}])

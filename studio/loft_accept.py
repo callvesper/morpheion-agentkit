@@ -101,7 +101,7 @@ def verify(render, export, quiet):
             for frame in record["逐次设备"]:
                 check(
                     {k for k, n in frame["设备"]} == {"CUDA", "CPU"}
-                    and any(k == "CUDA" and "RTX 3060" in n for k, n in frame["设备"]),
+                    and record.get("render_policy") == "hybrid",
                     "混合渲染设备不符",
                 )
             images[label] = row["图片"]

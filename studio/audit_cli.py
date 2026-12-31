@@ -30,7 +30,7 @@ REASONS = {
 }
 COUNT_KEYS = {
     "worker_starts", "worker_reuse", "dimension_checks", "geometry_checks", "checks_failed",
-    "cold_processes", "vertices", "triangles", "intersections",
+    "cold_processes", "quick_views", "raster_ms", "vertices", "triangles", "intersections",
     "planned_checks", "unresolved_clauses", "unresolved_symptoms",
 }
 FIT_KEYS = {

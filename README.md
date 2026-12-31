@@ -124,6 +124,10 @@ flowchart TD
 4. [`inspect --delivery`](studio/delivery_check.md) 按规格验收工程。示例要求高 34 mm、底径 20 mm，并检查拓扑和依赖。查看 `passed` 和 `issues`。换模型时应按设计修改规格。
 5. `stop` 关闭当前运行环境的放样后台。Linux 下首次求值才启动 Blender，后续命令可复用同一后台。不同 PID 命名空间独立运行。详见[运行与隔离](studio/INTEGRATION.md#后台生命周期)。
 
+### 在没有显卡的 Linux 环境看三视图
+
+安装 g++ 后，运行 `./studio/cli views --quick knob.blend --output knob-views`，可以直接查看上面工程的正面、斜面和侧面。迭代配方时可用 `./studio/cli loft studio/samples/knob.json --quick`。两种快览都无需 CUDA 和 EGL。查看[快览与 Cycles 选项](studio/fast_preview.md)，了解如何同机位比较、调整采样或显式选用 CPU。
+
 <details>
 <summary>在 Linux 上复现手镯与吊坠的参数对照</summary>
 
