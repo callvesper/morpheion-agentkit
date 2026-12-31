@@ -1,0 +1,419 @@
+"""Short content-bound history for named, non-destructive sculpt edits on one independent surface."""
+
+import copy
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+
+from morpheion_agentkit.core import check
+from storage import sha
+from loft_payload import publish, read
+from storage import atomic, digest
+from region_cli import evaluate, independent
+from session_client import CACHE
+from morpheion_agentkit.atelier import change, component
+from morpheion_agentkit.auricle import SITES, adjust, parameters
+from morpheion_agentkit.loft import build
+from morpheion_agentkit.routes import number
+from morpheion_agentkit.sculpt import anchor, frame, locked_weight, readings
+
+INDEX = CACHE / "sculpts"
+D = Path(__file__).resolve().parent
+
+
+def revision():
+    return digest(
+        [
+            sha(D / "morpheion_agentkit" / (m + ".py"))
+            for m in (
+                "sculpt",
+                "inspect_surface",
+                "surface_brush",
+                "recheck",
+                "surface",
+                "auricle",
+                "continuity",
+                "footforms",
+                "projection",
+                "region",
+                "counterpart",
+                "core",
+                "forms",
+                "function_mesh",
+                "atelier",
+                "loft",
+                "routes",
+            )
+        ]
+    )
+
+
+def record(raw, parent=None):
+    data = dict(配方=publish(raw).stem, 上一步=parent, 算法=revision())
+    key = "D" + digest(data)[:20]
+    check(not INDEX.is_symlink(), "拒绝雕刻索引目录链接")
+    INDEX.mkdir(exist_ok=True, parents=True)
+    atomic(INDEX / (key + ".json"), data)
+    return key
+
+
+def recall(key):
+    check(type(key) is str and re.fullmatch("D[0-9a-f]{20}", key), "无效雕刻码")
+    path = INDEX / (key + ".json")
+    check(not INDEX.is_symlink() and not path.is_symlink() and path.is_file(), "未找到雕刻码，请重建")
+    data = json.loads(path.read_bytes())
+    check(key == "D" + digest(data)[:20] and data["算法"] == revision(), "雕刻记录或算法已变，请重建")
+    return read(data["配方"]), data["上一步"]
+
+
+def current(raw):
+    shape = component(raw)["形体"]
+    check("函数面" in shape, "雕刻限单件独立函数面")
+    marks = shape.get("修形", [])
+    if not marks:
+        return None
+    last = marks[-1] if type(marks) is list else marks
+    check(type(last) is dict, "雕刻修形格式无效")
+    return last if "雕刻" in last else None
+
+
+def depths(p, tri, pen, mesh=None):
+    sites = {}
+    if pen:
+        for layer in pen["雕刻"]:
+            for mirror in range(1 + layer.get("镜像", False)):
+                sites[(layer["名称"], bool(mirror))] = anchor(layer, mirror)
+    out = {}
+    if sites:
+        for (label, _), h in readings(p, tri, sites).items():
+            out.setdefault(label, []).append(round(h, 7))
+    if mesh is not None:
+        for chart in mesh["函数网格"].get("耳廓", []):
+            for label, i in chart["落点"].items():
+                out.setdefault(label, []).append(round(float(p[i, 0] * chart["侧"]), 7))
+    return out
+
+
+def update(pen, ops, initial):
+    layers = {x["名称"]: x for x in pen["雕刻"]}
+    goals = pen.setdefault("目标深度", {})
+    lock = {label: v for label, (flag, v) in ops.items() if flag == "--护片"}
+    if lock:
+        check("护片" not in pen, "此组已有护片，新增区域请撤回后同时指定")
+        pen["护片"] = dict(
+            半径=lock, 原强度={k: l.get("强度", 1) for k, l in layers.items()}, 原目标=goals.copy()
+        )
+    for label, (flag, value) in ops.items():
+        check(label in layers, "未知层 " + label + "，用 --列 查看现有名称")
+        if flag == "--护片":
+            goals.pop(label, None)
+            continue
+        check(label not in pen.get("护片", {}).get("半径", {}), "该落点已护片，请先撤回 " + label)
+        if flag == "--强度":
+            check(label not in goals, "该层有目标深度，请先 --释放 " + label)
+            layers[label]["强度"] = value
+        elif flag == "--释放":
+            check(label in goals, "该层未锁定 " + label)
+            del goals[label]
+        elif flag == "--定":
+            goals[label] = value
+        elif flag == "--移":
+            check("护片" not in pen, "护片锚在原位，移动层前请撤回护片")
+            check(label not in goals, "移动落点前需先 --释放 " + label)
+            layer = layers[label]
+
+            def shift(v):
+                return [round(v[0] + value[0], 7), round(v[1] + value[1], 7), *v[2:]]
+
+            for local in [layer] + ([layer["对侧"]] if "对侧" in layer else []):
+                local["落点"] = shift(local["落点"])
+                for brush in local["笔"]:
+                    if "线" in brush:
+                        brush["线"] = [shift(p) for p in brush["线"]]
+                    else:
+                        brush["中心"] = shift(brush["中心"])
+        else:
+            goals[label] = [round(z + value, 7) for z in initial[label]]
+    if not goals:
+        pen.pop("目标深度", None)
+
+
+def unmasked(raw):
+    prior = copy.deepcopy(raw)
+    pen = current(prior)
+    lock = pen.pop("护片")
+    for layer in pen["雕刻"]:
+        layer["强度"] = lock["原强度"][layer["名称"]]
+    pen["目标深度"] = lock["原目标"]
+    return prior
+
+
+def window(p, q, tri, pen, ops, initial, radius, verbose, mesh):
+    """Compare the same incident triangle pairs in a fixed physical window."""
+    from morpheion_agentkit.surface import hinges
+
+    locations = []
+    for chart in mesh["函数网格"].get("耳廓", []):
+        locations.extend(p[i] for name, i in chart["落点"].items() if ops.get(name, ("",))[0] == "--推")
+    for layer in pen["雕刻"]:
+        name = layer["名称"]
+        if ops.get(name, ("",))[0] != "--推":
+            continue
+        for i, z in enumerate(initial[name]):
+            view, x, y = anchor(layer, i)
+            locations.append(np.array([x, y, z]) @ frame(view))
+    distance = np.full(len(p), np.inf)
+    for site in locations:
+        distance = np.minimum(distance, np.linalg.norm(p - site, axis=1))
+    result = hinges(p, q, tri, distance, *radius)
+    check(set(result) == {"内区", "邻区"}, "同窗缺少内区或邻区，请检查半径和采样")
+    if verbose:
+        return dict(半径mm=radius, 中心mm=np.round(locations, 6).tolist(), 修前三角划分=result)
+    return {k: v["最大增角度"] for k, v in result.items()}
+
+
+def command(args, verbose, quiet):
+    from head_controls import LIMITS, change_features, transfer
+    from jaw_check import advisory
+    from shape_check import diagnose, failures, gauges
+    from station import read_recipe
+
+    check(args, "雕刻 独立配方/函数结果/雕刻码 [brush.json] [--推 名称 mm] [--护 名称]")
+    src, *flags = args
+    check(args.count("-") <= 1, "管道只能读取一次")
+    new = None
+    head = False
+    pinnae = False
+    if flags and not flags[0].startswith("--"):
+        brushes = flags.pop(0)
+        head = brushes == "头面"
+        new = read_recipe(str(D / "samples" / "head-detail.json") if brushes == "头面" else brushes)
+        check(type(new) is dict and "雕刻" in new, "请给一组雕刻层或使用头面")
+    live = undo = listing = export = False
+    checks = radius = None
+    ops, query = {}, []
+    structure = {}
+    features = {}
+    target = None
+    while flags:
+        flag = flags.pop(0)
+        if flag == "--回装" and not live:
+            live = True
+        elif flag == "--撤" and not undo:
+            undo = True
+        elif flag == "--列" and not listing:
+            listing = True
+        elif flag == "--配方" and not export:
+            export = True
+        elif flag == "--形检" and flags and checks is None:
+            checks = gauges(flags.pop(0))
+        elif flag == "--同窗" and len(flags) >= 2 and radius is None:
+            radius = [number(float(flags.pop(0)), 0.01, 250, "同窗半径") for _ in range(2)]
+            check(radius[0] < radius[1], "同窗请先给内半径再给外半径")
+        elif flag == "--查" and flags:
+            query.append(flags.pop(0))
+        elif flag == "--立耳" and not pinnae:
+            pinnae = True
+        elif (
+            flag in ("--耳展", "--耳高", "--耳根高", "--耳前保形", "--耳倾", "--耳前顺接")
+            and flag[2:] not in structure
+            and flags
+        ):
+            structure[flag[2:]] = float(flags.pop(0))
+        elif flag == "--换坯" and flags and target is None:
+            target = flags.pop(0)
+        elif flag.startswith("--") and flag[2:] in LIMITS and flag[2:] not in features and flags:
+            features[flag[2:]] = float(flags.pop(0))
+        elif flag in ("--推", "--护", "--护片", "--定", "--强度", "--释放", "--移") and flags:
+            label = flags.pop(0)
+            check(label not in ops, "同层只用一种编辑 " + label)
+            value = 0
+            if flag not in ("--护", "--释放"):
+                check(len(flags) >= 1 + (flag == "--移"), "缺参数 " + flag)
+                if flag == "--定":
+                    value = json.loads(flags.pop(0))
+                elif flag == "--护片":
+                    value = number(float(flags.pop(0)), 0.25, 50, "护片半径")
+                elif flag == "--移":
+                    value = [number(float(flags.pop(0)), -30, 30, "平移") for _ in range(2)]
+                else:
+                    value = number(float(flags.pop(0)), -12, 12, "推量或强度")
+            ops[label] = (flag, value)
+        else:
+            raise ValueError("雕刻选项缺值、未知或重复 " + flag)
+    editing = bool(pinnae or ops or structure or features or target is not None or new is not None)
+    check(not undo or not editing, "撤回与编辑分开使用")
+    check(
+        radius is None or (not export and any(op == "--推" for op, _ in ops.values())),
+        "同窗与 --推 一起使用，不与 --配方 同用",
+    )
+    check(not export or not (live or listing or query or checks is not None), "配方不与求值或查询同时使用")
+    if re.fullmatch("D[0-9a-f]{20}", src):
+        key = src
+    else:
+        data = read_recipe(src)
+        key = data.get("雕刻码") if type(data) is dict else None
+    if key:
+        raw, parent = recall(key)
+    else:
+        raw = independent(data)
+        current(raw)
+        key = parent = None
+    if undo:
+        check(parent, "没有上一步可撤回")
+        key = parent
+        raw, parent = recall(key)
+    original = raw
+    if new is not None:
+        check(type(new) is dict and "雕刻" in new, "需给命名雕刻层配方")
+        raw = change(raw, None, [("加笔", new)])
+        if head:
+            # Fitted to the exposed lobule in the portrait. Other head
+            # studies keep the neutral zero-height auricle by default.
+            component(raw)["形体"].setdefault("立耳", {"耳高": -3.5, "耳前顺接": 1})
+    elif editing:
+        raw = copy.deepcopy(raw)
+    shape = component(raw)["形体"]
+    summary = {}
+    if target is not None:
+        next_shape = component(independent(read_recipe(target)))["形体"]
+        if not key:
+            build(shape)
+        summary["换坯"] = transfer(shape, next_shape, verbose)
+    if pinnae:
+        check("立耳" not in shape, "已带耳廓，请直接调整耳高、耳展或耳倾")
+        check("函数面" in shape, "立耳只接规则头部函数面")
+        shape["立耳"] = {"耳高": 0, "耳前顺接": 1}
+    if structure:
+        check("立耳" in shape, "请先使用 --立耳 或雕刻头面")
+        if "耳高" in structure:
+            from morpheion_agentkit.loft import _before_ears
+
+            edits = shape.get("修形", [])
+            check(
+                all(_before_ears(e) for e in (edits if isinstance(edits, list) else [edits])),
+                "耳高会改变头侧点号，请先撤回成形点号笔",
+            )
+        shape["立耳"].update(structure)
+    pen = current(raw)
+    if features:
+        check(pen and "立耳" in shape, "五官联动需要当前头面雕刻层")
+        summary["联动层"] = change_features(pen, features)
+    initial = start = None
+    if ops:
+        check(pen, "最后一笔没有可调雕刻层，请先添加一组")
+        if any(flag in ("--推", "--护") for flag, _ in ops.values()):
+            before, _ = build(component(raw)["形体"])
+            initial = depths(before["v"], before["f"], pen, before)
+            start = copy.deepcopy(raw)
+        ear_ops = {k: v for k, v in ops.items() if "立耳" in shape and k in SITES}
+        if ear_ops:
+            check(initial is not None, "耳部落点用 --推 或 --护")
+            adjust(before, shape["立耳"], ear_ops)
+        update(pen, {k: v for k, v in ops.items() if k not in ear_ops}, initial)
+    mesh, report = build(component(raw)["形体"])
+    p, tri = mesh["v"], mesh["f"]
+    warnings = list(report["提示"])
+    log = report.get("修形", [])
+    for item in log if type(log) is list else [log]:
+        warnings.extend(item.get("提示", []))
+    out = dict(点=len(p), 层=len(pen["雕刻"]) if pen else 0, **summary)
+    measured_before = None
+    if live:
+        if start is not None:
+            measured_before = evaluate(start, quiet)
+            initial = depths(*measured_before[:2], current(start), before)
+        p, tri, real = evaluate(raw, quiet)
+        if measured_before is not None:
+            prev = measured_before[2]
+            check(prev["进程"] == real["进程"] and prev["已开档"] == real["已开档"], "雕刻复测更换了后台")
+            real["启动次数"] += prev["启动次数"]
+        check(len(p) == len(mesh["v"]), "回装材料索引有变化")
+        item = next(iter(real["部件"].values()))
+        warnings.extend(real["提示"])
+        if item["自交对"] or (item["求值边界边数"] and not mesh["topo"]["开口数"]):
+            warnings.append("雕刻回装发现自交或新增开口")
+        out.update(回装=True, 自交=item["自交对"], 开口边=item["求值边界边数"])
+        if verbose:
+            out.update(
+                进程=real["进程"], 已开档=real["已开档"], 回位=real["回位"], 启动次数=real["启动次数"]
+            )
+    measured = depths(p, tri, pen, mesh)
+    if pen and "护片" in pen:
+        if live:
+            if measured_before is not None and "护片" not in current(start):
+                base, faces, old = measured_before
+            else:
+                base, faces, old = evaluate(unmasked(raw), quiet)
+            check(old["进程"] == real["进程"] and old["已开档"] == real["已开档"], "护片复测更换了后台")
+        elif start is not None and "护片" not in current(start):
+            base, faces = before["v"], before["f"]
+        else:
+            prior, _ = build(component(unmasked(raw))["形体"])
+            base, faces = prior["v"], prior["f"]
+        anchors = {
+            (l["名称"], bool(i)): anchor(l, i) for l in pen["雕刻"] for i in range(1 + l.get("镜像", False))
+        }
+        mask = locked_weight(base, faces, anchors, pen["护片"]["半径"]) == 0
+        drift = float(np.linalg.norm(p[mask] - base[mask], axis=1).max())
+        out.update(护片点=int(mask.sum()), 护片最大差mm=round(drift, 7))
+        if drift > 5.0e-5:
+            warnings.append("护片发生移动，请复核网格或范围")
+    goals = pen.get("目标深度", {}) if pen else {}
+    if goals:
+        error = {k: float(np.max(np.abs(np.subtract(measured[k], z)))) for k, z in goals.items()}
+        out["目标最大差mm"] = round(max(error.values()), 7)
+        warnings.extend(k + "落点误差超出 0.001 mm" for k, v in error.items() if v > 0.001)
+    if checks is not None:
+        lines = diagnose(p, tri, checks, component(raw)["形体"])
+        out.update(形检=len(lines), 未过=[k for k, val in lines.items() if not val["通过"]])
+        out.update(advisory(lines))
+        if out["未过"]:
+            out["超差或缺测"] = failures(lines)
+    if listing:
+        out["层名"] = [item["名称"] for item in pen["雕刻"]] if pen else []
+        if "立耳" in shape:
+            from morpheion_agentkit.auricle import landmarks
+
+            out["耳部坐标mm"] = landmarks(p, mesh["函数网格"]["耳廓"])
+            out["耳位"] = list(SITES)
+            out["立耳"] = parameters(shape["立耳"])
+    if ops and initial is not None:
+        out["实推mm"] = {
+            k: np.round(np.subtract(measured[k], initial[k]), 6).tolist()
+            for k, (flag, _) in ops.items()
+            if flag in ("--推", "--护")
+        }
+        for name, values in out["实推mm"].items():
+            if max(abs(z - ops[name][1]) for z in values) > 0.001:
+                warnings.append(name + "实推偏差超出 0.001 mm")
+    if radius:
+        origin, faces = measured_before[:2] if live else (before["v"], before["f"])
+        out["同窗" if verbose else "同窗最大增角度"] = window(
+            origin, p, faces, pen, ops, initial, radius, verbose, mesh
+        )
+    if query:
+        check(all(q in measured for q in query), "未知层，用 --列 查看")
+        out["深度mm"] = {k: measured[k] for k in query}
+        if "立耳" in shape and set(query).intersection(SITES):
+            out["成形点号"] = {
+                k: [chart["落点"][k] for chart in mesh["函数网格"]["耳廓"]] for k in query if k in SITES
+            }
+    if verbose and pen:
+        out["分层"] = (log[-1] if isinstance(log, list) else log)["分层"]
+        out["目标深度"] = goals
+        out["累计"] = report["累计"]
+    if warnings or out.get("未过"):
+        check(not export, "雕刻待复核，请去掉 --配方 查看原因")
+        return dict(**out, 提示=warnings, 保留原件=True), 2
+    if export:
+        return raw, 0
+    if editing:
+        parent = key or record(original)
+        key = None
+    out["雕刻码"] = key or record(raw, parent)
+    if verbose:
+        out.update(配方文件=str(publish(raw)), 上一步=parent)
+    return out, 0

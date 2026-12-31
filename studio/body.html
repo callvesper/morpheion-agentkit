@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>全身对标 · 造型台</title>
+<style>
+/*STYLE*/
+.grid{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:14px}
+.metric{padding:12px 18px}.metric b{display:block;font-size:23px;letter-spacing:-.01em;font-weight:600}.metric small{margin-left:5px;font-weight:400}
+#midband{width:24px;height:10px;background:#d4e6ec;border-left:2px solid #426c80}
+.dist{display:grid;grid-template-columns:minmax(135px,1.15fr) 68px 3fr 76px 76px 80px 66px;gap:11px;align-items:center;padding:11px 18px;border-top:1px solid var(--grid);text-align:right}
+.dist>span:first-child{text-align:left;font-weight:550}
+.thead{font-size:12px;color:var(--slate);background:#f7f9f9;padding-block:8px}
+.ds:hover{background:#f7fbfa}
+.axis{position:relative;height:21px;margin:0 10px;background:linear-gradient(#c5d2d6,#c5d2d6) 0 50%/100% 1px no-repeat}
+.axis i{position:absolute;transform:translateX(-50%);display:block;top:7px}
+.axis .mid{top:1px;height:19px;border-left:2px solid #38576d}
+.axis .band{top:4px;height:13px;transform:none;background:#d4e6ec}
+.axis .pt{background:#7597a6;width:5px;height:5px;border-radius:50%;top:8px}
+.axis .dot{top:4px;box-shadow:0 0 0 2px white;width:12px;height:12px}
+.axis .alt{transform:translateX(-50%) rotate(45deg);top:7px;width:9px;height:9px;box-shadow:0 0 0 1px white}
+#guide{padding:13px 18px;background:#f7f9f9;border-top:1px solid var(--line)}
+#sources{display:grid;gap:9px}.source{padding-bottom:9px;border-bottom:1px solid var(--grid);overflow-wrap:anywhere}
+.meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#ref{max-width:300px}
+@media(max-width:930px){.dist{grid-template-columns:1fr 68px 1.5fr 70px 70px 72px 52px;padding-inline:12px;gap:5px;font-size:13px}}
+@media(max-width:720px){
+.grid{grid-template-columns:1fr 1fr;gap:8px}.metric{padding:10px 14px}.metric b{font-size:20px}
+.dist{grid-template-columns:1fr 52px 53px 56px 54px;gap:5px 4px;padding:9px;font-size:12px}
+.dist>.field{grid-column:1/3;grid-row:1}.dist>.current{grid-column:3;grid-row:1}.dist>.chart{grid-column:1/-1;grid-row:2}
+.dist>.count{grid-column:1;grid-row:3;text-align:left}.dist>.other{grid-column:5;grid-row:1}
+.dist>.med{grid-column:4;grid-row:1}.dist>.diff{grid-column:2/-1;grid-row:3;color:var(--slate)}
+.ds .diff:before{content:"与组中位数相差 "}.thead{padding-block:6px}.thead .chart,.thead .diff,.thead .count{display:none}
+#ref{max-width:calc(100vw - 54px)}.topline label,nav{width:100%}
+}
+</style>
+<main class="stack">
+<header><div><div class="tagline" id="tag"></div><h1 id="title"></h1><p id="sub" class="muted"></p></div><div class="chip" id="meta"></div></header>
+<div class="grid" id="metrics"></div>
+<div class="topline"><nav id="tabs" aria-label="指标组"></nav><label>对照样本<select id="ref"></select></label></div>
+<section class="card">
+<div class="legend pad"><span><i class="dot"></i>当前</span><span><i class="dot alt"></i>所选参照</span><span><i id="midband"></i>组间四分位区间</span><span>竖线为中位数，圆点为各组</span></div>
+<div class="dist thead"><span class="field">指标</span><span class="current">当前</span><span class="chart" style="text-align:center">每行按组值与当前值独立定尺</span><span class="med">中位数</span><span class="other">所选</span><span class="diff">差值</span><span class="count">组 / 份</span></div>
+<div id="rows"></div><p id="guide" class="note"></p>
+</section>
+<details class="card pad" open><summary>原始尺寸与截面</summary><div class="stack" id="detail"></div></details>
+<details class="card pad"><summary>逐项分布与有效范围</summary><div class="scroll" id="ranges"></div></details>
+<details class="card pad"><summary>样本来源与缺测原因</summary><div id="sources"></div></details>
+<footer id="foot"></footer>
+</main>
+<script type="application/json" id="data"><!--DATA--></script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),D=JSON.parse($('data').textContent),R=D.样本,C=R[0],I=D.指标
+function e(s){const t=document.createElement('span');t.textContent=String(s);return t.innerHTML}
+const num=(x,d=2)=>Number.isFinite(x)?x.toFixed(d):'—'
+const f=(x,k)=>num(x,k==='头身数'?2:4)
+const blocks={
+ 骨段:'上臂/前臂 大腿/小腿 肘位 膝位 臂长/腿长 肩髋高差/腿长 肩距/腿长 髋距/腿长 肩距/髋距 肘至指尖/上臂',
+ 围度:'腰围/臀围 胸围/臀围 胸围/腰围 胸围/臀宽 腰围/臀宽 臀围/臀宽',
+ 躯干:'腰宽/臀宽 腰厚/臀厚 胸厚/臀厚 臀厚/臀宽 胸腰高差/胸臀高差 腰厚/臀宽 胸臀高差/臀宽 腰至胸向前/臀宽 腰至胸向后/臀宽 腰至臀向前/臀宽 腰至臀向后/臀宽',
+ 全身:'头身数 肩距/身高 肩髋高差/身高 腿长/身高 臂长/身高 髋高/身高 腰高/身高 臀宽/身高'
+}
+const text={
+ 骨段:'肘位、膝位均为近段占两段总长的比例。先按侧计算，再取可用侧均值。肩距与髋距取骨中心间距，受绑骨位置影响。手长只在给出指尖时计算。',
+ 围度:'胸围、腰围、臀围分别取胸最厚、腰最窄、臀最厚截面的闭环周长。开口、自交和未验证的环缺测。这里的臀宽与臀围取同一站。',
+ 躯干:'胸臀各取最厚截面，腰宽和腰厚各取最小值。臀宽统一取臀最厚站。前后分解以最薄腰为原点，正值表示向对应方向突出。开链或自交只读外包络。',
+ 全身:'身高从足底量到颅顶，头高从颏底量到颅顶。腰高取最窄腰，髋高取骨中心。没有可靠标高的参照留空。'
+}
+let block
+$('title').textContent=C.名称+' · 全身对标'
+$('tag').textContent='造型台   /   '+D.版本
+$('sub').textContent='先取同组中位数，再按组等权比较。所有比例均为原值。'
+$('meta').textContent=(R.length-1)+' 份参照  ·  '+Object.values(I).filter(v=>'差' in v).length+' 项可比'
+const metric=[['身高',C.尺寸.身高,C.单位],['头身数',C.指标.头身数,''],['肘位',C.指标.肘位*100,'%'],['膝位',C.指标.膝位*100,'%'],...Object.entries(C.尺寸).filter(([k])=>!['身高','头高'].includes(k)).map(([k,v])=>[k,v,C.单位])]
+$('metrics').innerHTML=metric.filter(x=>Number.isFinite(x[1])).slice(0,4).map(([k,v,u])=>'<div class="card metric"><span class="note">'+e(k)+'</span><b>'+num(v)+'<small>'+e(u)+'</small></b></div>').join('')
+function axis(r,q){
+ if(!r.组数)return '<span class="note">无同口径参照</span>'
+ const vals=[r.最低,r.最高,r.当前,q].filter(Number.isFinite),lo=Math.min(...vals),hi=Math.max(...vals)
+ const pos=x=>hi===lo?50:(x-lo)/(hi-lo)*100
+ function mark(x,cls,title){return Number.isFinite(x)?'<i class="'+cls+'" style="left:'+pos(x)+'%" title="'+e(title).replaceAll('"','&quot;')+' · '+num(x,4)+'"></i>':''}
+ return '<div class="axis"><i class="band" style="left:'+pos(r.下四分位)+'%;width:'+(pos(r.上四分位)-pos(r.下四分位))+'%"></i>'+Object.entries(r.分组).map(([g,x])=>mark(x,'pt',g)).join('')+mark(r.中位,'mid','组中位数')+mark(r.当前,'dot','当前')+mark(q,'dot alt','所选参照')+'</div>'
+}
+function table(head,body){
+ const row=(arr,t)=>'<tr>'+arr.map(x=>'<'+t+'>'+e(x)+'</'+t+'>').join('')+'</tr>'
+ return '<div class="scroll"><table><thead>'+row(head,'th')+'</thead><tbody>'+body.map(a=>row(a,'td')).join('')+'</tbody></table></div>'
+}
+function stations(r){
+ const list=['胸厚','胸前','腰窄','腰薄','臀厚','臀宽','臀后'].filter(k=>r.标点[k])
+ if(!list.length)return ''
+ return '<h3>'+e(r.名称)+' · '+e(r.单位)+'</h3>'+table(['站位','Z','宽','厚','围','状态'],list.map(k=>{let s=r.标点[k];return [k,...[s.高,s.宽,s.厚,s.围].map(x=>num(x)),s.状态]}))
+}
+function draw(){
+ const B=R[+$('ref').value],K=blocks[block].split(' ').filter(k=>I[k])
+ $('rows').innerHTML=K.map(k=>{
+ const r=I[k],q=B?.指标[k]
+ return '<div class="dist ds"><span class="field">'+e(k)+'</span><b class="current">'+f(r.当前,k)+'</b><div class="chart">'+axis(r,q)+'</div><span class="med">'+f(r.中位,k)+'</span><b class="other">'+f(q,k)+'</b><span class="diff">'+(r.差>0?'+':'')+f(r.差,k)+'</span><span class="count muted">'+r.组数+' / '+r.样本数+'</span></div>'
+ }).join('')
+ $('guide').textContent=text[block]+' 差值为当前减组中位数。'+(B?'  所选样本为'+B.名称+'，'+(B.说明||B.类别):'')
+ $('ranges').innerHTML=table(['指标','最低','下四分位','中位','上四分位','最高','当前百分位'],K.map(k=>[k,...['最低','下四分位','中位','上四分位','最高'].map(t=>f(I[k][t],k)),I[k].中秩百分位==null?'—':num(I[k].中秩百分位*100,1)+'%']))
+ const pair=[C,B].filter(Boolean)
+ if(block==='围度'||block==='躯干')$('detail').innerHTML=pair.map(stations).join('')||'<p>未给出体表截面</p>'
+ else{
+ const dims=[...new Set(pair.flatMap(r=>Object.keys(r.尺寸)))].filter(k=>block==='全身'||/臂|腿|距|肩|手/.test(k))
+ $('detail').innerHTML=table(['尺寸',...pair.map(r=>r.名称+' · '+r.单位)],dims.map(k=>[k,...pair.map(r=>num(r.尺寸[k]))]))+pair.filter(r=>Object.keys(r.分侧).length).map(r=>'<h3>'+e(r.名称)+' · 双侧</h3>'+table(['部位','左','右'],K.filter(k=>r.分侧.左?.指标[k]!=null||r.分侧.右?.指标[k]!=null).map(k=>[k,...['左','右'].map(s=>f(r.分侧[s]?.指标[k],k))]))).join('')
+ }
+}
+function select(b){
+ block=b
+ for(const el of $('tabs').children)el.setAttribute('aria-pressed',el.textContent===b)
+ const last=$('ref').value
+ $('ref').replaceChildren()
+ for(let i=1;i<R.length;i++)if(Object.keys(R[i].指标).some(k=>I[k]?.类型===b))$('ref').add(new Option(R[i].名称,i))
+ if(!$('ref').length)$('ref').add(new Option('无同口径样本',-1))
+ $('ref').disabled=$('ref').value==='-1'
+ if([...$('ref').options].some(o=>o.value===last))$('ref').value=last
+ draw()
+}
+for(const b in blocks)if(Object.values(I).some(r=>r.类型===b)){
+ const button=document.createElement('button');button.textContent=b;button.onclick=()=>select(b);$('tabs').appendChild(button)
+}
+$('ref').onchange=draw
+$('sources').innerHTML=R.map(r=>{
+ const bad=Object.entries(r.标点).filter(([,s])=>s.状态!=='闭环').map(([k,s])=>k+' '+s.状态),lost=Object.entries(r.提示).map(([k,v])=>k+' '+v)
+ return '<div class="source"><div class="meta"><b>'+e(r.名称)+'</b><span class="chip">'+e(r.类别)+'</span><span>组别　'+e(r.分组)+'</span><small>'+e(r.说明||'')+'</small></div><div class="other">'+e([...bad,...lost].join(' · '))+'</div><small>'+e(r.来源?.装配摘要||r.来源?.成员摘要||r.来源?.成员SHA256||r.数据摘要||r.量形摘要||r.配方摘要||'')+'</small></div>'
+}).join('')
+$('foot').textContent='区间反映这批参照的分布。样本缺项不补零，同组多份限一票。配方摘要  '+D.配方摘要
+select($('tabs').firstChild.textContent)
+</script>
+</html>

@@ -1,0 +1,431 @@
+"""Public discovery metadata. Templates name explicit inputs and never run commands."""
+
+from dataclasses import dataclass
+
+from command_catalog import COMMANDS, GROUPS, SESSION, checks
+from morpheion_agentkit.core import check
+from morpheion_agentkit.pages import location
+
+
+@dataclass(frozen=True)
+class Tool:
+    use: str
+    args: str
+    review: str
+    page: str = ""
+    words: str = ""
+
+
+# Each entry describes a user task. Where a panel handles only part of an
+# operation, it is a related page, not a claim of identical CLI/UI support.
+TOOLS = {
+    "generate": Tool(
+        "参数曲面生成",
+        "source.cpp --params params.json",
+        "仅用可信代码，量尺寸与采样误差",
+        "起稿",
+        "函数面 参数化",
+    ),
+    "loft": Tool(
+        "沿轴截面放样", "recipe.json --validate", "量宽深、封口与相邻截线", "起稿", "旋钮 截面变形 圆截面"
+    ),
+    "stock": Tool(
+        "分件提取与试装",
+        "extract assembly.json selection.json",
+        "核对接口、依赖和原位复原",
+        "通用件",
+        "零件 带绑定分件",
+    ),
+    "preview": Tool("约束试修", "D_ID --unique", "检查原峰、邻区与撤笔", "曲面", "代理回传 局部试修"),
+    "brush": Tool("单笔约束修形", "D_ID MODE ID MM AMOUNT", "对照保护点、体量和外溢", "曲面", "推拉 抓取"),
+    "layers": Tool("逐层撤回和迁移", "D_ID --replay", "核对原笔、点序与复原", "", "图层 撤层"),
+    "series": Tool(
+        "连续雕刻与联解",
+        "assembly.json operations.json --validate",
+        "逐笔核对固定区和相邻姿势",
+        "连雕",
+        "多笔 刻痕",
+    ),
+    "adaptive": Tool(
+        "批量推拉",
+        "recipe.json --stroke points.json --validate",
+        "比较格纹、过冲和保护点",
+        "曲面",
+        "批量笔",
+    ),
+    "bake": Tool(
+        "静态笔转可动配方", "assembly.json controls.json strokes.json", "检查形态开关、联动与同号点"
+    ),
+    "sculpt": Tool("头坯与自定义层雕刻", "recipe.json --list", "查看正侧轮廓、首交与撤回"),
+    "fit": Tool("多档目标贴合", "assembly.json controls.json fit.json", "复测未拟合姿势和静区"),
+    "smooth": Tool("线性形态顺角", "assembly.json controls.json requests.json", "核对限移、折角和保护点"),
+    "stitch": Tool(
+        "闭合开口", "assembly.json controls.json requests.json", "核对遮挡、间隙和中间帧", "", "合口"
+    ),
+    "cloth": Tool(
+        "裁片布量与垂褶",
+        "panels.json --motion steps.json",
+        "查固定行、垂长、伸缩与层间接触",
+        "裁片",
+        "布料 衣褶 裙摆 垂感",
+    ),
+    "transfer": Tool("骨差转移和柔摆", "--trial scene.blend table.json", "核对根部、末端、回位", "转移"),
+    "drape": Tool("随线叠片", "--trial scene.blend table.json", "复测自由边与起边层距", "叠片", "多层纱"),
+    "flare": Tool("轴向扩口", "--trial scene.blend table.json", "检查缝边与保护行", "扩口", "喇叭袖"),
+    "cladding": Tool(
+        "随面双层覆片", "--trial scene.blend table.json", "复测承载面、厚度和单撤", "覆层", "内衬"
+    ),
+    "allowance": Tool(
+        "衣片局部放量", "--trial scene.blend table.json", "看缝边、固定行和峰帧", "适衣", "联片"
+    ),
+    "hem": Tool("裁片改摆", "--trial scene.blend table.json", "复测滞后与已有修改层", "改摆"),
+    "ornaments": Tool(
+        "饰件分层装配", "recipe.json --motion motion.json", "核对挂点、刚性与摆动间隙", "饰组", "饰品 翼片"
+    ),
+    "locks": Tool(
+        "引导线生成发片", "guide.json --motion dynamic.json", "复测发根与转头遮挡", "发束", "头发"
+    ),
+    "groom": Tool(
+        "发束层次与收幅",
+        "--trial scene.blend table.json",
+        "检查连通、截面变化与机位遮挡",
+        "梳理",
+        "发束断层",
+    ),
+    "strand": Tool(
+        "按弧长调整主束和附丝", "--trial scene.blend table.json", "复测固定根段和同层夹露", "梳理"
+    ),
+    "diagnose": Tool(
+        "求值面双尺度诊断", "recipe.json --validate", "查覆盖、候选与第二尺度", "曲面", "异常点"
+    ),
+    "inspect": Tool("按截线模板形检", "recipe.json profiles.json --validate", "对照原稿，分开缺测与超限"),
+    "station": Tool(
+        "固定点多尺度测站",
+        "recipe.json --area area.json",
+        "核对触边、邻向与多层命中",
+        "迁移复查",
+        "采样不足",
+    ),
+    "detail": Tool(
+        "局部曲率与折痕",
+        "recipe.json --point ID --radius MM --validate",
+        "同窗复查邻域和转折转移",
+        "",
+        "凹坑 台阶 小坑 曲面细检",
+    ),
+    "outline": Tool(
+        "目标轮廓偏差",
+        "recipe.json --target target.json --tolerance MM",
+        "复看留出行和缺测",
+        "",
+        "外形 剪影",
+    ),
+    "region": Tool("选区与保护区", "recipe.json --guard guard.json", "检查分区范围、边界与邻点"),
+    "assembly": Tool(
+        "静态装配间隙", "recipe.json --part PART --neighbor OTHER", "查面间交叉和层距", "", "组装"
+    ),
+    "protect": Tool(
+        "同姿前后与分层读数",
+        "--capture controls.json capture",
+        "protect capture/recipe.json review，查邻环、区外和撤回",
+        "保护",
+        "保护区 黑线 区外位移 分角法线 挪折",
+    ),
+    "review": Tool("上一笔原峰复核", "D_ID --region", "看峰位是否转移和保护是否失效", "曲面"),
+    "probe": Tool("样件图点定位", "record.json X Y", "核对像素和同机位表面"),
+    "view": Tool("单视窗检查", "assembly.json --rulers view.json", "正侧对照首交与共深"),
+    "views": Tool("多视向对照", "assembly.json cameras.json", "核对不同视角遮挡与出框"),
+    "grid": Tool(
+        "格纹拉伸检查", "recipe.json --rulers window.json", "对照原笔与邻区方向差", "曲面", "笔刷痕"
+    ),
+    "rig": Tool(
+        "骨架姿态与驱动回放",
+        "assembly.json controls.json binding.json",
+        "查姿势峰值、插值与归零",
+        "骨架复查",
+    ),
+    "weights": Tool(
+        "比较调权和补形",
+        "--compare assembly.json controls.json binding.json target.json",
+        "比较原样、留出误差、保护与撤回",
+        "",
+        "蒙皮 权重反求",
+    ),
+    "motion": Tool("动作中间帧扫段", "assembly.json controls.json --steps 4", "查误带、静区和穿插", "起稿"),
+    "phase": Tool("骨链相位对照", "table.json", "核对峰时刻和返回", "屈伸"),
+    "overlap": Tool(
+        "关节搭盖分区审计", "--audit audit.json", "同角度看内褶、外露、厚度和回程", "", "膝窝 弯管 折返"
+    ),
+    "sections": Tool(
+        "关节同姿剖面",
+        "sections.json cuts",
+        "先用 sections --get-track track.json capture 取轨，复切缺测站",
+        "",
+        "膝盖 屈肘",
+    ),
+    "flex": Tool(
+        "两骨滚滑与量链",
+        "--preflight audit.json",
+        "用 flex --trial scene.blend table.json 复测段长、折角与回位",
+        "屈伸",
+        "旋腕 轴扭",
+    ),
+    "joint": Tool("关节受压补形", "--preflight audit.json", "先判运动方式，另验挤压与自然褶", "关节"),
+    "hinge": Tool("限制局部折角", "recipe.json", "对照相邻边和硬保护", "关节"),
+    "relay": Tool("补形压缩与回传", "recipe.json", "查映射和留出姿势误差", "", "双轴 应变"),
+    "response": Tool("附骨联动", "recipe.json", "检查启停、滞后和整批撤回", "联动"),
+    "contact": Tool(
+        "多件相穿、失联与近接",
+        "--scan scene.blend pairs.json --write hits.json",
+        "按配对复现峰帧，在过渡处加密",
+        "碰撞",
+        "穿模 穿插 间隙 支撑 打滑",
+    ),
+    "interpose": Tool("间帧补样", "--trial scene.blend table.json", "核对补量、邻件和单撤", "补样"),
+    "cohort": Tool("多件刚性同移", "--trial scene.blend table.json", "复测组内点距与组外碰撞", "同移"),
+    "mesh": Tool(
+        "布线与跨密度迁移",
+        "recipe.json operations.json --validate",
+        "复测开边、同站形差与同姿误差",
+        "布线",
+        "环切 减面 降面 LOD",
+    ),
+    "refine": Tool("局部补点", "B_ID --validate", "核对原笔、过渡角和回退", "迁移复查"),
+    "compare": Tool(
+        "跨密度动作追峰",
+        "T_ID --peak-search --dense",
+        "检查分段峰值、密采与漏峰",
+        "迁移复查",
+        "误差峰值 动作峰值",
+    ),
+    "measure": Tool("装配量尺", "assembly.json rulers.json", "对齐单位、姿势和测站", "量体"),
+    "scan": Tool("连续截面搜索", "recipe.json", "核对开链、多层和窗口裁切", "扫截"),
+    "ratios": Tool("标高和比值", "recipe.json", "核对轴向和骨段基准", "扫截"),
+    "profile": Tool("前后侧线分解", "recipe.json", "核对曲率和换向", "扫截"),
+    "benchmark": Tool("等比参照比较", "current.json reference.json", "核对尺度和缺测", "扫截"),
+    "body": Tool("全身骨段围度", "recipe.json output-dir", "核对来源分组与姿势", "", "身材比例"),
+    "curves": Tool(
+        "体表四缘曲线", "recipe.json output-dir", "核对真正驱动轴与踝上收束", "", "小腿 腕掌 腿型"
+    ),
+    "hip": Tool(
+        "胯部形体预制与运动",
+        "review --preset preset.json --track track.npz --center ID",
+        "复查随动、翻面与体量",
+    ),
+    "init": Tool("起稿阶段查询", "--verbose", "核实各步求值和未测项", "起稿"),
+    "plan": Tool("按症状或报告找工具", "--report report.json", "按同站读数复诊，文字不作验收"),
+    "dataset": Tool(
+        "采集测量与成对盲评",
+        "collect job.json output-dir",
+        "核实分组与人工选择",
+        "",
+        "快渲 深度图 法线图 偏好",
+    ),
+    "example": Tool("独立配方示范", "knob", "仅供演练，换用明确输入"),
+    "project": Tool("导出独立工程", "SAMPLE_ID", "从副本冷开检查依赖"),
+    "sample": Tool("原图取色", "image.png palette.json", "核对色站和明暗差", "配色"),
+    "material": Tool("材质与细纹", "recipe.json", "核对 UV、接缝和多光照", "配色"),
+    "grade": Tool("材质换色", "--trial scene.blend table.json", "核对共享指派和撤回", "调色"),
+    "edition": Tool("接续调色", "--trial scene.blend table.json", "核对前层与逐层撤回", "调色"),
+    "slot": Tool("按件分槽", "--slots scene.blend OBJECT", "核对当前槽与共享保护", "调色"),
+    "glass": Tool("薄玻璃和纱", "--trial scene.blend table.json", "核对底材、明暗底板和单撤", "调色"),
+    "camera": Tool("机位与布光", "recipe.json", "核对画幅和原场景恢复", "摄影"),
+    "pick": Tool("实拍像素取面", "mesh.json", "回查机位、面号与三维点", "摄影"),
+    "rim": Tool("局部轮廓边", "--capture edge.json", "检查遮挡和裁框假边", "摄影"),
+    "cover": Tool("机位投影遮挡", "recipe.json", "复查前景、并列与出框", "摄影"),
+    "gallery": Tool(
+        "同机位同灯版本对比", "manifest.json --check", "核对同帧、实拍来源与配对", "", "样册 同灯对照"
+    ),
+    "burst": Tool("连续实拍", "scene.blend table.json --preflight", "查漏帧和点位轨迹", "摄影"),
+    "figure": Tool("人体测量与比例建议", "list", "分组参考，保留缺面和姿态差异", "", "面部 眼睑 肩胸 足弓"),
+}
+
+# Specialized inputs that cannot be substituted for the default template.
+MODES = {
+    "preview --fit": Tool("原网锚点试修", "job.json output-dir", "同站复测邻环、反例和归零，另查装配"),
+    "preview --rank": Tool(
+        "三角网格局部候选排序", "job.json output-dir", "另给法线目标和装配做 --validate，检查邻圈和归零"
+    ),
+    "contact --balance": Tool(
+        "支撑受力与换重", "--scan scene.blend support.json", "加密支撑相，另用 contact --scan 检查相穿"
+    ),
+    "detail --surface": Tool("对照参考面试形", "recipe.json --trial", "按同一采样点复测原面和试形"),
+    "detail --chord": Tool("径向弦高", "recipe.json --trial", "同尺度看弦高、缺测和新增异常"),
+    "mesh --lod": Tool(
+        "多姿势减面", "--capture spec.json output-dir", "用 mesh --lod --check 复测同姿峰值、保护与接触"
+    ),
+    "flex --twist": Tool("沿前臂分布轴扭", "patch.json", "同轴量宽厚，叠加屈腕并回位"),
+    "relay --coupled": Tool("双轴联合应变", "recipe.json --measure", "复测同面单动、组合和留出"),
+    "dataset render": Tool("几何快渲", "job.json output-dir", "同机位比较深度、法线与轮廓"),
+    "outline --fit": Tool("正交外壳放样", "design.json", "用留出行查外缘，另查间隙"),
+    "weights --inverse": Tool(
+        "权重反求", "assembly.json controls.json binding.json target.json", "分开校准与留出误差"
+    ),
+    "figure face": Tool(
+        "面部剖面和开口", "--section anchors.json --mesh skin.npz --patches", "按同半径复查曲率与截断"
+    ),
+    "figure face --preset": Tool(
+        "眼睑开口遮挡", "lid.json --mesh skin.npz --inside globe.npz", "按开口编号检查漏点与闭合过渡"
+    ),
+    "figure upper": Tool("肩胸测量", "--capture capture", "同外展角查肩线和截面"),
+    "figure foot": Tool("足踝测量", "--capture foot.json", "提踵、回落和前掌支撑"),
+}
+NEXT = {
+    "loft": "--validate 或 --sample",
+    "diagnose": "双尺度诊断",
+    "sections": "剖面测量",
+    "protect": "取样或分区复查",
+    "outline": "对照轮廓",
+    "overlap": "--audit",
+    "joint": "受压或 --preflight",
+    "flex": "关节弧或 --preflight",
+    "relay": "--coupled",
+    "contact": "--scan 或 --balance",
+    "preview": "--fit 或 --rank",
+    "hinge": "折角测量",
+    "cloth": "--motion",
+    "detail": "--surface 或 --chord",
+    "weights": "--compare",
+}
+# Only these specific input templates return a supported report. A base
+# command can have additional modes listed in NEXT but no usable default.
+DIRECT = frozenset(
+    {
+        "loft",
+        "diagnose",
+        "sections",
+        "protect",
+        "outline",
+        "overlap",
+        "joint",
+        "flex",
+        "relay --coupled",
+        "contact",
+        "contact --balance",
+        "preview --fit",
+        "preview --rank",
+        "hinge",
+        "cloth",
+        "weights",
+        "detail --chord",
+        "detail --surface",
+    }
+)
+SESSIONS = {
+    "start": "启动本安装的空场景后台",
+    "status": "查询后台，status --log --days 2 查本机记录",
+    "refresh": "在已运行的空场景中刷新工具",
+    "stop": "关闭本安装的独立后台",
+    "plugins": "重新打包本机建模与人体建议插件",
+}
+
+
+def spec_for(key):
+    return MODES[key] if key in MODES else TOOLS[key]
+
+
+def template(key):
+    spec = spec_for(key)
+    return f"{key} {spec.args}"
+
+
+def card(key):
+    op = key.split()[0]
+    spec = spec_for(key)
+    result = dict(用途=spec.use, 输入模板=template(key), 实件复查=spec.review, 相关侧栏=location(spec.page))
+    if op in NEXT and (op == key or key in DIRECT):
+        result["可加 --next"] = NEXT[op]
+    tests = [f"{v} {op}" for v, names in checks().items() if op in names]
+    if key == "mesh --lod":
+        tests = ["verify mesh --lod"]
+    elif key == "preview --rank":
+        tests = ["python3 -B release.py --check"]
+    if tests:
+        result["工具试片"] = tests
+    if key == op:
+        more = [k for k in MODES if k.startswith(op + " ")]
+        if more:
+            result["专项"] = more
+    return result
+
+
+def lookup(words, verbose=False):
+    """Search the public catalog, including the same Chinese names used in group help."""
+    term = " ".join(words).strip().casefold()
+    keys = list(TOOLS) + list(MODES)
+    if not term and not verbose:
+        return dict(
+            工具={k: spec_for(k).use for k in keys},
+            匹配=True,
+            展开="help --index WORD 或 help --index --verbose",
+        )
+    if term in GROUPS:
+        keys = list(GROUPS[term])
+    elif term:
+        exact = [k for k in keys if term in (k, COMMANDS.get(k))]
+        keys = exact or [
+            k
+            for k in keys
+            if term
+            in " ".join(
+                (k, COMMANDS.get(k, ""), spec_for(k).use, spec_for(k).words, location(spec_for(k).page))
+            ).casefold()
+        ]
+    return dict(
+        工具={k: card(k) for k in keys},
+        匹配=bool(keys),
+        说明="模板需替换显式输入。相关面板只覆盖部分功能。",
+    )
+
+
+check(set(TOOLS) == set(COMMANDS) | {"figure"} and set(SESSIONS) == set(SESSION), "工具索引缺项")
+
+
+def present(name, data, verbose):
+    """Keep recipe objects intact when expanded. Never truncate a usable recipe."""
+    if name not in TOOLS or not isinstance(data, dict):
+        return data
+    result = data.copy()
+    if not verbose:
+        # Keep small, previously copyable examples (including rim and flex).
+        hidden = [
+            k
+            for k, v in data.items()
+            if isinstance(v, (dict, list)) and (name in ("cloth", "ornaments") or len(str(v)) > 1600)
+        ]
+        if hidden:
+            for key in hidden:
+                result.pop(key)
+            result["展开配方"] = dict(命令=f"help {name} --verbose", 字段=hidden)
+    if name in NEXT:
+        result["可加 --next"] = NEXT[name]
+    result["相关侧栏"] = location(TOOLS[name].page)
+    return result
+
+
+def guidance(result):
+    """Label the legacy example fields separately from work on explicit inputs."""
+    from interface import describe
+
+    result = describe(result)
+    if result.get("匹配") is False or "建议" not in result:
+        return result
+    if "待查" in result:
+        first = result["待查"][0]["入口"]
+        result["实模入口"] = first
+        for key in ("建议", "编辑入口", "复查入口"):
+            cmd = result.get(key, "").removeprefix("./cli ")
+            if "--example" in cmd or cmd.startswith(
+                ("verify ", "test ", "example ", "hip example", "loft samples/", "outline --fit samples/")
+            ):
+                result.setdefault("工具试片", {})[key] = cmd
+        direct = {template(k) for k in DIRECT}
+        for row in result["待查"]:
+            if row["入口"] in direct:
+                row["诊断"] = "--next"
+    result.update(
+        模式="首测引导",
+        诊断入口="plan --report report.json",
+        实模说明="按待查逐项替换显式输入。未执行，试片只验证工具。",
+    )
+    return result

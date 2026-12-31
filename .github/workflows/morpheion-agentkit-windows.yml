@@ -1,0 +1,62 @@
+name: morpheion-agentkit Windows native
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MORPHEION_AGENTKIT_LOG: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /studio/
+            /dsh-morpheion-agentkit/
+            /codex-morpheion-agentkit/
+            /.agents/skills/morpheion-agentkit-modeling/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Prepare Blender 4.5.16 for Windows x64
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'blender.zip'
+          $folder = Join-Path $env:RUNNER_TEMP 'morpheion-agentkit Blender'
+          Invoke-WebRequest -Uri 'https://download.blender.org/release/Blender4.5/blender-4.5.16-windows-x64.zip' -OutFile $archive
+          if ((Get-FileHash -Algorithm SHA256 $archive).Hash -ne 'e258e90a1ebc14798ad65b3426bc5f11f5e0e013541c61cc7c3ee9bbf4ca0ce6') { throw 'Blender digest mismatch' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $folder
+          $binary = Join-Path $folder 'blender-4.5.16-windows-x64/blender.exe'
+          "BLENDER=$binary" >> $env:GITHUB_ENV
+      - name: Build portable packages
+        run: python -B codex-morpheion-agentkit/build.py
+      - name: Verify unpacked CLI and Blender
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP '造型台 Test'
+          Expand-Archive -LiteralPath studio/release/morpheion-agentkit-0.0.1.zip -DestinationPath $root
+          Set-Location $root
+          $python = Join-Path (Split-Path $env:BLENDER) '4.5/python/bin/python.exe'
+          & $python -X utf8 -B -m unittest -v portability_test interface_test discovery_test diagnosis_test loft_test measure_test burst_test rank_diagnosis_test fit_test
+      - name: Verify packaged MCP tools
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'Codex Plugin'
+          $package = Get-ChildItem codex-morpheion-agentkit/dist/*.zip
+          Expand-Archive -LiteralPath $package.FullName -DestinationPath $root
+          python -B codex-morpheion-agentkit/test.py (Join-Path $root 'plugins/morpheion-agentkit/server.py')
+      - name: Verify Codex discovery, activation and removal
+        shell: pwsh
+        run: |
+          npm install --global @openai/codex@0.177.3
+          if ($LASTEXITCODE -ne 0) { throw 'Codex installation failed' }
+          python -B codex-morpheion-agentkit/test.py

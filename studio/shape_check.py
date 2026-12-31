@@ -1,0 +1,169 @@
+"""Read station recipes and apply the same gauges as the installed add-on."""
+
+from morpheion_agentkit import jaw_check
+from morpheion_agentkit.core import check
+from morpheion_agentkit.shape_check import diagnose, failures, measure, rays, section
+
+__all__ = ["command", "gauges", "check_shape", "diagnose", "failures", "measure", "rays", "section"]
+
+
+def gauges(arg):
+    from station import read_recipe
+
+    if arg == "侧颌":
+        return jaw_check.gauges()
+    if arg in ("头面", "耳廓"):
+        from pathlib import Path
+
+        folder = Path(__file__).resolve().parent / "samples"
+        tests = []
+        if arg == "头面":
+            # The final eight gauges in the legacy portrait file only test relief.
+            tests = [s for s in read_recipe(str(folder / "portrait-lines.json")) if "耳" not in s["名称"]]
+            tests += read_recipe(str(folder / "features.json"))
+        ear = read_recipe(str(folder / "ear.json"))
+        for side in (1, -1):
+            for test in ear:
+                angle = 168 if test["量"] in ("背隙", "廓厚", "根接") else 76
+                tests.append(
+                    dict(
+                        **test,
+                        方向="X" if side == 1 else "-X",
+                        耳区=True,
+                        机位=[72 * side, 2, 133, 74, -side * angle, 7],
+                    )
+                )
+                if side < 0:
+                    tests[-1]["名称"] = "负X" + test["名称"]
+        if arg == "头面":
+            tests += jaw_check.gauges()
+        return tests
+    return read_recipe(arg)
+
+
+def check_shape(path, tests, live, quiet, verbose=False, previous=None):
+    from region_cli import evaluate, independent
+    from station import read_recipe
+    from morpheion_agentkit.atelier import component
+    from morpheion_agentkit.loft import build
+
+    raw = independent(read_recipe(path))
+    shape = component(raw)["形体"]
+    if not live or tests is None:
+        mesh, _ = build(shape)
+    if live:
+        points, tri, report = evaluate(raw, quiet)
+        part = next(iter(report["部件"].values()))
+        check(not part["自交对"] and not report["提示"], "回装有交叉或提示，请先检查原件")
+        meta = dict(
+            进程=report["进程"],
+            已开档=report["已开档"],
+            启动次数=report["启动次数"],
+            回位=report["回位"],
+            回读点数=len(points),
+            求值三角面=len(tri),
+        )
+    else:
+        points, tri = mesh["v"], mesh["f"]
+        meta = dict(启动次数=0)
+    if tests is None:
+        from pathlib import Path
+
+        from portrait_gauge import inspect
+
+        ears = mesh.get("函数网格", {}).get("耳廓")
+        check(ears and len(ears) == 2 and len(points) == len(mesh["v"]), "脸缘需要已接双耳的肖像头坯")
+        reference = read_recipe(str(Path(__file__).resolve().parent / "samples/portrait-reference.json"))
+        return inspect(points, tri, reference, ears, verbose), meta, raw
+    return diagnose(points, tri, tests, shape, previous), meta, raw
+
+
+def command(args, verbose, quiet):
+    import shlex
+
+    from loft_payload import publish
+    from morpheion_agentkit.routes import canonical
+
+    check(len(args) >= 2, "形检 配方/- profiles.json [--对照 原稿] [--查 名称] [--回装]")
+    path, task, *flags = args
+    old = key = None
+    live = False
+    while flags:
+        flag = flags.pop(0)
+        if flag == "--回装" and not live:
+            live = True
+        elif flag == "--对照" and flags and old is None:
+            old = flags.pop(0)
+        elif flag == "--查" and flags and key is None:
+            key = flags.pop(0)
+        else:
+            raise ValueError("未知、缺值或重复的形检选项 " + flag)
+    check([path, task, old].count("-") <= 1, "只能从管道读取一份数据")
+    tests = None if task == "脸缘" else gauges(task)
+    check(tests is not None or key is None, "脸缘用 --明细 查看各行，不支持 --查")
+    if key is not None:
+        check(type(tests) is list, "请给截线数组")
+        tests = [x for x in tests if type(x) is dict and x.get("名称") == key]
+        check(len(tests) == 1, "请给唯一的截线名称")
+    prior = None
+    if old is not None:
+        prior, meta, original = check_shape(old, tests, live, quiet, verbose)
+    result, info, raw = check_shape(path, tests, live, quiet, verbose, prior)
+    if prior is not None:
+        check(not live or info["进程"] == meta["进程"], "对照切换了后台")
+    if tests is None:
+        out = dict(范围="肖像估计机位，像素差供比较", **info, **result)
+        if prior is not None:
+            out.update(原稿=prior)
+        return out, 2 if result["未过"] else 0
+    bad = [k for k, v in result.items() if not v["通过"]]
+    focus = key or (bad[0] if bad else None)
+    out = dict(范围="实际求值三角面" if live else "离线三角面", 组数=len(result), 未过=bad, **info)
+    out.update(jaw_check.advisory(result))
+    if verbose:
+        out.update(截线=result)
+        if prior is not None:
+            out.update(原稿=prior)
+    elif task in ("耳廓", "头面") and not bad and not key and not prior:
+        # All checks ran. Send two paired minima only after a clean
+        # result. Failures, individual lines and comparisons stay explicit.
+        for label in ("耳背间隙", "耳廓厚度"):
+            out[label + "最小mm"] = [min(result[side + label]["读数mm"]) for side in ("", "负X")]
+    else:
+        subset = [s for s in tests if not bad or s["名称"] in bad]
+        jumps = {s["名称"]: result[s["名称"]] for s in subset if s["量"] == jaw_check.KIND}
+        if jumps:
+            out["侧颌"] = jaw_check.compact(jumps, prior)
+        lines = []
+        for spec in subset:
+            name = spec["名称"]
+            if name in jumps:
+                continue
+            row = result[name]
+            line = [name, spec["量"], row["读数mm"], spec["上下限"], row["缺测线"]]
+            if prior:
+                line.append(prior[name]["读数mm"])
+            lines.append(line)
+        if lines:
+            out["列"] = "名称 量 读数mm 范围mm 缺测线" + (" 原稿mm" if prior else "")
+            out["检查"] = lines
+        if key and lines:
+            out["峰位mm"] = [r.get("峰位mm") for r in result[key]["分线"]]
+    for s in tests:
+        if s["名称"] == focus and "机位" in s:
+            frame = s["机位"]
+            params = [
+                "./cli",
+                "放样",
+                path if path.startswith("D") and len(path) == 21 else str(publish(raw)),
+                "--出图",
+                "--灰模",
+                "--定窗",
+                *map(str, frame[:4]),
+                "--视角",
+                canonical([frame[4:]]),
+            ]
+            if prior:
+                params += ["--对照", str(publish(original))]
+            out["定窗复看"] = shlex.join(params)
+    return out, 2 if bad else 0

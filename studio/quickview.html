@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>造型台形体复查</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f8;color:#1c3344;font:15px/1.55 system-ui,sans-serif}
+main{margin:auto;max-width:1700px;padding:18px 2.4vw 35px}header,nav,.controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+header{justify-content:space-between;margin:0 0 14px}h1{font-size:24px;margin:0;font-weight:650}
+small,#facts{color:#4a6671;font-size:13px}h2{font-size:16px;margin:0;padding:9px 13px;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.controls{justify-content:space-between;border-block:1px solid #ced9db;padding:12px 0}nav{gap:4px}
+button{background:white;border:1px solid #cfdade;color:#34515e;cursor:pointer;border-radius:5px;font:inherit;padding:5px 12px}
+button[aria-pressed=true]{color:white;background:#145d63;border-color:#145d63}label{padding-right:8px}
+#notes{margin:9px 0 14px;color:#435e64}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:14px}
+article{background:white;border:1px solid #d7dfe2;border-radius:9px;overflow:hidden}figure{margin:0;position:relative;background:#eff3f5;text-align:center}
+img{display:block;width:auto;max-width:100%;height:auto;max-height:58vh;margin:auto}.marker{position:absolute;left:0;right:0;border-top:1px dashed #1674799c;pointer-events:none}
+.marker span{left:6px;transform:translateY(-50%);font-size:11px;background:#ffffffdf;position:absolute;top:0;padding:0 4px;color:#115b61}
+#cards.hidden .marker{display:none}
+.stats{padding:8px 14px;font-size:13px;color:#455f69;line-height:1.75;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;background:#fff;font-variant-numeric:tabular-nums}
+th,td{padding:7px 12px;border-bottom:1px solid #e2e6ea;text-align:right;white-space:nowrap}
+th{background:#e8eeef}th:first-child,td:first-child{text-align:left}#proportions{overflow:auto;margin-top:20px}
+.warn{background:#fde5d7;padding:4px;color:#89381b}a{color:#205c79}
+</style>
+<main><header><h1>形体与比例复查</h1><div id="facts"></div></header>
+<div class="controls"><nav id="angles"></nav><nav id="modes"></nav><label id="toggle"><input id="lines" type="checkbox" checked> 分段线</label></div>
+<div id="notes"></div><div id="cards"></div>
+<div id="proportions"></div>
+<p><small>正交投影，所有候选共用首稿标尺。重心指前景像素的面积重心，按画幅自底量起。深度与法线差只统计共同可见像素。当前视角无法排除内层穿插。</small></p></main>
+<script>
+const doc=__PAYLOAD__,cam=doc.相机,$=id=>document.getElementById(id);
+const add=(p,t,s)=>{const a=document.createElement(t);if(s!==undefined)a.textContent=s;p.append(a);return a};
+const num=(v,n=2)=>v==null?'—':v.toFixed(n),pct=(v)=>v==null?'—':num(v*100,1)+'%';
+let mode='clay',view=0;
+$('facts').textContent=cam.宽高.join(' × ')+' px　画幅高 '+num(cam.画幅高)+' '+cam.单位+'　'+(cam.平滑?'重算法线':'面法线');
+$('toggle').hidden=!doc.站序.length;
+$('lines').onchange=()=>$('cards').classList.toggle('hidden',!$('lines').checked);
+function bar(el,entries,active,select){
+ el.replaceChildren();for(const [key,name] of entries){
+ const b=add(el,'button',name);b.setAttribute('aria-pressed',key===active);b.onclick=()=>{select(key);show()}
+ }}
+function show(){
+ bar($('angles'),cam.机位.map(([a,b],i)=>[i,a+'°'+(b?' / '+b+'°':'')]),view,v=>view=v);
+ bar($('modes'),Object.entries(doc.通道),mode,k=>mode=k);
+ $('notes').textContent=mode==='delta'?'橙色更近，蓝色更远，紫色新增，绿色减少。深差达到 '+num(doc.差值上限,3)+' '+cam.单位+' 时颜色饱和。':
+ mode==='normal'?'RGB 对应相机横轴、纵轴和朝向观察者的几何法线。':
+ mode==='depth'?'越近越亮，所有图使用同一深度范围。':'切换左右光检查暗边。点击画面可打开原尺寸图。';
+ $('cards').replaceChildren();
+ for(const [i,s] of doc.样本.entries()){
+ const v=s.画面[view], box=add($('cards'),'article'),heading=add(box,'h2',s.名称);
+ const status=add(heading,'small',v.裁切?'超出画幅':!v.共同像素?'无共同区域':i===0?'首稿':'同尺度');
+ if(v.裁切||!v.共同像素)status.className='warn';
+ const figure=add(box,'figure'),link=add(figure,'a');link.href=v.文件[mode];link.target='_blank';
+ const img=add(link,'img');img.src=link.href;img.alt=s.名称;
+ for(const [k,t] of v.站位.entries()){if(t>=0&&t<=1){
+ const line=add(figure,'div');line.className='marker';line.style.top=t*100+'%';add(line,'span',doc.站序[k])}}
+ const stats=add(box,'div');stats.className='stats';
+ add(stats,'div','轮廓交并比 '+pct(v.轮廓交并比)+'　投影重心 '+pct(v.投影面积重心高度));
+ add(stats,'div','深差峰值 '+num(v.深差绝对值峰值,3)+' '+cam.单位+'　法线差 P95 '+num(v.法线夹角P95度,1)+'°')
+ }}
+if(doc.站序.length){
+ const p=$('proportions');add(p,'h2','分段占比与相对首稿的变化（百分点）');
+ const tab=add(p,'table'),head=add(tab,'tr');add(head,'th','竖向区间');
+ for(const s of doc.样本)add(head,'th',s.名称);
+ for(let i=0;i<doc.站序.length-1;i++){
+ const tr=add(tab,'tr');add(tr,'td',doc.站序[i]+' 至 '+doc.站序[i+1]);
+ for(const [j,s]of doc.样本.entries()){
+ const d=s.分段变化百分点[i];add(tr,'td',pct(s.段占比[i])+(j?'　'+(d>0?'+':'')+num(d):''))}}
+}
+show()
+</script></html>

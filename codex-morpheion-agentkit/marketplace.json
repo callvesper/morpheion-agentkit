@@ -1,0 +1,1 @@
+{"name":"morpheion-agentkit-local","interface":{"displayName":"morpheion-agentkit"},"plugins":[{"name":"morpheion-agentkit","source":{"source":"local","path":"./plugins/morpheion-agentkit"},"policy":{"installation":"AVAILABLE","authentication":"ON_INSTALL"},"category":"Productivity"}]}

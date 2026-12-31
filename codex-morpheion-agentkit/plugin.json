@@ -1,0 +1,15 @@
+{
+  "name": "morpheion-agentkit",
+  "version": "0.0.1",
+  "description": "在指定的本地工作区调用 morpheion-agentkit 座舱，分项规划、建模和复查。",
+  "license": "LicenseRef-MITNC-1.0",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "morpheion-agentkit 造型台",
+    "shortDescription": "三维建模、Blender 求值与跨会话复查",
+    "longDescription": "内含造型台建模技能与六个本地工具。需要 Python 3.11+ 和 Blender 4.5，支持 Windows 独立进程模式。工具以本机用户权限运行，只在可信工作区启用。安装时不启动 Blender。",
+    "category": "Productivity",
+    "defaultPrompt": ["用造型台列出当前项目的未结任务，先不改模型。"]
+  }
+}

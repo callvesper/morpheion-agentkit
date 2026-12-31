@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>局部保护 · 造型台</title>
+<style>
+/*STYLE*/
+header{padding-bottom:0}h1{font-size:26px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.metrics>div{padding:13px 17px}
+.metrics b{display:block;font-size:22px;line-height:1.45;margin:2px 0}
+.layout{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}
+#photo{height:390px;width:100%;display:block;cursor:ew-resize;touch-action:pan-y}
+#status{font-size:15px;font-weight:650;padding:7px 14px}
+#step{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:center;flex:1}
+#step input{width:100%;margin:0}
+#poselist{display:flex;gap:5px;align-items:end;height:74px}
+#poselist button{flex:1;min-width:2px;padding:0;background:#88bdb9;border:0;border-radius:4px 4px 0 0}
+#poselist .check{background:#6588bc}
+#poselist .block{background:#bf5427}
+#poselist [aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+.symbol{width:7px;height:12px;background:#88bdb9}
+.symbol.check{background:#6588bc}.symbol.block{background:#bf5427}
+#card{padding:16px 18px}
+#rows td,#rows th{padding:7px 4px;font-size:12px}
+#rows td:last-child{font-weight:600}
+#pick{font-size:13px}#point{padding:10px 13px;background:var(--bg);border-radius:10px;overflow-wrap:anywhere}
+#point b{font-size:17px}
+#track{display:flex;flex-wrap:wrap;gap:20px;padding:12px 15px;border-top:1px solid var(--line)}
+#track label{display:flex;flex:1;gap:8px;align-items:center}
+#track input{flex:1;min-width:40px;width:85px}
+#labels{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:13px 14px;border-bottom:1px solid var(--line)}
+#sample{font-size:16px;max-width:220px}
+.buttons{display:flex;gap:6px}.buttons button{font-size:13px;padding:6px 11px}
+#track strong{width:47px}
+#pick,#sample{min-width:0;width:100%}
+#note{margin-top:8px}
+#alarms{display:grid;gap:6px}
+#alarms button{font-size:12px;text-align:left;font-weight:450}
+#alarms button:not([aria-pressed=true]).bad{color:var(--rust);background:var(--cream);border:1px solid #efcbbd}
+#alarms button[aria-pressed=true]{background:var(--ink)}
+#cfg{overflow-wrap:anywhere}
+#track strong,.legend b{font-variant-numeric:tabular-nums}
+.focus{display:flex;gap:6px;align-items:center}
+#range-row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+#range-row label{display:block}
+#legend{display:inline-block;border-radius:3px;width:82px;height:7px;background:linear-gradient(to right,#a9c3c3,#04776e,#e2a34a,#b24423)}
+@media(max-width:980px){.layout{grid-template-columns:1fr}#photo{height:350px}.metrics{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){h1{font-size:21px}.metrics{gap:7px}.metrics>div{padding:10px}.metrics b{font-size:18px}
+#poselist{gap:3px;height:58px}#sample{max-width:100%}#photo{height:255px}#track{flex-direction:column;gap:8px}#step{flex-basis:100%}#range-row{gap:9px}
+#point{padding:9px}#rows td,#rows th{font-size:11px}#card{padding:14px 11px}}
+</style>
+<main class="stack">
+<header><div><div id="tag" class="tagline"></div><h1 id="title"></h1><p class="muted" id="total"></p></div><div class="chip" id="status"></div></header>
+<div class="metrics" id="metrics"></div>
+<section class="card pad">
+<div class="between"><h3>各姿势最大位移</h3><div class="legend"><span><i class="symbol"></i>常规</span><span><i class="symbol check"></i>内部提示</span><span><i class="symbol block"></i>拦截</span><button id="worst">定位重点</button></div></div>
+<div id="poselist"></div>
+<div id="range-row" style="margin-top:13px"><select aria-label="姿势" id="sample"></select>
+<div id="step"><button id="prev" aria-label="前一个姿势">−</button><input aria-label="姿势序号" id="slider" type="range" min="0" step="1"><button id="next" aria-label="后一个姿势">+</button></div>
+<span id="place" class="note"></span>
+</div>
+</section>
+<section class="card pad" id="layers" hidden>
+<div class="between"><h3>分层归因 · 目标区</h3><label>下方对照 <select id="contrast" aria-label="分层对照"></select></label></div>
+<div id="effects"></div><p id="finding" class="note"></p>
+<p class="note">上方统计全前到全后。保护拦截包含各项对照。联动取同号点的两次位移向量之差，不能由两个峰值相减得到。</p>
+</section>
+<div class="layout">
+<section class="card">
+<div id="labels"><div class="buttons"><button id="front">正面</button><button id="side">侧面</button><button id="top">俯面</button></div><label class="focus"><input id="zoom" type="checkbox">聚焦定位点</label></div>
+<canvas id="photo" role="img" aria-label="取样点位移投影，可左右拖动旋转"></canvas>
+<div class="legend" style="padding:8px 14px 14px"><span>低 <i id="legend"></i> 高</span><span id="scale"></span><span>十字为峰点，灰色为邻环</span></div>
+<div id="track"><label>转向<input id="yaw" type="range" min="-180" max="180" step="1"><strong id="angle"></strong></label><label>前后<input id="time" type="range" min="0" max="100" value="100" step="1"><strong id="mix"></strong></label></div>
+</section>
+<div id="card" class="card stack">
+<div class="between"><h2 id="now"></h2><span id="badge" class="chip"></span></div>
+<div id="rows"></div>
+<label>定位点<select id="pick"></select></label>
+<div id="point"></div>
+<div id="alarms"></div>
+<p class="note" id="hint"></p>
+</div>
+</div>
+<section class="card pad">
+<h3>接边与邻环</h3>
+<div id="geo"></div>
+<p class="note" id="note">按原多边形邻接检查，只统计涉及位移的面和边。法线转角比较同一面前后朝向。新增折角比较两邻面夹角的增加量。</p>
+</section>
+<details class="card pad"><summary>检查设置与覆盖范围</summary><div id="cfg" class="stack"></div></details>
+<footer id="foot"></footer>
+</main>
+<script type="application/json" id="data"><!--DATA--></script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),D=JSON.parse($('data').textContent),F=D.姿势
+const num=(x,d=3)=>Number.isFinite(x)?x.toFixed(d):'—'
+const e=x=>{const t=document.createElement('span');t.textContent=String(x);return t.innerHTML}
+const table=(head,body)=>'<div class="scroll"><table>'+[head,...body].map((r,i)=>{const tag=i?'td':'th';return '<tr>'+r.map(v=>'<'+tag+'>'+e(v)+'</'+tag+'>').join('')+'</tr>'}).join('')+'</table></div>'
+const regions=['目标','邻环','区外','保护']
+const maxmove=r=>Math.max(...regions.map(n=>r.区域[n].位移峰?.值||0))
+const level=r=>r.拦截.length?2:r.提示.length?1:0
+const rank=r=>Math.max(level(r),...(r.分层?.对照||[]).map(level))
+if(F[0].分层){
+ $('layers').hidden=false
+ $('contrast').add(new Option('全前 → 全后',0))
+ F[0].分层.对照.forEach((q,j)=>$('contrast').add(new Option(q.层+' · '+q.固定层+'取'+q.固定值,j+1)))
+ $('contrast').onchange=()=>show(index)
+}
+const max=Math.max(1e-8,...F.map(maxmove))
+$('tag').textContent='造型台   /   '+D.版本
+$('title').textContent=D.名称+' · 局部保护'
+$('status').textContent=D.结论
+if(D.结论!=='保护通过')$('status').classList.add('warn')
+$('total').textContent=F.length+' 个姿势　·　'+D.有响应姿势+' 个有响应　·　'+D.拦截姿势+' 个拦截　·　'+D.有提示姿势+' 个有内部提示'
+$('metrics').innerHTML=regions.map(k=>{
+ const peak=D.位移峰[k]
+ return '<div class="card"><span class="note">'+(k==='邻环'?'邻环 × '+D.邻环:k)+' · 峰值位移</span><b class="'+(k==='目标'?'current':peak?.值>D.阈值[k+'位移']?'other':'')+'">'+num(peak?.值)+' <small>mm</small></b><small>'+(!peak?'未指定':peak.值===0?'全部姿势无位移':e(peak.姿势)+' · #'+peak.点号[0])+'</small></div>'
+}).join('')
+let index=0,r,peaks=[],topView=false
+const bars=F.map((v,i)=>{
+ const b=document.createElement('button');b.className=['','check','block'][rank(v)]
+ b.style.height=(7+83*maxmove(v)/max)+'%'
+ b.title=v.名称+' · '+num(maxmove(v))+' mm';b.setAttribute('aria-label',b.title)
+ b.onclick=()=>show(i);$('poselist').appendChild(b)
+ $('sample').add(new Option(v.名称,i));return b
+})
+function show(i){
+ index=Math.max(0,Math.min(i,F.length-1));r=F[index]
+ bars.forEach((v,j)=>v.setAttribute('aria-pressed',index===j))
+ $('sample').value=index;$('slider').value=index
+ $('place').textContent=(index+1)+' / '+F.length+'　'+(r.复原误差==null?'点对输入':'复原 '+num(r.复原误差,6)+' mm')
+ $('prev').disabled=index===0;$('next').disabled=index===F.length-1
+ $('now').textContent=r.名称
+ if(r.分层){
+  const v=r.分层.联动.目标
+  const rows=r.分层.对照.map(q=>{
+   const t=q.区域.目标
+   return [q.层,q.固定层+'取'+q.固定值,t.响应点,num(t.位移峰.值,5),t.响应点?'#'+t.位移峰.点号[0]:'—',q.拦截.length]
+  })
+  rows.push(['联动','两组差分',v.响应点,num(v.位移峰.值,5),v.响应点?'#'+v.位移峰.点号[0]:'—','—'])
+  $('effects').innerHTML=table(['切换层','固定条件','响应点','峰值 mm','峰点','拦截项'],rows)
+  $('finding').textContent=v.判读.join('。')
+  r=r.分层.对照[+$('contrast').value-1]||r
+ }
+ $('badge').textContent=level(r)?['','内部提示','拦截'][level(r)]:(r.区域.目标.响应点?'已核对':'本姿势无响应')
+ $('badge').className='chip'+(r.拦截.length?' warn':'')
+ $('rows').innerHTML=table(['区域','总点数','响应点','峰值 mm'],regions.map(k=>{const p=r.区域[k];return [k,p.点数,p.响应点,num(p.位移峰?.值,5)]}))
+ $('geo').innerHTML=table(['区域','变动面','共边','转角 °','伸缩 %','新增折角 °'],['内部','接边','邻环','区外'].map(k=>{
+ const p=r.几何[k]
+ return [k,p.变动面,p.复测共边,num(p.转角峰?.值,2),num(p.伸缩峰?.值,2),num(p.新增折角峰?.值,2)]
+ }))
+ const alerts=[...r.拦截,...r.提示]
+ peaks=[...alerts.map(a=>[a.区域+' · '+a.检查,a.峰值]),...regions.filter(k=>r.区域[k].位移峰?.值>0||k==='目标').map(k=>[k+' · 位移',r.区域[k].位移峰])]
+ $('pick').replaceChildren()
+ peaks.forEach(([t,p],i)=>$('pick').add(new Option(t+' · #'+p.点号[0],i)))
+ $('alarms').replaceChildren()
+ alerts.forEach((s,i)=>{
+ const btn=document.createElement('button'),flag=i<r.拦截.length
+ btn.className=flag?'bad':''
+ btn.onclick=()=>{$('pick').value=i;$('zoom').checked=true;mark()}
+ btn.textContent=(flag?'拦截':'内部提示')+'　'+s.区域+' · '+s.检查+'　× '+s.数量+'　峰值 '+num(s.峰值.值,3)+(s.检查==='位移'?' mm':s.检查==='伸缩百分比'?'%':s.检查.includes('角')||s.检查==='新增陡折'?'°':'')
+ $('alarms').appendChild(btn)
+ })
+ $('hint').textContent='色彩按本姿势位移定尺。图形用抽样点定位，所有检查均用完整输入。拖动“前后”仅混合两个状态的坐标。'
+ $('pick').value=r.拦截.length?0:alerts.length
+ mark()
+}
+function mark(){
+ const n=+$('pick').value,p=peaks[n][1]
+ Array.from($('alarms').children).forEach((node,i)=>node.setAttribute('aria-pressed',i===n))
+ const str=v=>v.map(x=>num(x,2)).join('　')
+ $('point').innerHTML='<b>#'+p.点号.join('　#')+'</b>'+(p.面号!=null?'　面 '+p.面号:'')+'<div class="note">首点 XYZ · mm</div><div>前　'+str(p.原坐标[0])+'</div><div>后　'+str(p.新坐标[0])+'</div>'+(p.前!=null?'读数　'+num(p.前)+'　→　'+num(p.后):'')
+ draw()
+}
+function draw(){
+ const canvas=$('photo'),dpr=window.devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight
+ canvas.width=w*dpr;canvas.height=h*dpr
+ const c=canvas.getContext('2d');c.scale(dpr,dpr)
+ const angle=+$('yaw').value,theta=angle*Math.PI/180,t=+$('time').value/100
+ $('angle').textContent=topView?'俯面':angle+'°'
+ $('mix').textContent=t===1?'修改后':t===0?'修改前':Math.round(t*100)+'%'
+ const peak=peaks[+$('pick').value][1],id=peak.点号[0],zoom=$('zoom').checked
+ const project=p=>topView?[p[0],p[1],-p[2]]:[p[0]*Math.cos(theta)+p[1]*Math.sin(theta),-p[2],p[1]*Math.cos(theta)-p[0]*Math.sin(theta)]
+ const set=r.预览.map(p=>{
+ const a=[p[2]/100,p[3]/100,p[4]/100],d=[p[5]/1000,p[6]/1000,p[7]/1000],b=a.map((x,i)=>x+d[i])
+ return {i:p[0],zone:p[1],mag:Math.hypot(...d),a:project(a),b:project(b),v:project(a.map((x,i)=>x+d[i]*t))}
+ })
+ const spot=set.find(p=>p.i===id)
+ if(!spot)return
+ const val=i=>set.flatMap(p=>[p.a[i],p.b[i]]),xs=val(0),ys=val(1)
+ const center=(arr)=>.5*(Math.max(...arr)+Math.min(...arr))
+ const mx=zoom?spot.v[0]:center(xs),my=zoom?spot.v[1]:center(ys)
+ const scale=Math.min((w-55)/Math.max(1e-5,Math.max(...xs)-Math.min(...xs)),(h-45)/Math.max(1e-5,Math.max(...ys)-Math.min(...ys)))*(zoom?3:1)
+ const x=v=>w/2+(v[0]-mx)*scale,y=v=>h/2+(v[1]-my)*scale
+ c.fillStyle='#f8faf9';c.fillRect(0,0,w,h)
+ const len=Math.pow(10,Math.floor(Math.log10(65/scale)))
+ const bar=len*(len*scale<14?5:len*scale<30?2:1)
+ c.lineWidth=.6;c.strokeStyle='#e3ebec'
+ c.beginPath()
+ for(let i=0;i<=w;i+=bar*scale){c.moveTo(i,0);c.lineTo(i,h)}
+ for(let i=0;i<=h;i+=bar*scale){c.moveTo(0,i);c.lineTo(w,i)}c.stroke()
+ function ramp(v){
+ const points=[[169,195,195],[0,120,111],[226,163,74],[178,68,35]]
+ const n=Math.max(0,Math.min(2.99999,v*3)),i=Math.floor(n)
+ return 'rgb('+points[i].map((x,k)=>Math.round(x+(points[i+1][k]-x)*(n-i))).join(',')+')'
+ }
+ const maxVal=maxmove(r)
+ $('scale').textContent='0 – '+num(maxVal)+' mm'
+ set.sort((a,b)=>b.v[2]-a.v[2])
+ for(const p of set){
+ const u=x(p.v),v=y(p.v)
+ if(u<0||u>w||v<0||v>h)continue
+ const active=p.zone===0||p.mag>0
+ c.fillStyle=active?ramp(p.mag/Math.max(maxVal,.001)):'#b8c4cc'
+ c.globalAlpha=active?.86:.5
+ c.beginPath();c.arc(u,v,(zoom?2.2:1.55)*(active?1:.7),0,Math.PI*2);c.fill()
+ }
+ c.globalAlpha=1
+ c.strokeStyle='#102f39';c.lineWidth=1.5
+ const u=x(spot.v),v=y(spot.v)
+ c.beginPath();c.moveTo(x(spot.a),y(spot.a));c.lineTo(x(spot.b),y(spot.b));c.stroke()
+ c.beginPath();c.arc(u,v,8,0,Math.PI*2);c.moveTo(u-13,v);c.lineTo(u+13,v);c.moveTo(u,v-13);c.lineTo(u,v+13);c.stroke()
+ c.font='bold 13px sans-serif';c.fillStyle='#15343c'
+ c.fillText('#'+id,Math.max(8,Math.min(u+12,w-78)),Math.max(16,v-12))
+ c.beginPath();c.moveTo(17,h-16);c.lineTo(17+bar*scale,h-16);c.stroke()
+ c.font='11px sans-serif';c.fillText(Number(bar.toPrecision(4))+' mm',17,h-24)
+}
+let drag
+$('photo').onpointerdown=e=>{drag=[e.clientX,+$('yaw').value];$('photo').setPointerCapture(e.pointerId)}
+$('photo').onpointermove=e=>{if($('photo').hasPointerCapture(e.pointerId)){topView=false;$('yaw').value=((drag[1]+(e.clientX-drag[0])*.7+540)%360)-180;draw()}}
+$('front').onclick=()=>{topView=false;$('yaw').value=0;draw()}
+$('side').onclick=()=>{topView=false;$('yaw').value=90;draw()}
+$('top').onclick=()=>{topView=true;draw()}
+$('yaw').oninput=()=>{topView=false;draw()}
+$('yaw').value=0;$('zoom').onchange=$('time').oninput=window.onresize=draw
+$('pick').onchange=mark
+$('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1)
+$('slider').max=F.length-1;$('slider').oninput=e=>show(+e.target.value)
+$('sample').onchange=e=>show(+e.target.value)
+$('worst').onclick=()=>{
+ const worst=F.reduce((j,x,i)=>rank(x)>rank(F[j])||(rank(x)===rank(F[j])&&maxmove(x)>maxmove(F[j]))?i:j,0)
+ show(worst)
+}
+$('cfg').innerHTML='<p>'+D.点数+' 点 · '+D.面数+' 面 · '+D.边数+' 边。位移以毫米计，转角以度计。目标以外依次为邻环和区外，显式保护点另查一次。</p>'+table(['设置','值'],Object.entries(D.阈值))+'<p>'+e(D.内褶.名称?'登记内褶为 '+D.内褶.名称+'，'+D.内褶.点数+' 个点。只对全部角点均在其中的整面转角单列提示。':'未指定内褶。')+'</p><p>报告仅核对指定网格和取样姿势。原始文件摘要　'+e(D.来源.装配摘要||D.拓扑摘要)+'</p>'
+$('foot').textContent='点和面均从 0 编号。“保护通过”仅表示达到本次几何和区域约束，内部提示仍需复看。配方摘要  '+D.配方摘要
+$('worst').click()
+</script>
+</html>

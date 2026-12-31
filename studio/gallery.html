@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-Hans"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>实拍样册</title>
+<style>
+:root{color-scheme:dark;--base:#131219;--well:#0c0c12;--panel:#1d1c26;--rule:#373543;--main:#f5f3fb;--mild:#b5b2c7;--mint:#95e5d4;--accent:#d6bafb}
+*{box-sizing:border-box}body{margin:0;color:var(--main);background:var(--base);font:14px/1.47 system-ui,"Noto Sans CJK SC",sans-serif}main{margin:auto;width:min(1660px,96%);padding-bottom:32px}header,.line,.bar,.actions,nav,.info,.pill,footer,figcaption{display:flex;align-items:center;flex-wrap:wrap;gap:9px}header,.line,.info,footer{justify-content:space-between}header{padding:18px 0 12px}h1,h2,p,figure{margin:0}h1{font-size:clamp(20px,2.2vw,30px);letter-spacing:.035em;line-height:1.4}header small{color:var(--accent);letter-spacing:.2em;font-size:12px}.num,output,.meta{font-variant-numeric:tabular-nums}button,select,a{font:inherit}button,select,.download{color:var(--main);background:var(--panel);border:1px solid var(--rule);border-radius:8px;height:35px;padding:5px 12px;cursor:pointer;max-width:100%}label{display:flex;align-items:center;gap:6px}button:hover,select:hover,button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}button:disabled{opacity:.43;cursor:default}#num{min-width:64px;text-align:center}.bar{padding:10px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);justify-content:space-between;gap:10px;color:var(--mild)}#group,#angle{min-width:122px}#switch{display:flex;gap:4px;flex-wrap:wrap}#switch button{padding:3px 10px;border-color:transparent;background:transparent}#switch button[aria-pressed=true]{color:#171321;background:var(--accent)}
+#room{margin-top:12px;position:relative;display:grid;gap:10px;grid-template-columns:repeat(var(--cols),minmax(0,1fr));height:clamp(385px,66vh,1120px)}
+figure{position:relative;background:var(--well);overflow:hidden;border:1px solid var(--rule);border-radius:11px;isolation:isolate;min-width:0;height:100%}figure img{position:absolute;display:block;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;inset:0}figure:not(.ref){cursor:crosshair}figcaption{position:absolute;top:10px;left:10px;z-index:3;background:rgba(15,14,24,.86);font-size:13px;border-radius:6px;padding:6px 10px;backdrop-filter:blur(5px);pointer-events:none;max-width:88%}figcaption:before{display:block;content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}figure:nth-of-type(2) figcaption:before{background:var(--mint)}figure.ref figcaption:before{background:#f4d3ad}
+#room.split{grid-template-columns:minmax(0,1fr)}.split figure:first-child,.split figure:nth-child(2){grid-row:1;grid-column:1}.split figure:nth-child(2){clip-path:inset(0 0 0 var(--edge))}.split figure:nth-child(2) figcaption{left:auto;right:10px}#room.split:after{content:"";width:2px;background:var(--mint);position:absolute;top:0;bottom:0;left:var(--edge);pointer-events:none;z-index:5}
+.mark{pointer-events:none;position:absolute;transform:translate(-50%,-50%);display:block;border:1px solid white;border-radius:50%;width:22px;height:22px;box-shadow:0 0 0 1px #221531,0 0 0 1px #221531 inset;z-index:2}.mark:after{content:"";position:absolute;inset:8px;background:white;border-radius:50%;outline:1px solid #221531}
+#slider{width:100%;accent-color:var(--mint);margin:10px 0 0}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.info{padding:12px 0}.meta{color:var(--mild);font-size:13px}#point{color:var(--mint);min-width:105px;text-align:center}#downloads a{display:inline-block;margin-right:12px}aside{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:15px 18px;gap:24px}h2{font-size:14px;letter-spacing:.04em;color:var(--accent);margin-bottom:5px}.tiny,aside p,footer{font-size:13px;color:var(--mild)}footer{padding:13px 0;overflow-wrap:anywhere}footer code{font:12px monospace;display:block;line-height:1.7}#error{color:#ffbdbd}#note,#message,#description{overflow-wrap:anywhere}[hidden]{display:none!important}#full{font-size:14px}.line .actions{gap:5px}
+@media(max-width:830px){#room{height:clamp(375px,57vh,720px)}.bar .actions{gap:5px}button,select{padding:4px 9px}aside{grid-template-columns:1fr;gap:13px}#angle{min-width:102px}header{padding-top:12px}.bar{align-items:start}#room.refmode{height:auto;grid-template-columns:1fr}#room.refmode figure{height:51vh}#room:not(.split):not(.refmode){gap:6px}#room:not(.split) figcaption{font-size:11px;left:4px;top:5px;padding:5px 6px}.bar .line{gap:5px}}
+@media(max-width:430px){#group,#angle{max-width:39vw;min-width:0}.meta{font-size:12px}button,select{padding:3px 7px;height:34px}.bar{gap:7px}#switch{gap:1px}#switch button{padding:3px 7px}figcaption{font-size:12px;left:6px;top:6px}#room{height:52vh}.line,.info{gap:7px}}
+</style></head>
+<body><main>
+<header><div><small>造型台　/　实拍样册</small><h1 id="heading"></h1></div><nav aria-label="切换实拍"><button id="prev" title="上一张" aria-label="上一张">←</button><output id="num"></output><button id="next" title="下一张" aria-label="下一张">→</button><button id="split" aria-pressed="false">叠放</button><button id="refer" aria-pressed="false">对照原图</button><button id="zoom" aria-pressed="false">放大选点</button></nav></header>
+<section class="bar" aria-label="机位条件">
+<div class="actions"><label>栏目<select id="group"></select></label><label>机位<select id="angle"></select></label></div><div id="switch"></div>
+</section>
+<div id="room" style="--cols:2;--edge:50%" aria-label="实拍区">
+<figure id="a"><img draggable="false" alt=""><span class="mark" hidden></span><figcaption></figcaption></figure>
+<figure id="b"><img draggable="false" alt=""><span class="mark" hidden></span><figcaption></figcaption></figure>
+<figure class="ref" id="ref" hidden><img alt="原始参照"><figcaption></figcaption></figure>
+</div>
+<input type="range" id="slider" aria-label="拖动前后对照分界" min="0" max="100" value="50" hidden>
+<section class="info"><div><div id="description" aria-live="polite"></div><div class="meta" id="meta"></div></div><div class="actions"><output id="point"></output><button id="clear">清除</button><button id="save">导出取面表</button></div></section>
+<p role="alert" id="error"></p>
+<aside><div><h2>本册说明</h2><p id="note"></p></div><div><h2>定位到工程</h2><p id="message"></p><div id="downloads"></div></div></aside>
+<footer><section id="signature"></section><a href="index.json" target="_blank" rel="noopener">实拍核对记录 ↗</a></footer>
+</main>
+<script>
+"use strict";
+const data=/*DATA*/;
+const el=id=>document.getElementById(id), rows=data.rows, duo=data.labels.length===2, panels=[el("a"),el("b")], getImg=panel=>panel.querySelector("img");
+let pos=0,split=duo&&matchMedia("(max-width:740px)").matches,reference=false,zoom=false,point=null;
+const all=(k,group)=>rows.filter(o=>!group||o.section===group).map(o=>o[k]).filter((x,i,a)=>a.indexOf(x)===i);
+const text=(id,v)=>el(id).textContent=v;
+const focusKey=r=>r.view+" · "+r.frame;
+const galleries=group=>rows.filter(r=>r.section===group).map(focusKey).filter((n,i,a)=>a.indexOf(n)===i);
+const row=()=>rows[pos];
+function setPressed(id,state){el(id).setAttribute("aria-pressed",String(!!state))}
+function setPhoto(panel,url,desc){
+ const img=getImg(panel);img.alt=desc;
+ panel.querySelector("figcaption").textContent=desc;
+ img.onerror=()=>text("error","无法读取本地图像，请重新核对样册文件。");
+ img.onload=()=>{if(!panel.classList.contains("ref")&&(img.naturalWidth!==row().size[0]||img.naturalHeight!==row().size[1]))text("error","图片尺寸与实拍记录不符。");locate()};
+ img.src=url;
+}
+function link(path,name){let a=document.createElement("a");a.href=path;a.textContent=name;a.target="_blank";a.rel="noopener";el("downloads").appendChild(a)}
+function fill(select,choices,selected){select.replaceChildren();choices.forEach(s=>select.add(new Option(s,s)));select.value=selected}
+function draw(i){
+ pos=(i+rows.length)%rows.length;const r=row();
+ point=null;zoom=false;reference=!!r.ref&&reference;
+ text("error","");text("num",(pos+1)+" / "+rows.length);text("description",r.comment||r.view);
+ text("meta","第 "+r.frame+" 帧　·　"+r.view+"　/　"+r.kind+"　·　"+r.size.join(" × ")+" px　·　"+r.lamp);
+ fill(el("group"),all("section"),r.section);fill(el("angle"),galleries(r.section),focusKey(r));
+ el("switch").replaceChildren();
+ rows.forEach((q,n)=>{if(q.section!==r.section||focusKey(q)!==focusKey(r))return;const b=document.createElement("button");b.textContent=q.lamp;b.setAttribute("aria-pressed",String(pos===n));b.onclick=()=>draw(n);el("switch").append(b)});
+ el("downloads").replaceChildren();
+ r.paths.forEach((url,n)=>{setPhoto(panels[n],url,data.labels[n]);link(url,data.labels[n]+" ↗");link(r.records[n],"记录")});
+ if(r.ref){setPhoto(el("ref"),data.refs[r.ref],r.ref);link(data.refs[r.ref],r.ref+" ↗")}
+ el("refer").disabled=!r.ref;
+ arrange()
+}
+function arrange(){
+ const detail=split&&!reference;
+ el("room").style.setProperty("--cols",reference||duo?2:1);
+ el("room").classList.toggle("split",detail);el("room").classList.toggle("refmode",reference);
+ el("a").hidden=duo&&reference;el("b").hidden=!duo;el("ref").hidden=!reference;
+ el("slider").hidden=!detail;el("split").hidden=!duo;
+ setPressed("split",detail);setPressed("refer",reference);setPressed("zoom",zoom);
+ text("split",detail?"并排":"叠放");text("refer",reference?"返回实拍":"对照原图");
+ text("zoom",zoom?"适应画幅":"放大选点");
+ locate()
+}
+function geom(p){
+ const W=p.clientWidth,H=p.clientHeight,[iw,ih]=row().size,k=Math.min(W/iw,H/ih)*(zoom?2.5:1);
+ const w=iw*k,h=ih*k;
+ const px=point?(point[0]+.5)/iw:.5,py=point?(point[1]+.5)/ih:.5;
+ const inset=(edge,span,t)=>span<edge?(edge-span)/2:Math.max(edge-span,Math.min(0,edge/2-span*t));
+ return {w,h,k,x:inset(W,w,px),y:inset(H,h,py)}
+}
+function locate(){
+ text("point",point?"["+point.join(", ")+"]":"点击实拍取点");
+ el("save").disabled=!point||!data.objects.length;el("clear").disabled=!point;
+ panels.forEach(p=>{if(p.hidden||!p.clientWidth)return;
+  const g=geom(p),img=getImg(p),mark=p.querySelector(".mark");
+  Object.assign(img.style,{width:g.w+"px",height:g.h+"px",left:g.x+"px",top:g.y+"px"});
+  mark.hidden=!point;if(point){mark.style.left=g.x+(point[0]+.5)*g.k+"px";mark.style.top=g.y+(point[1]+.5)*g.k+"px"}
+ })
+}
+panels.forEach(p=>p.onclick=e=>{
+ let b=p.getBoundingClientRect(),g=geom(p),x=Math.floor((e.clientX-b.left-p.clientLeft-g.x)/g.k),y=Math.floor((e.clientY-b.top-p.clientTop-g.y)/g.k);
+ if(x<0||y<0||x>=row().size[0]||y>=row().size[1])return;
+ point=[x,y];locate()
+});
+function request(){let r=row();return {对象:data.objects,像素:[point],机位:r.view,灯光:r.lamp,时刻:r.frame}}
+el("save").onclick=()=>{
+ if(!point||!data.objects.length)return;
+ const stream=new Blob([JSON.stringify(request(),null,2)+"\n"],{type:"application/json"});
+ const file=URL.createObjectURL(stream),a=document.createElement("a");
+ a.href=file;a.download="pick-"+(pos+1)+"-"+point.join("-")+".json";
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(file),1500)
+};
+el("prev").onclick=()=>draw(pos-1);el("next").onclick=()=>draw(pos+1);
+el("group").onchange=e=>draw(rows.findIndex(r=>r.section===e.target.value));
+el("angle").onchange=e=>{const match=q=>q.section===row().section&&focusKey(q)===e.target.value;
+ const same=rows.findIndex(q=>match(q)&&q.lamp===row().lamp);draw(same<0?rows.findIndex(match):same)};
+el("split").onclick=()=>{split=reference||!split;reference=false;arrange()};
+el("refer").onclick=()=>{reference=!reference;arrange()};el("zoom").onclick=()=>{zoom=!zoom;arrange()};
+el("clear").onclick=()=>{point=null;locate()};el("slider").oninput=e=>el("room").style.setProperty("--edge",e.target.value+"%");
+new ResizeObserver(locate).observe(el("room"));
+document.addEventListener("keydown",e=>{
+ if(["INPUT","SELECT"].includes(e.target.tagName))return;
+ if(e.key==="ArrowRight")draw(pos+1);if(e.key==="ArrowLeft")draw(pos-1);
+ if(e.key==="Escape"){zoom=false;reference=false;point=null;arrange()}
+});
+document.title=data.title;text("heading",data.title);text("note",data.note||"按相同的机位、帧号和灯光条件检查原生工程。");
+text("message",data.objects.length?"点在实拍上，导出所选像素和 "+data.objects.length+" 件网格的取面表。配合对应版本的工程与实拍 PNG 查面。参照图仅供观感对照。":"点击实拍看坐标。方向键切换镜头，可放大选点。参照图单独显示。");
+data.keys.forEach((key,i)=>{const c=document.createElement("code");c.textContent=data.labels[i]+" · "+key;el("signature").appendChild(c)});
+el("refer").hidden=!Object.keys(data.refs).length;el("save").hidden=!data.objects.length;
+draw(0);
+</script></body></html>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "造型台建模"
+  short_description: "从参考和尺寸选择建模方法，指导通用形体与角色建模、复查和交付"
+  default_prompt: "用 $morpheion-agentkit-modeling 根据我的参考选择建模方法，先确定大形，再完成并验证模型。"

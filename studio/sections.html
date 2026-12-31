@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>关节剖面</title>
+<style>
+:root{--ink:#172f42;--muted:#516978;--accent:#006b61;--paper:#fff;--rule:#dae3e6}
+*{box-sizing:border-box}
+body{margin:0;background:#f0f4f5;color:var(--ink);font:15px/1.55 system-ui,"Source Han Sans SC","Microsoft YaHei",sans-serif}
+main{max-width:1340px;margin:auto;padding:24px clamp(12px,3.4vw,46px) 30px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.5px;line-height:1.3}
+h2{font-size:18px}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:4px}
+header,.line,.tools,.control,.buttons,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.line,.tools{justify-content:space-between}
+header{margin-bottom:18px}
+header span{font-weight:650;letter-spacing:1.5px;color:var(--accent);font-size:13px}
+main>header p{margin-top:6px}
+.note,.key,small{color:var(--muted);font-size:14px}
+button,select{font:inherit;color:inherit;border:1px solid #cfd9de;cursor:pointer;background:white;border-radius:8px;height:40px;padding:0 13px;max-width:100%}
+button:hover{background:#edf5f4}
+button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+.buttons{gap:5px}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #0a9b8e;outline-offset:2px}
+.card{background:var(--paper);border-radius:14px;border:1px solid var(--rule)}
+.tools{padding:14px 17px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(380px,1fr);gap:16px}
+.plot{padding:16px 18px 14px;min-width:0}
+.canvas{max-width:570px;max-height:63vh;margin:auto;aspect-ratio:1}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
+.legend{gap:9px 19px;padding:6px 0 0}
+.legend label{font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--c);margin:0}
+.station{display:flex;gap:17px;align-items:center;margin-top:7px}
+.station label{white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--accent);min-width:65px}
+output{white-space:nowrap;font-size:19px;color:var(--accent);font-weight:650}
+.data{padding:18px 20px;min-width:0}
+.data p{margin:10px 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+td,th{text-align:right;border-bottom:1px solid #e6ecef;padding:10px 2px;white-space:nowrap}
+th{color:var(--muted);font-size:13px;font-weight:500}
+td:first-child,th:first-child{text-align:left;white-space:normal;max-width:32%;overflow-wrap:anywhere}
+td:first-child{font-weight:650}
+td.faint{color:var(--muted)}
+.warn{color:#ab4f0b}
+.critical{color:#bf382a}
+.pill{display:inline-block;border-radius:5px;padding:1px 6px;background:#f6ebdf;font-size:12px;margin-right:4px;color:#994719}
+.divider{margin:22px 0 6px}
+.bottom{margin:16px 0;padding:13px 18px}
+.bottom p{margin:5px 0}
+.reading{font-size:13px}
+#audit{border-radius:8px;background:#f4f8f8;padding:9px 12px;margin-top:10px;overflow:auto}
+#compareTitle{font-size:14px;color:var(--accent);cursor:pointer;font-weight:600}
+.jump{white-space:normal;overflow-wrap:anywhere;padding:0;border:0;height:auto;color:var(--accent);text-decoration:underline;text-underline-offset:3px;font:inherit}
+@media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.canvas{max-height:unset}main{max-width:750px}.tools{gap:10px}}
+@media(max-width:560px){main{padding-top:16px}button,select{padding:0 9px;font-size:14px}.data,.plot,.tools{padding:12px}.control,.legend{gap:7px 11px}td,th{font-size:12px}h2{font-size:16px}.buttons{max-width:100%}select{max-width:calc(100vw - 155px)}}
+</style></head>
+<body><main>
+<header>
+ <div><span>造型台　 /　 关节剖面</span><h1 id="title"></h1><p class="note" id="brief"></p></div>
+ <div class="control"><a id="sheet" target="_blank" rel="noopener">查看各刀原图</a><a href="sections.json">测量数据</a></div>
+</header>
+<section class="card tools">
+ <div class="control"><label for="frame">姿势</label><div class="buttons">
+  <button id="prev" aria-label="上一姿势">‹</button><select id="frame"></select><button id="next" aria-label="下一姿势">›</button></div>
+ </div>
+ <div class="control"><label>偏移</label><div id="cuts" class="buttons" aria-label="偏移毫米"></div></div>
+</section>
+<div class="grid">
+ <section class="card plot">
+  <div class="line"><h2>同尺叠图</h2><span class="note" id="step"></span></div>
+  <div class="legend" id="legend"></div>
+  <div class="canvas"><canvas id="chart" aria-label="显示所选样本的原始剖线和交点。可用下方滑块选择测站。"></canvas></div>
+  <div class="station"><label for="station">测站</label><input type="range" id="station" min="0" step="1"><output id="value" for="station"></output></div>
+ </section>
+ <section class="card data">
+  <div class="line"><h2>沿测站读取</h2><div id="sides" class="buttons"></div></div>
+  <div class="line" style="margin-top:14px"><p id="position" class="note"></p><label for="ref" class="note">对照基准　<select id="ref"></select></label></div>
+  <table><thead><tr><th>样本</th><th>距离 mm</th><th>差值 mm</th><th>弦偏 mm</th></tr></thead><tbody id="values"></tbody></table>
+  <p class="note reading" id="layers"></p>
+  <div class="line divider"><h2>沿段趋势</h2><select id="trace" aria-label="趋势测量对象"><option>所选外缘</option><option>中线</option><option>厚度</option></select></div>
+  <table><thead><tr><th>样本</th><th>起伏 mm</th><th>切线摆幅 °</th><th>反弯 °</th><th>弦偏峰 mm</th></tr></thead><tbody id="spans"></tbody></table>
+  <p class="note reading" id="spanNote"></p>
+  <p class="note reading" id="peak"></p>
+  <details id="audit">
+   <summary id="compareTitle"></summary>
+   <table><thead><tr><th>样本</th><th>可比</th><th>失测 / 恢复</th><th>增 °</th><th>减 °</th></tr></thead><tbody id="matched"></tbody></table>
+   <p class="note">只对齐同一姿势、偏移和测站区间。增减分列最大变化，缺测不当作改善。点击失测数查看首个缺失站，点击角度查看对应区间。</p>
+  </details>
+  <div class="line divider"><h2>整张剖面</h2><span id="spread" class="note"></span></div>
+  <table><thead><tr><th>样本</th><th>折转</th><th>交点</th><th>框内</th><th>框外</th></tr></thead><tbody id="contacts"></tbody></table>
+  <p class="note reading" id="desc"></p>
+ </section>
+</div>
+<section class="card bottom note">
+ <p>点选叠图或拖动滑块，读取最近的测站。勾选框只控制曲线显示。可从「对照基准」里选择比较对象。</p>
+ <p>距离沿所选方向从横轴量起。多层时列出各次命中。差值只比较单层，弦偏只取相邻三个单层站，正值外凸，负值内收。空白和多层不会补成零。</p>
+ <p>沿段起伏取最大值与最小值之差。切线摆幅比较各段斜角，反弯取斜角走高再回落或走低再回升的最大回转量。弦偏峰以首尾连线为准。点击带下划线的读数可定位。全组峰值跟随对照基准和测量对象，在已输入的姿势和偏移中查找。测站范围和密度会影响结果，需结合剖线判断。</p>
+ <p>红圈只标剖线内部的严格交点。断线可能来自开口、分片或截窗。外形仍需回看灰模，穿插位置另做三维核查。</p>
+</section></main>
+<script type="application/json" id="source"><!--SECTION_DATA--></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const data=JSON.parse($('source').textContent),cfg=data.设置,names=data.来源.map(q=>q.名);
+const R=cfg.半径mm, stations=cfg.站位mm,offsets=cfg.偏移mm;
+const nearest=(a,t)=>a.reduce((best,v,i)=>Math.abs(v-t)<Math.abs(a[best]-t)?i:best,0);
+const num=(v,n=1)=>v==null?'—':v.toFixed(n);
+const signed=(v,n=1)=>v==null?'—':(v>0?'+':'')+num(v,n);
+let frame=0,cut=nearest(offsets,0),side='下',station=nearest(stations,0);
+const picked=names.map(()=>true);
+const colors=['#315c9c','#a05a13','#ac4070','#007468','#7252b7','#505b66'];
+const make=(node,caption,parent)=>{const el=document.createElement(node);el.textContent=caption;parent.appendChild(el);return el;};
+const step=[1,2,5,10].map(t=>t*10**Math.floor(Math.log10(R/6))).find(x=>x>=R/6);
+const gap=Number(step.toPrecision(5)), chart=$('chart'), ctx=chart.getContext('2d');
+const poses=data.逐姿.map(p=>p.姿势);
+const axis=cfg.横轴转角度?'绕横轴转动，角度相对原剖面':cfg.取向==='屈曲'?'屈曲面，内侧朝上':'固定面，横向朝右';
+document.title=$('title').textContent=cfg.名称;
+$('brief').textContent=axis+'　·　半径 '+R+' mm　·　'+names.length+' 份样本';
+$('step').textContent='每格 '+gap+' mm';
+poses.forEach((s,i)=>make('option',s,$('frame')).value=i);
+names.forEach((s,i)=>make('option',s,$('ref')).value=i);
+$('ref').onchange=update;
+names.forEach((name,i)=>{
+ const label=make('label','',$('legend'));
+ label.style.color=colors[i];label.style.setProperty('--c',colors[i]);
+ const item=make('input','',label);item.type='checkbox';item.checked=true;
+ item.onchange=()=>{picked[i]=item.checked;draw();};
+ label.append(document.createTextNode(name));
+});
+const tabs=(arr,group,format,click)=>arr.map((v,i)=>{
+ const b=make('button',format(v),$(group));
+ b.onclick=()=>{click(v,i);update();};return b;
+});
+const cuts=tabs(offsets,'cuts',v=>(v>0?'+':'')+v+' mm',(_,i)=>cut=i);
+const sides=tabs(['上','下'],'sides',v=>v+'缘',v=>side=v);
+const range=$('station');
+range.max=stations.length-1;
+range.oninput=()=>{station=Number(range.value);update();};
+const move=i=>{frame=(i+poses.length)%poses.length;update();};
+$('next').onclick=()=>move(frame+1);$('prev').onclick=()=>move(frame-1);
+$('frame').onchange=e=>move(Number(e.target.value));
+function draw(){
+ const size=chart.getBoundingClientRect().width;
+ if(size<4)return;
+ const dpr=Math.min(window.devicePixelRatio||1,3);
+ chart.width=chart.height=Math.round(size*dpr);
+ ctx.setTransform(dpr,0,0,dpr,size*dpr/2,size*dpr/2);
+ const m=size*.466/R,q=Math.sqrt(R*R-offsets[cut]*offsets[cut])*m;
+ const line=(xa,ya,xb,yb,color,width=1)=>{
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(xa,ya);ctx.lineTo(xb,yb);ctx.stroke();
+ };
+ ctx.save();ctx.beginPath();ctx.arc(0,0,q,0,Math.PI*2);ctx.fillStyle='#f3f7f8';ctx.fill();ctx.clip();
+ for(let n=-Math.ceil(R/gap);n<=Math.ceil(R/gap);n++){
+  const x=n*gap*m,color=n===0?'#9fb4bd':'#dfe8eb';
+  line(-q,x,q,x,color);line(x,-q,x,q,color);
+ }
+ if(cfg.内褶框mm){
+  const [a,b,c,d]=cfg.内褶框mm;ctx.strokeStyle='#8193a0';ctx.lineWidth=1.1;
+  ctx.setLineDash([5,5]);ctx.strokeRect(a*m,-d*m,(b-a)*m,(d-c)*m);ctx.setLineDash([]);
+ }
+ ctx.lineCap='round';
+ data.各线[frame].forEach((sections,i)=>{
+  if(!picked[i])return;
+  ctx.beginPath();ctx.strokeStyle=colors[i];ctx.lineWidth=2.25;
+  for(const [[x,y],[u,v]] of sections[cut]){ctx.moveTo(x*m,-y*m);ctx.lineTo(u*m,-v*m);}
+  ctx.stroke();
+ });
+ const pos=stations[station]*m;
+ ctx.setLineDash([4,3]);line(pos,-q,pos,q,'#365266',1.25);ctx.setLineDash([]);
+ const sign=side==='上'?-1:1;
+ line(pos,0,pos,sign*q,'#395568',1.25);
+ data.逐姿[frame].样本.forEach((sample,i)=>{
+  if(!picked[i])return;
+  const part=sample.各刀[cut],d=part[side].距离mm[station];
+  if(d!=null){
+   ctx.fillStyle=colors[i];ctx.beginPath();ctx.arc(pos,sign*d*m,4.5,0,Math.PI*2);
+   ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=1.5;ctx.stroke();
+  }
+  for(const [x,y] of part.交点mm){
+   ctx.strokeStyle='#cb3327';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x*m,-y*m,6,0,Math.PI*2);ctx.stroke();
+  }
+ });
+ ctx.restore();
+ ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillStyle='#526b7c';
+ ctx.fillText('上',0,-q-3);ctx.fillText('下',0,Math.min(q+13,size/2-1));
+}
+function locate(cell,label,i,j,start,hint){
+ const b=make('button',label,cell);
+ b.className='jump';b.title=hint+' · '+poses[i]+' / '+offsets[j]+' mm · '+start+' mm';
+ b.onclick=()=>{frame=i;cut=j;station=nearest(stations,start);update();range.focus({preventScroll:true});};
+}
+function compare(metric,ref){
+ const box=$('audit'),table=$('matched');
+ box.hidden=names.length<2||stations.length<4;
+ if(box.hidden)return;
+ table.replaceChildren();
+ $('compareTitle').textContent='同段反弯变化 · 相对 '+names[ref]+' · '+metric+(metric===side?'缘':'');
+ data.来源.forEach((source,i)=>{
+  if(i===ref)return;
+  const trace=source.反弯汇总[metric],m=trace.同段对照[ref],row=make('tr','',table);
+  make('td',names[i],row).style.color=colors[i];
+  make('td',m.可比+'/'+trace.总计,row);
+  const cell=make('td','',row),where=m.首处缺测;
+  if(where){
+   const a=where.姿势序,b=where.刀序,sec=data.逐姿[a].样本[i].各刀[b];
+   const edges=['上','下'].includes(metric)?[metric]:['上','下'];
+   const start=stations.find((_,n)=>edges.some(e=>sec[e].单层mm[n]==null));
+   locate(cell,m.新增缺测,a,b,start,'首个新增缺测');
+  }else cell.textContent='0';
+  cell.append(' / '+m.恢复);
+  for(const q of [m.最大增加,m.最大减少]){
+   const c=make('td','',row);
+   if(!q)c.textContent=m.可比?'0':'—';
+   else locate(c,signed(q.差度,2),q.姿势序,q.刀序,q.区间mm[0],num(q.原度,2)+'° → '+num(q.现度,2)+'°');
+  }
+ });
+}
+$('trace').onchange=update;
+function update(){
+ const row=data.逐姿[frame],x=stations[station];
+ $('sheet').href=row.图;
+ $('frame').value=frame;
+ cuts.forEach((el,i)=>el.setAttribute('aria-pressed',i===cut));
+ sides.forEach((el,i)=>el.setAttribute('aria-pressed',side===['上','下'][i]));
+ range.value=station;$('value').textContent=(x>0?'+':'')+x+' mm';
+ $('position').textContent='横向 '+x+' mm　·　'+side+'缘读数';
+ $('spread').textContent='折转极差 '+num(row.折转极差度,2)+'°';
+ const val=$('values'),contacts=$('contacts');val.replaceChildren();contacts.replaceChildren();
+ const span=$('spans'),metric=$('trace').selectedIndex?$('trace').value:side;
+ span.replaceChildren();
+ $('spanNote').textContent=(metric===side?side+'缘':metric)+' · '+stations[0]+' 至 '+stations[stations.length-1]+' mm。起伏至少三站，反弯至少四站。缺测或多层时留空。';
+ const details=[],ref=Number($('ref').value),base=row.样本[ref].各刀[cut][side].单层mm[station];
+ const summary=data.来源[ref].反弯汇总[metric],peak=summary.峰值;
+ const jump=$('peak');
+ jump.textContent=names[ref]+' 全组反弯 · 有效 '+summary.有效+'/'+summary.总计+'　';
+ if(peak){
+  const i=peak.姿势序,j=peak.刀序;
+  const start=data.逐姿[i].样本[ref].各刀[j].沿段[metric].反弯段mm?.[0];
+  if(start==null)jump.append('无回转');
+  else locate(jump,num(peak.反弯度)+'° · '+poses[i]+' / '+offsets[j]+' mm',i,j,start,'最大反弯处');
+ }
+ compare(metric,ref);
+ row.样本.forEach((sample,i)=>{
+  const sec=sample.各刀[cut],part=sec[side],layer=part.多层.find(q=>q.站位mm===x);
+  const v=make('tr','',val),c=make('tr','',contacts);
+  [v,c].forEach(tr=>make('td',sample.名,tr).style.color=colors[i]);
+  const dist=part.距离mm[station];
+  make('td',layer?'多层':dist==null?'缺测':num(dist,2),v).className=layer?'warn':dist==null?'faint':'';
+  make('td',i===ref?'基准':signed(base==null||part.单层mm[station]==null?null:dist-base,2),v);
+  make('td',signed(part.相邻三站.find(q=>q.站位mm===x)?.弦偏mm,2),v);
+  const tr=make('tr','',span),m=sec.沿段[metric];
+  make('td',sample.名,tr).style.color=colors[i];
+  make('td',num(m?.起伏mm,2),tr);
+  make('td',num(m?.切线摆幅度),tr);
+  function jump(value,where){
+   const cell=make('td','',tr);
+   if(where==null){cell.textContent=value;return;}
+   locate(cell,value,frame,cut,where,'定位测站');
+  }
+  jump(num(m?.反弯度),m?.反弯段mm?.[0]);
+  jump(signed(m?.整段弦偏mm,2),Math.abs(m?.整段弦偏mm)>1e-8?m.弦偏站mm:null);
+  if(layer)details.push(sample.名+'　'+layer.各层mm.map(n=>num(n,2)).join(' / ')+' mm');
+  make('td',num(sample.折转度)+'°',c);make('td',sec.线段数?String(sec.交点mm.length):'无剖线',c);
+  make('td',sec.框内??'—',c);make('td',sec.框外??'—',c).className=sec.框外?'critical':'';
+ });
+ $('layers').textContent=details.join('　·　');
+ $('desc').textContent=(cfg.内褶框mm?'虚线框标记指定内褶区。':'未指定内褶框。')+'折转角由两段骨骼方向计算，伸直为 0°。';
+ draw();
+}
+let dragging=false;
+const point=e=>{
+ const rect=chart.getBoundingClientRect();
+ station=nearest(stations,((e.clientX-rect.left)/rect.width-.5)*R/.466);update();
+};
+chart.onpointerdown=e=>{dragging=true;chart.setPointerCapture(e.pointerId);point(e);};
+chart.onpointermove=e=>{if(dragging)point(e);};chart.onlostpointercapture=()=>dragging=false;
+window.addEventListener('resize',draw);
+function openPose(){const p=Number(location.hash.slice(1));move(Number.isInteger(p)&&p>=1&&p<=poses.length?p-1:Math.max(0,cfg.姿势.indexOf(cfg.起始姿势))*(cfg.横轴转角度?.length||1));}
+window.onhashchange=openPose;openPose();
+</script></body></html>

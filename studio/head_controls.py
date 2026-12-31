@@ -1,0 +1,328 @@
+"""Material correspondence and grouped edits for the independent -Y portrait layers.
+Only operates on validated passive function surfaces, never evaluates source code.
+"""
+
+import copy
+import numpy as np
+
+from morpheion_agentkit.core import check
+from morpheion_agentkit.function_mesh import load
+from morpheion_agentkit.projection import intersections, bounds
+from morpheion_agentkit.routes import number
+
+EYE = {"眼窝", "眼球面", "眉弓", "上睑", "下睑"}
+LIP = {"上唇", "下唇", "口周", "唇缝"}
+NOSE = {"鼻翼", "鼻尖", "鼻梁"}
+LIMITS = {"眼距": 6, "眼宽": 6, "眼尾": 3, "口宽": 8, "嘴角": 2, "鼻宽": 4}
+
+
+def contacts(pen, split=False):
+    """Mutable 2D coordinates, in the layer's own frame. Path pressures stay intact."""
+    for layer in pen["雕刻"]:
+        check(layer["视向"] == "-Y", "头面联动仅支持正面雕刻，双耳由立耳单独处理")
+        check(
+            not any("平移" in b for b in layer["笔"] + layer.get("对侧", {}).get("笔", [])),
+            "含平移的自定义笔请单独重设落点",
+        )
+        if split and layer.get("镜像") and "对侧" not in layer:
+            layer["对侧"] = copy.deepcopy({k: layer[k] for k in ("笔", "落点")})
+        for sign, local in [(1, layer)] + ([(-1, layer["对侧"])] if "对侧" in layer else []):
+            yield layer["名称"], sign, local["落点"], None
+            for stroke in local["笔"]:
+                if "中心" in stroke:
+                    yield layer["名称"], sign, stroke["中心"], stroke
+                else:
+                    for point in stroke["线"]:
+                        yield layer["名称"], sign, point, stroke
+
+
+def stamp(stroke, jac):
+    """Push forward the two ellipse axes, retaining shear by refitting the principal axes."""
+    if np.max(abs(jac - np.eye(2))) < 1e-9:
+        return
+    t = np.deg2rad(stroke.get("转角", 0))
+    c, s = np.cos(t), np.sin(t)
+    axes = np.array([[c, s], [-s, c]]) * np.asarray(stroke["半径"])[:, None]
+    _, r, v = np.linalg.svd(axes @ jac)
+    angle = np.rad2deg(np.arctan2(v[0, 1], v[0, 0]))
+    stroke["半径"] = r.round(7).tolist()
+    stroke["转角"] = round(float((angle + 90) % 180 - 90), 7)
+
+
+def write_points(refs, xy, jac):
+    """Map elliptic stamps, control points and mean transverse line width."""
+    paths = {}
+    for (name, sign, point, stroke), coord, matrix in zip(refs, xy, jac):
+        if stroke is not None:
+            if "线" in stroke:
+                paths.setdefault(id(stroke), (stroke, [], []))[1].append(point[:2])
+                paths[id(stroke)][2].append(matrix)
+            else:
+                stamp(stroke, matrix)
+        point[:2] = coord.round(7).tolist()
+    for stroke, points, matrices in paths.values():
+        tangent = np.diff(points, axis=0)
+        J = (np.array(matrices[1:]) + matrices[:-1]) * 0.5
+        length = np.linalg.norm(tangent, axis=1)
+        projected = np.linalg.norm(np.einsum("ij,ijk->ik", tangent, J), axis=1)
+        scale = np.average(np.linalg.det(J) * length / projected, weights=length)
+        stroke["半径"] = round(float(stroke["半径"] * scale), 7)
+
+
+def inverse(mesh, xy):
+    """Projected front points to (u,v) and local differentials in material coordinates."""
+    p = mesh["v"]
+    u, v = mesh["函数网格"]["格数"]
+    ids = np.zeros((len(xy), 3), int)
+    weights = np.zeros_like(ids, float)
+
+    def hits():
+        box = bounds(p, mesh["f"])
+        bands = np.floor(xy[:, 1] / 6)
+        for band in np.unique(bands):
+            idx = np.flatnonzero(bands == band)
+            for i, z, tri, w in intersections(p, mesh["f"], "-Y", xy[idx], box):
+                yield idx[i], z, tri, w
+
+    for i, z, tri, w in hits():
+        k = z.argmax()
+        check(z[k] > 25, "目标在面前区以外")
+        ids[i], weights[i] = tri[k], w[k]
+    check(np.all(weights.sum(1) > 0.99), "换坯有落点在轮廓以外")
+    grid = np.stack(((ids % u) / u, (ids // u + 1) / v), axis=2)
+    check(
+        np.all((grid[:, :, 0] > 0.25) & (grid[:, :, 0] < 0.75)) and np.max(grid[:, :, 1]) < 1,
+        "换坯不能跨缝或跨极点",
+    )
+    t = p[ids]
+    front = t[:, :, [0, 2]]
+    jac = np.linalg.solve(front[:, 1:] - front[:, :1], grid[:, 1:] - grid[:, :1])
+    return np.einsum("ij,ijk->ik", weights, grid), np.einsum("ij,ijk->ik", weights, t), jac
+
+
+def sample(mesh, uv):
+    """Same a-c diagonal as function_mesh.lattice, with the two pole vertices excluded."""
+    u, v = mesh["函数网格"]["格数"]
+    q = uv * [u, v] - [0, 1]
+    i, j = np.floor(q).astype(int).T
+    check(np.all((i >= 0) & (i < u - 1) & (j >= 0) & (j < v - 2)), "目标格越界")
+    a, b = (q - np.floor(q)).T
+    x = i + j * u
+    tri = np.column_stack([x, x + np.where(a >= b, 1, u), x + u + 1])
+    w = np.stack([1 - np.maximum(a, b), abs(a - b), np.minimum(a, b)], axis=1)
+    t = mesh["v"][tri]
+    grid = np.stack(((tri % u) / u, (tri // u + 1) / v), axis=2)
+    front = t[:, :, [0, 2]]
+    jac = np.linalg.solve(grid[:, 1:] - grid[:, :1], front[:, 1:] - front[:, :1])
+    return np.einsum("ij,ijk->ik", w, t), jac
+
+
+def common_grid(a, b):
+    """Match the same C++ samples at both densities to avoid fitting tessellation noise."""
+    if len(a["v"]) == len(b["v"]):
+        return a, b
+    lo, hi = sorted([a, b], key=lambda m: len(m["v"]))
+    u, v = hi["函数网格"]["格数"]
+    # The two poles follow the interior rows. First common row has V=2/v.
+    grid = hi["v"][:-2].reshape(v - 1, u, 3)[1::2, ::2]
+    subset = dict(lo, v=np.vstack([grid.reshape(-1, 3), hi["v"][-2:]]))
+    return (lo, subset) if a is lo else (subset, lo)
+
+
+def refine_paths(pen, src, dst):
+    """Fit each segment to the non-affine map. Mandatory input knots preserve pressure."""
+    paths = {}
+    for _, side, _, stroke in contacts(pen, True):
+        if stroke is not None and "线" in stroke:
+            paths[id(stroke)] = (side, stroke)
+    blocks = []
+    probes = []
+    for side, stroke in paths.values():
+        path = np.array(stroke["线"])
+        for a, b in zip(path, path[1:]):
+            steps = max(4, int(np.ceil(np.linalg.norm((a - b)[:2]) / 0.22)))
+            check(steps <= 256 and len(probes) + steps < 16384, "换坯路径过长，请拆分后重试")
+            q = np.linspace(a, b, steps + 1)
+            blocks.append((stroke, q))
+            probes.extend(q[:, :2] * [side, 1])
+        stroke["线"] = [path[0].tolist()]
+    if not probes:
+        return 0
+    uv, _, _ = inverse(src, np.array(probes))
+    mapped = sample(dst, uv)[0][:, [0, 2]]
+    pos = added = 0
+
+    def append(q, p, path):
+        if len(q) > 2:
+            deviation = np.linalg.norm(p - np.linspace(p[0], p[-1], len(p)), axis=1)
+            k = deviation.argmax()
+            if deviation[k] > 0.018:
+                append(q[: k + 1], p[: k + 1], path)
+                append(q[k:], p[k:], path)
+                return
+        path.append(q[-1].tolist())
+
+    for stroke, q in blocks:
+        path = stroke["线"]
+        count = len(path)
+        append(q, mapped[pos : pos + len(q)], path)
+        check(len(path) <= 48, "补点后超过单笔 48 节点，请拆笔")
+        added += len(path) - count - 1
+        pos += len(q)
+    return added
+
+
+def transfer(shape, new, verbose=False):
+    """Move each side independently. Preserve depth *relative to* the underlying blank."""
+    old = shape["函数面"]
+    check(set(new) == {"函数面"}, "换坯目标要用未雕刻的独立函数粗模")
+    target = new["函数面"]
+    check(old["源摘要"] == target["源摘要"], "换坯限定同源码，坐标系变化须重设落点")
+    for form in (old, target):
+        params = form["参数"]
+        check(
+            form["类型"] == "球面"
+            and form["格数"] in ([144, 112], [288, 224])
+            and params.get("粗模") == params.get("肖像") == 1
+            and not params.get("试验"),
+            "换坯只支持同型肖像粗模",
+        )
+    edits = shape.get("修形", [])
+    check(
+        isinstance(edits, list) and len(edits) == 1 and "雕刻" in edits[0],
+        "换坯需要单组头面雕刻，不能跳过其他修形",
+    )
+    pen = edits[0]
+    src, dst = load(old)[0], load(target)[0]
+    added = refine_paths(pen, src, dst)
+    refs = list(contacts(pen))
+    sign = np.array([[side, 1] for _, side, _, _ in refs])
+    xy = np.array([pt[:2] for _, _, pt, _ in refs]) * sign
+    lines = np.array(
+        [
+            i
+            for i, (_, _, _, obj) in enumerate(refs[:-1])
+            if obj is not None and "线" in obj and refs[i + 1][3] is obj
+        ],
+        int,
+    )
+
+    def samples(q, fractions):
+        return np.vstack([q] + [q[lines] * (1 - t) + q[lines + 1] * t for t in fractions])
+
+    n = len(refs)
+    src_uv, _, inverse_jac = inverse(src, xy)
+    predicted, forward_jac = sample(dst, src_uv)
+    jac = inverse_jac @ forward_jac
+    check(
+        np.min(np.linalg.det(jac)) > 0.35 and np.linalg.svd(jac, compute_uv=False).max() < 2,
+        "投影折返或跨越轮廓，请重设落点",
+    )
+    write_points(refs, predicted[:, [0, 2]] * sign, sign[:, :, None] * jac * sign[:, None, :])
+    # Four interior probes per resulting segment, independent of the fit.
+    tests = [0.17, 0.37, 0.63, 0.83]
+    probes = samples(xy, tests)
+    src_uv, p, _ = inverse(src, probes)
+    predicted = sample(dst, src_uv)[0]
+    placed = samples(np.array([pt[:2] for _, _, pt, _ in refs]) * sign, tests)
+    back_uv, observed, _ = inverse(dst, placed)
+    error = np.linalg.norm(sample(src, back_uv)[0] - p, axis=1)
+    check(error[:n].max() < 1e-4, "落点被遮挡或回投不一致")
+    fixed = np.linalg.norm(predicted[:, [0, 2]] - probes, axis=1)
+    projected = np.linalg.norm(predicted[:, [0, 2]] - placed, axis=1)
+    check(max(error.max(), projected.max()) < 0.05, "换坯线笔中段偏差超过 0.05 mm，请检查比例")
+    density = {}
+    if old["格数"] != target["格数"]:
+        a, b = common_grid(src, dst)
+        shared = sample(b, inverse(a, probes)[0])[0]
+        density["离散影响mm"] = round(
+            float(np.linalg.norm((shared - predicted)[:, [0, 2]], axis=1).max()), 5
+        )
+    for k, (label, side, _, stroke) in enumerate(refs):
+        if stroke is None:
+            for goals in (pen.get("目标深度", {}), pen.get("护片", {}).get("原目标", {})):
+                if label in goals:
+                    j = int(side < 0)
+                    goals[label][j] = round(float(goals[label][j] + p[k, 1] - observed[k, 1]), 7)
+    shape["函数面"] = target
+    out = dict(
+        落点=len(refs),
+        复核点=len(lines) * len(tests),
+        补点=added,
+        随形偏差mm=round(float(projected.max()), 5),
+        原位偏差mm=round(float(fixed.max()), 5),
+        随形回投差mm=round(float(error.max()), 5),
+        **density,
+    )
+    if verbose:
+        out.update(
+            原格=old["格数"],
+            目标格=target["格数"],
+            落点回投峰mm=round(float(error[: len(refs)].max()), 8),
+            分层原位峰mm={
+                name: round(float(max(fixed[k] for k, r in enumerate(refs) if r[0] == name)), 5)
+                for name, _, _, _ in refs
+            },
+        )
+    return out
+
+
+def change_features(pen, options):
+    """Make a single coordinated change in the local frame of each feature."""
+    for key, value in options.items():
+        number(value, -LIMITS[key], LIMITS[key], key)
+    names = set()
+    if options.keys() & {"眼距", "眼宽", "眼尾"}:
+        names |= EYE
+    if options.keys() & {"口宽", "嘴角"}:
+        names |= LIP
+    if "鼻宽" in options:
+        names |= NOSE
+    check(
+        not names.intersection(pen.get("目标深度", {})) and "护片" not in pen,
+        "请先释放相关落点或撤回护片，再联动五官",
+    )
+    layers = {l["名称"]: l for l in pen["雕刻"]}
+    check(names <= layers.keys(), "五官联动需要对应的完整头面层")
+    refs = [r for r in contacts(pen) if r[0] in names]
+    coords = []
+    transforms = []
+
+    def local(label, side):
+        layer = layers[label]
+        return layer.get("对侧", layer) if side < 0 else layer
+
+    def span(label, side):
+        path = local(label, side)["笔"][0].get("线")
+        check(path and path[-1][0] - path[0][0] > 10, "联动需要有效的" + label + "曲线")
+        return path[0][0], path[-1][0]
+
+    for label, side, point, _ in refs:
+        x, z = point[:2]
+        dx = dz = 0
+        if label in EYE:
+            lo, hi = span("上睑", side)
+            shift = options.get("眼距", 0) / 2
+            dz = options.get("眼尾", 0) / (hi - lo)
+            scale = 1 + options.get("眼宽", 0) / (hi - lo)
+            mid = (lo + hi) * 0.5
+            dx = shift + (x - mid) * (scale - 1)
+            z += dz * (x - lo)
+        elif label in LIP:
+            lo, hi = span("唇缝", side)
+            mid = (lo + hi) * 0.5
+            scale = 1 + options.get("口宽", 0) / (hi - lo)
+            dx = (x - mid) * (scale - 1)
+            lift = options.get("嘴角", 0) * 4 / (hi - lo) ** 2
+            z += lift * (x - mid) ** 2
+            dz = 2 * lift * (x - mid)
+        else:
+            mid = side * layers["鼻尖"]["落点"][0]
+            half = local("鼻翼", side)["落点"][0] - mid
+            check(half > 4, "鼻翼过近，先复查基准")
+            scale = 1 + options["鼻宽"] / (2 * half)
+            dx = (x - mid) * (scale - 1)
+        coords.append([x + dx, z])
+        transforms.append([[scale, dz], [0.0, 1.0]])
+    write_points(refs, np.asarray(coords), np.asarray(transforms))
+    return len(names)

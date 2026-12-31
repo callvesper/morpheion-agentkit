@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>造型台 · 连拍回看</title>
+<style>
+:root{color-scheme:dark;--bg:#101018;--card:#1a1924;--edge:#353345;--soft:#bdb9cf;--hi:#e1ceff;--deep:#302441;--muted:#8b849e;--mint:#9cddc7;font:15px/1.55 system-ui,"Noto Sans CJK SC","Microsoft Yahei",sans-serif;color:#f1eff7;background:var(--bg);font-variant-numeric:tabular-nums;accent-color:var(--hi)}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1760px;padding:0 clamp(14px,2.65vw,50px) 24px}
+header,footer,.line,.controls,.time,.track{display:flex;align-items:center;gap:10px}
+header{min-height:76px;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}
+.brand svg{color:var(--hi);flex:none}
+h1,h2,p{margin:0}
+h1{font-weight:580;font-size:clamp(19px,2.05vw,28px);letter-spacing:.02em;line-height:1.36;overflow-wrap:anywhere}
+h2{font-size:15px;font-weight:600;letter-spacing:.08em}
+small,.meta,footer{font-size:13px;color:var(--soft)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(282px,24vw,372px);align-items:start;gap:clamp(12px,1.4vw,28px)}
+main>*{min-width:0}
+.player,aside{background:var(--card);border:1px solid var(--edge);border-radius:16px;overflow:hidden}
+.stage{position:relative;display:grid;place-items:center;width:100%;height:min(70dvh,1000px);background:#0b0b11;isolation:isolate;overflow:hidden}
+[hidden]{display:none!important}
+video,.surface,.surface img{display:block;max-width:100%;max-height:100%}
+video,.surface{grid-area:1/1}
+video{width:100%;height:100%;object-fit:contain}
+.surface{position:absolute;display:grid;place-items:center}
+.surface img{cursor:crosshair;user-select:none;touch-action:manipulation}
+.stage.fit .surface{inset:0;display:block;overflow:auto}
+.stage.fit .surface img{max-width:none;max-height:none;margin:auto}
+.stage.fit .surface .canvas{margin:auto;width:max-content;max-width:none}
+.canvas{position:relative;width:100%;height:100%}
+.canvas img{width:100%;height:100%}
+.stage.fit .canvas,.stage.fit img{height:auto;width:auto}
+.point{position:absolute;display:grid;place-items:center;pointer-events:none;background:#25183fde;color:white;border:1px solid #fff;box-shadow:0 0 0 1px #38255a;width:19px;height:19px;border-radius:999px;font:600 11px/1 system-ui;transform:translate(-50%,-50%)}
+#error{position:absolute;top:10px;left:10px;right:10px;text-align:center;background:#612c3a;color:#ffebf1;border-radius:9px;padding:10px}
+#status{color:var(--mint);display:inline-flex;gap:7px;align-items:center;font-size:13px}
+#status:before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%}
+[aria-pressed=true],button:hover:not(:disabled),.on{border-color:#a694cf;background:var(--deep);color:var(--hi)}
+button,select,a.action{min-height:36px;border:1px solid var(--edge);background:#232230;color:#eee9f8;cursor:pointer;border-radius:9px;font:inherit;padding:6px 11px;line-height:1.42;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;gap:5px}
+button,select,a{touch-action:manipulation;max-width:100%}
+button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+button:disabled{opacity:.44;cursor:default}
+.accent,#play{color:#2a1f3d;background:var(--hi);border-color:var(--hi);font-weight:600}
+#play:hover,button.accent:hover:not(:disabled){color:#19121c;background:#f3eaff}
+#play{min-width:5.8em}
+.controls{gap:8px;flex-wrap:wrap}
+.controls svg{width:18px;height:18px;fill:currentColor}
+.spacer{margin-left:auto}
+.deck{padding:12px 17px 16px}
+.line,.time{justify-content:space-between;flex-wrap:wrap}
+#frame{font-weight:600;font-size:18px;color:var(--hi)}
+#time,#meta,#end{font-family:ui-monospace,monospace}
+.track{position:relative;height:30px;margin:4px 0 10px}
+#scrub{width:100%;margin:0;cursor:ew-resize;height:22px;background:transparent}
+#ticks{position:absolute;left:8px;right:8px;bottom:0;pointer-events:none}
+#ticks i{position:absolute;height:5px;width:1px;bottom:0;background:#a394bf}
+aside section{padding:16px 18px}
+aside section+section{border-top:1px solid var(--edge)}
+#cuts{display:flex;gap:7px;flex-wrap:wrap;align-content:flex-start;max-height:clamp(138px,28dvh,392px);overflow:auto;margin-top:12px;padding:2px}
+#cuts button{font-size:14px;min-height:32px;padding:5px 8px;background:#20202d}
+#cuts .on{border-color:var(--hi);background:var(--deep)}
+#cuts span{color:var(--soft);font-size:12px}
+select{padding-right:6px}
+#probes{width:100%;margin-top:11px}
+#reading,#hint{color:var(--soft);font-size:13px;margin:8px 0 0;overflow-wrap:anywhere}
+#reading{line-height:1.8}
+#target{margin-top:10px}
+#pixel{color:var(--mint);min-height:25px;font-size:14px;overflow-wrap:anywhere}
+#tools{margin:8px 0 0;gap:6px;justify-content:flex-start}
+footer{margin-top:14px;justify-content:space-between;flex-wrap:wrap;line-height:1.7}
+a{color:var(--hi);text-underline-offset:4px}
+@media(max-width:920px){
+main{grid-template-columns:1fr}
+aside{display:grid;grid-template-columns:1fr 1fr}
+aside section:first-child{grid-column:1/-1}
+aside section{min-width:0}
+.stage{height:min(65dvh,calc((100vw - 30px)*var(--factor,1)))}
+#cuts{max-height:160px}
+header{min-height:64px}
+}
+@media(max-width:570px){
+body{padding:0 10px 18px}
+header{min-height:0;padding:14px 5px;align-items:flex-start;flex-direction:column;gap:5px}
+header .meta{margin-left:35px;font-size:12px}
+.brand{gap:9px}
+.brand svg{width:26px}
+.stage{height:min(62dvh,calc((100vw - 22px)*var(--factor,1)))}
+.deck,aside section{padding:12px}
+.controls{gap:6px}
+button,select,a.action{font-size:14px;padding:6px 8px}
+#play{min-width:4.4em}
+aside{display:block}
+footer{font-size:12px;gap:4px}
+#lens{font-size:12px}
+}
+@media(max-width:422px){#time{display:none}#fit{margin-left:auto}}
+@media(max-width:354px){.controls{gap:3px}.controls button,.controls select{padding:5px 6px}#play{min-width:3.5em}}
+#plot{display:block;width:100%;height:60px;background:#100f19;border-radius:7px;margin-top:8px;cursor:crosshair;touch-action:pan-y}
+#legend{display:flex;gap:15px;margin-top:6px;justify-content:space-between;font-size:12px}
+#legend span{color:var(--mint)}
+#legend span+span{color:var(--hi)}
+#target{width:100%}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">
+  <svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M3 10V5q0-2 2-2h6m10 0h6q2 0 2 2v5m0 12v5q0 2-2 2h-6m-10 0H5q-2 0-2-2v-5"/><path fill="currentColor" stroke="none" d="M16 6Q16 15 26 16Q16 17 16 26Q15 17 6 16Q15 15 16 6Z"/></svg>
+  <h1 id="title">连拍回看</h1>
+ </div>
+ <span class="meta" id="meta"></span>
+</header>
+<main>
+ <div class="player">
+  <div class="stage" id="stage">
+   <video src="burst.mp4" muted loop playsinline preload="metadata" aria-label="静音动作"></video>
+   <div class="surface" id="surface"><div class="canvas" id="canvas"><img id="still" alt="当前帧的原始实拍，可点击取点" draggable="false"></div></div>
+   <p id="error" role="alert" hidden></p>
+  </div>
+  <div class="deck">
+   <div class="time">
+    <span id="frame"></span>
+    <span id="status">实拍</span>
+    <span class="spacer meta" id="lens"></span>
+   </div>
+   <div class="track"><input type="range" min="0" step="1" value="0" id="scrub" aria-label="定位到原生帧"><div id="ticks"></div></div>
+   <div class="controls">
+    <button id="play" type="button">播放</button>
+    <button id="back" aria-label="上一张" title="上一张 · 左方向键"><svg viewBox="0 0 20 20"><path d="M3 3h2v14H3zm14 0v14L6 10Z"/></svg></button>
+    <button id="next" aria-label="下一张" title="下一张 · 右方向键"><svg viewBox="0 0 20 20"><path d="M15 3h2v14h-2zM3 3l11 7L3 17Z"/></svg></button>
+    <select id="rate" aria-label="播放速度"><option value=".125">⅛ 倍</option><option value=".25">¼ 倍</option><option value=".5">½ 倍</option><option value="1" selected>原速</option><option value="1.5">1.5 倍</option></select>
+    <span class="spacer meta" id="time"></span>
+    <button id="fit" aria-pressed="false" title="暂停并按原始大小看细节">原大</button>
+   </div>
+  </div>
+ </div>
+ <aside>
+  <section>
+   <div class="line"><h2>动作定位</h2><small id="end"></small></div>
+   <div id="cuts"></div>
+  </section>
+  <section id="probeBox">
+   <div class="line"><h2>点位轨迹</h2><small>世界坐标 · mm</small></div>
+   <select id="probes" aria-label="指定观察点"></select>
+   <svg id="plot" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="点击曲线跳到对应的时间。两条线各按自身峰值缩放">
+    <path stroke="#393447" stroke-width=".7" d="M0 30H300M0 55H300"/>
+    <polyline id="line0" stroke="#9cddc7" stroke-width="1.3" fill="none"/>
+    <polyline id="line1" stroke="#d2aaff" stroke-width="1.5" fill="none"/>
+    <path id="cursor" stroke="#fff" stroke-width="1.3" d="M0 1V59"/>
+   </svg>
+   <div id="legend"><span>● 每帧位移</span><span>● 二阶差分</span><small>各自归一</small></div>
+   <p id="reading"></p>
+   <button id="target">定位变化峰值</button>
+  </section>
+  <section>
+   <div class="line"><h2>实拍取点</h2><a id="source" href="#" target="_blank" rel="noopener">打开原帧</a></div>
+   <p id="hint">暂停后点图取坐标。下载的清单可与原帧一起交给座舱取面。</p>
+   <p id="pixel" aria-live="polite"></p>
+   <div id="tools" class="line"><button class="accent" id="save" disabled>下载取面表</button><button id="clear" disabled>清空</button></div>
+  </section>
+ </aside>
+</main>
+<footer><span>造型台　连拍回看　·　空格播放或暂停，方向键逐张切换</span><a href="burst.mp4">打开静音视频</a></footer>
+<script type="application/json" id="info">@@DATA@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const info=JSON.parse($('info').textContent), plan=info.表, [first,last,sub]=plan.时段;
+const [width,height]=info.尺寸, fps=info.帧率[0]/info.帧率[1], count=info.总数;
+const video=document.querySelector("video"), still=$("still"), stage=$("stage"), surface=$("surface");
+const time=i=>first+i/sub, clamp=i=>Math.max(0,Math.min(count-1,Math.round(i)));
+const sample=t=>clamp((t-first)*sub), area=i=>"../frames/"+String(i+1).padStart(6,"0")+"/capture.png";
+const cut=i=>plan.机灯.filter(r=>r[0]<=time(i)).at(-1);
+const warn=s=>{$('error').textContent=s;$('error').hidden=!s};
+let current=0,points=[],running=false,fit=false,requested=-1,ready=-1,epoch=0;
+document.documentElement.style.setProperty("--factor",String(height/width));
+document.title=$("title").textContent=plan.名称;
+$("meta").textContent=width+" × "+height+"　·　"+Number(fps.toFixed(3))+" fps　·　静音";
+$("end").textContent=count+" 张";
+$("scrub").max=count-1;
+function layout(){
+ const {clientWidth:w,clientHeight:h}=stage;
+ const ratio=Math.min(w/width,h/height);
+ const box=$("canvas");
+ if(fit){
+   surface.style.width=surface.style.height="100%";
+   box.style.width=width+"px";box.style.height=height+"px";
+ }else{
+   surface.style.width=(width*ratio)+"px";surface.style.height=(height*ratio)+"px";
+   box.style.width=box.style.height="100%";
+ }
+}
+new ResizeObserver(layout).observe(stage);
+function reset(){
+ points=[];
+ $("canvas").querySelectorAll(".point").forEach(x=>x.remove());
+ $("pixel").textContent="";
+ $("clear").disabled=$("save").disabled=true;
+}
+function show(i){
+ current=clamp(i);
+ $("cursor").setAttribute("d","M"+(current*300/(count-1))+" 1V59");
+ $("scrub").value=current;
+ $("frame").textContent="第 "+time(current)+" 帧";
+ $("time").textContent=(current/fps).toFixed(2)+" s";
+ $("lens").textContent=cut(current).slice(1).join(" · ");
+ $("back").disabled=current===0;
+ $("next").disabled=current===count-1;
+ $("source").href=area(current);
+ const active=chapters.filter(x=>x.i<=current).at(-1);
+ for(const c of chapters)c.el.classList.toggle("on",c===active);
+}
+function zoom(v){
+ fit=v;stage.classList.toggle("fit",v);
+ $("fit").setAttribute("aria-pressed",String(v));
+ $("fit").textContent=v?"适应":"原大";
+ layout();
+ if(v){surface.scrollLeft=(surface.scrollWidth-surface.clientWidth)/2;surface.scrollTop=(surface.scrollHeight-surface.clientHeight)/2}
+ else surface.scrollTo(0,0);
+}
+function display(i){
+ running=false;epoch++;video.pause();video.style.visibility="hidden";surface.hidden=false;
+ $("play").textContent="播放";$("fit").disabled=false;
+ if(current!==clamp(i))reset();
+ show(i);
+ if(ready!==current || requested!==current){
+   warn("");ready=-1;requested=current;
+   $("status").textContent="读取原帧";
+   still.style.visibility="hidden";
+   still.src=area(current);
+ }else $("status").textContent="实拍";
+ layout();
+}
+still.onload=()=>{
+ if(still.naturalWidth!==width||still.naturalHeight!==height){warn("原帧尺寸不同，请核对连拍目录。");return}
+ ready=requested;still.style.visibility="visible";
+ if(!running) $("status").textContent="实拍";
+};
+still.onerror=()=>warn("没有找到原帧，请保留成片旁的逐帧目录。");
+function advance(id,seconds){
+ if(!running||id!==epoch)return;
+ if(seconds!=null)show(Math.floor(seconds*fps+0.00001));
+ if("requestVideoFrameCallback" in video)video.requestVideoFrameCallback((now,data)=>advance(id,data.mediaTime));
+ else requestAnimationFrame(()=>advance(id,video.currentTime));
+}
+async function toggle(){
+ if(running){display(current);return}
+ reset();warn("");running=true;
+ const id=++epoch;
+ zoom(false);$("fit").disabled=true;
+ if(current===count-1)show(0);
+ $("play").textContent="暂停";$("status").textContent="播放";
+ try{
+  video.currentTime=(current+.05)/fps;
+  video.playbackRate=Number($("rate").value);
+  await video.play();
+  if(id!==epoch)return;
+  surface.hidden=true;video.style.visibility="visible";advance(id);
+ }catch{
+  if(id!==epoch)return;
+  display(current);
+  warn("浏览器未能播放 H.264，可以逐张回看或打开静音视频。");
+ }
+}
+video.addEventListener("pause",()=>{if(running&&video.paused)display(current)});
+video.addEventListener("click",()=>display(current));
+$("play").onclick=toggle;
+$("back").onclick=()=>display(current-1);
+$("next").onclick=()=>display(current+1);
+$("rate").onchange=()=>{video.playbackRate=Number($("rate").value)};
+$("fit").onclick=()=>zoom(!fit);
+$("scrub").oninput=()=>display(Number($("scrub").value));
+document.addEventListener("keydown",e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||e.target.tagName==="SELECT")return;
+ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+   e.preventDefault();display(current+(e.key==="ArrowLeft"?-1:1)*(e.shiftKey?sub:1));
+ }else if(e.key===" "&&e.target.tagName!=="BUTTON"){
+   e.preventDefault();toggle();
+ }else if(e.key==="Escape"&&fit)zoom(false)
+});
+const marks=new Map(plan.机灯.map(([t,n])=>[t,n]));
+for(const [t,n] of plan.标记)marks.set(t,n);
+const chapters=[...marks].sort((a,b)=>a[0]-b[0]).map(([t,n])=>{
+ const i=sample(t),el=document.createElement("button"),v=document.createElement("span");
+ v.textContent=t;el.append(v,document.createTextNode(n));el.onclick=()=>display(i);
+ $("cuts").append(el);
+ const tick=document.createElement("i");tick.style.left=(100*i/(count-1))+"%";$("ticks").append(tick);
+ return {i,el}
+});
+$("probeBox").hidden=!info.观察.length;
+for(const [i,r] of info.观察.entries())$("probes").add(new Option(r.名称,i));
+function pickProbe(){
+ const r=info.观察[$("probes").selectedIndex];
+ if(!r)return;
+ const lines=info.轨迹[$("probes").selectedIndex];
+ lines.forEach((seq,j)=>{
+  const top=Math.max(1e-10,...seq.map(a=>a[1]));
+  $("line"+j).setAttribute("points",seq.map(([pos,value])=>(pos*300/(count-1))+","+(55-value/top*49)).join(" "));
+ });
+ const diff=r.二阶峰差mm ?? 0,moves=r.每帧峰移mm;
+ $("reading").textContent="第 "+r.点号+" 点 · "+r.对象+"。"+(moves===0?"本段未测到位移。":"每帧最大位移 "+moves.toFixed(2)+" mm。"+(diff>0?"第 "+r.发生时刻+" 帧的二阶差分最大，为 "+diff.toFixed(2)+" mm。":""));
+ $("target").disabled=moves===0;
+ $("target").onclick=()=>display(sample(diff>0?r.发生时刻:r.移动区间[1]));
+}
+$("probes").onchange=pickProbe;pickProbe();
+function seekGraph(e){
+ const b=$("plot").getBoundingClientRect();
+ return clamp((e.clientX-b.left)*(count-1)/b.width);
+}
+$("plot").onclick=e=>display(seekGraph(e));
+$("plot").onmousemove=e=>$("plot").setAttribute("aria-label","第 "+time(seekGraph(e))+" 帧。按横向位置定位。");
+still.onclick=e=>{
+ if(running||current!==ready||points.length>=64)return;
+ const b=still.getBoundingClientRect(),x=Math.floor((e.clientX-b.x)*width/b.width),y=Math.floor((e.clientY-b.y)*height/b.height);
+ if(x<0||x>=width||y<0||y>=height||points.some(([a,b])=>a===x&&b===y))return;
+ points.push([x,y]);
+ const el=document.createElement("span");el.className="point";el.textContent=points.length;
+ el.style.left=((x+.5)*100/width)+"%";el.style.top=((y+.5)*100/height)+"%";
+ $("canvas").append(el);
+ $("pixel").textContent="已选 "+points.length+" 点　最近 ["+x+", "+y+"]";
+ $("clear").disabled=$("save").disabled=false;
+};
+$("clear").onclick=reset;
+$("save").onclick=()=>{
+ if(!points.length||running||ready!==current)return;
+ const [,view,light]=cut(current);
+ const doc={对象:plan.对象,像素:points,机位:view,灯光:light,时刻:time(current),返回层数:4};
+ const link=document.createElement("a"),file=new Blob([JSON.stringify(doc,null,2)+"\n"],{type:"application/json"});
+ link.href=URL.createObjectURL(file);link.download="pick-"+time(current)+".json";
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),4000);
+};
+function start(){
+ const t=Number(new URLSearchParams(location.hash.slice(1)).get("frame")??first);
+ display(Number.isFinite(t)?sample(t):0);
+}
+window.addEventListener("hashchange",start);
+start();
+</script>
+</body>
+</html>

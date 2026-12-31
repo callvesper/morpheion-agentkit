@@ -1,0 +1,147 @@
+/** Boot the installed DSH Web host on loopback under an empty home. No model or account. */
+import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, rm, realpath, writeFile, readFile, copyFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { homedir } from 'node:os'
+import { join, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const host = process.env.DSH_INSTALL || resolve(dirname(process.execPath),'../lib/node_modules/@deepseek-ai/dsh')
+const pkg = '@local/dsh-morpheion-agentkit'
+const input = process.argv[2] ? resolve(process.argv[2]) : join(here,'dist','dsh-morpheion-agentkit-'+JSON.parse(await readFile(join(here,'package.json'))).version+'.tgz')
+// DSH mounts a private /tmp for each Bash execution. Use a disposable home like a real profile.
+const dir = await mkdtemp(join(homedir(),'.dsh-morpheion-agentkit-test-'))
+const work = join(dir,'project')
+const home = join(dir,'home')
+const profile = join(home,'profiles','probe')
+const archive = join(dir,'morpheion-agentkit.tgz')
+const installed = join(profile,'node_modules',pkg)
+const handles = []
+let boot
+try {
+  await mkdir(work)
+  const config = join(homedir(),'.config/dsh-morpheion-agentkit/runtime.json')
+  const overrides = await readFile(config,'utf8').catch(err => {
+    if(err.code!=='ENOENT') throw err
+    return '{}'
+  })
+  const {BLENDER,MORPHEION_AGENTKIT_PYTHON} = JSON.parse(overrides)
+  await mkdir(join(dir,'.config/dsh-morpheion-agentkit'),{recursive:true})
+  await writeFile(join(dir,'.config/dsh-morpheion-agentkit/runtime.json'),JSON.stringify({BLENDER,MORPHEION_AGENTKIT_PYTHON}))
+  await mkdir(profile,{recursive:true})
+  await copyFile(input,archive)
+  await writeFile(join(profile,'pnpm-workspace.yaml'),'packages: ["."]\nnodeLinker: hoisted\nautoInstallPeers: false\n')
+  await writeFile(join(profile,'package.json'),JSON.stringify({
+    name:'dsh-morpheion-agentkit-probe',private:true,dependencies:{},
+    dsh:{profile:{bundles:['@deepseek-ai/dsh-base','@deepseek-ai/dsh-web-app']}}
+  }))
+  process.chdir(work)
+  for(const key of Object.keys(process.env)) if(!['PATH','LANG','TERM','BLENDER','MORPHEION_AGENTKIT_PYTHON'].includes(key)) delete process.env[key]
+  Object.assign(process.env,{HOME:dir,DSH_HOME:home,npm_config_offline:'true',npm_config_ignore_scripts:'true',XDG_CONFIG_HOME:join(dir,'config')})
+  const {runProfile} = await import(join(host,'lib/profile-boot.js'))
+  const {createLaunchEnvironmentSnapshot} = await import(join(host,'node_modules/@deepseek-ai/dsh-launch-environment/lib/index.js'))
+  boot = await runProfile({profile:'probe',patchFiles:[],args:['--no-open','--host','127.0.0.1','--port','0'],
+    environment:createLaunchEnvironmentSnapshot([{source:'process',values:process.env}])})
+  const {ctx} = boot
+  assert.ok(!(await ctx.agentPresets.list()).some(p=>p.id==='morpheion-agentkit'))
+  const info = await ctx.pluginManager.inspect(archive)
+  assert.equal(info.status,'accepted')
+  assert.equal(info.kind,'tarball')
+  const added = await ctx.pluginManager.installBundle(archive)
+  assert.equal(added.application,'applied',JSON.stringify(added).slice(0,1500))
+  assert.equal(added.bundle,pkg)
+  assert.ok((await realpath(installed)).startsWith(profile+'/'))
+  const manifest = JSON.parse(await readFile(join(profile,'package.json')))
+  assert.ok(manifest.dependencies[pkg].startsWith('file:'))
+  assert.ok(manifest.dsh.profile.bundles.includes(pkg))
+  const preset = (await ctx.agentPresets.list()).find(p=>p.id==='morpheion-agentkit')
+  assert.ok(preset && !preset.broken,preset?.broken)
+  async function open(agentPreset){
+    const handle = await ctx.agents.create({
+      sessionId:'morpheion-agentkit-test-'+randomUUID(),meta:{cwd:work,agentPreset},
+      setup:async c=>{await ctx.agentPresets.mount(c,agentPreset)}
+    })
+    handles.push(handle)
+    const {agent} = handle
+    const names=ctx.tools.getAll(agent).map(t=>t.name)
+    assert.equal(names.filter(n=>n.startsWith('morpheion_agentkit_')).length,agentPreset==='morpheion-agentkit'?6:0)
+    if(agentPreset==='morpheion-agentkit'){
+      for(const name of ['read','read_image','write','edit','apply_patch','glob','grep','bash','job_list','job_output',
+        'job_kill','skill','present','todo_write','ask_user_question']) assert.ok(names.includes(name),name)
+    }
+    return async (name,args={})=>{
+      const b=await ctx.tools.execute({agent,signal:AbortSignal.timeout(30000),calls:[
+        {type:'tool-call',id:randomUUID(),name,arguments:JSON.stringify(args)}
+      ]})
+      const r=b.results[0].result
+      if(r.isError) throw Error(name+' '+r.error.message)
+      return name.startsWith('morpheion_agentkit_') ? JSON.parse(r.value) : r.value
+    }
+  }
+  await open('standard')
+  const call=await open('morpheion-agentkit')
+  const skill=await call('skill',{name:'morpheion-agentkit-modeling'})
+  assert.ok(JSON.stringify(skill).includes('morpheion_agentkit_execute'))
+  const guard = await call('morpheion_agentkit_plan',{task:'guard',query:'轮廓'})
+  const source = join(installed,'runtime/studio/samples/shell.json')
+  const initial = await call('morpheion_agentkit_execute',{argv:['outline','--fit',source]})
+  const shape = initial.结果
+  await writeFile('reference.json',JSON.stringify(shape))
+  shape.轮廓.正[2][2] += 2
+  await writeFile('shifted.json',JSON.stringify(shape))
+  const fail = await call('morpheion_agentkit_execute',{task:'guard',item:guard.本次[0].id,
+    argv:['outline','shifted.json','--target','reference.json','--tolerance','.2','--next']})
+  assert.equal(fail.退出码,2)
+  assert.equal(fail.结果.实测诊断.步骤[0].规则,'outline')
+  await assert.rejects(call('morpheion_agentkit_review',{task:'guard',item:guard.本次[0].id,state:'已复测',
+    evidence:[fail.完整结果],note:'应当拒绝'}),/实测/)
+  assert.equal((await call('morpheion_agentkit_status',{task:'guard'})).项目[0].状态,'未通过')
+  const task='knob'
+  const query='袖口穿手，黑线'
+  assert.ok((await call('morpheion_agentkit_search',{query:'减面'})).工具['mesh --lod'])
+  assert.equal((await call('morpheion_agentkit_plan',{query,task})).本次.length,2)
+  assert.equal((await call('morpheion_agentkit_plan',{query,task})).累计,2)
+  assert.equal((await call('morpheion_agentkit_plan',{query:"旋钮放样 '$(touch INJECTED)'",preview:true})).验收,0)
+  assert.equal((await call('morpheion_agentkit_status',{})).已建清单,false)
+  const {existsSync}=await import('node:fs')
+  assert.ok(!existsSync('INJECTED'))
+  await writeFile('knob.json',JSON.stringify({截面:[[0,12,12],[8,16,16],[14,12,12]],封口:true,环点:24,分段:4}))
+  const a=await call('morpheion_agentkit_plan',{task,query:'旋钮放样'})
+  const item=a.本次[0].id
+  const review={task,item,state:'已复测',note:'独立旋钮，仅检查求值和复原',evidence:['mesh.json']}
+  await call('morpheion_agentkit_execute',{task,item,argv:['example','knob']})
+  await assert.rejects(call('morpheion_agentkit_review',{...review,evidence:['knob.json']}),/实测/)
+  const argv=['loft','knob.json','--validate','--next']
+  const r=await call('morpheion_agentkit_execute',{task,item,argv,output:'mesh.json'})
+  assert.ok(r.结果?.回位 && r.结果?.部件 && r.退出码===0,JSON.stringify(r).slice(0,500))
+  await assert.rejects(call('morpheion_agentkit_execute',{argv,output:'mesh.json'}),/新文件/)
+  const diag=await call('morpheion_agentkit_diagnose',{task,item,reports:['mesh.json']})
+  assert.deepEqual(diag.结果,r.结果.实测诊断)
+  await call('morpheion_agentkit_review',review)
+  const resume=await open('morpheion-agentkit')
+  assert.deepEqual((await resume('morpheion_agentkit_status',{task})).未结,['F1','F2'])
+  assert.deepEqual((await resume('morpheion_agentkit_status',{recent:true})).最近任务,[task,'guard'])
+  await writeFile('mesh.json','{}')
+  assert.equal((await resume('morpheion_agentkit_status',{task})).项目[2].状态,'需复核')
+  assert.equal((await resume('morpheion_agentkit_plan',{task,query:'旋钮放样'})).本次[0].状态,'需复核')
+  await call('morpheion_agentkit_plan',{task:'based',query,baseline:'knob.json'})
+  await writeFile('knob.json','{}')
+  assert.equal((await resume('morpheion_agentkit_status',{task:'based'})).基线已变,true)
+  await assert.rejects(call('morpheion_agentkit_plan',{task:'based',query}),/基线/)
+  await call('morpheion_agentkit_execute',{argv:['stop']})
+  for(const handle of handles) await handle.dispose()
+  const removed = await ctx.pluginManager.removeBundle(pkg)
+  assert.equal(removed.application,'applied',JSON.stringify(removed).slice(0,1500))
+  assert.ok(!(await ctx.agentPresets.list()).some(p=>p.id==='morpheion-agentkit'))
+  assert.ok((await ctx.agentPresets.list()).some(p=>p.id==='standard'))
+  assert.ok(!existsSync(installed) && existsSync('.work/morpheion-agentkit-dsh/knob/task.json'))
+  console.log('MORPHEION_AGENTKIT_DSH_PASS native install/remove, 6 tools, 15 basics, isolated standard, skill, Blender, diagnosis, guard, resume, stale evidence')
+} catch(error) {
+  process.exitCode=1
+  console.error('MORPHEION_AGENTKIT_DSH_FAIL',error)
+} finally {
+  if(boot) await boot.shutdown.shutdown(process.exitCode||0)
+  process.chdir(here)
+  await rm(dir,{recursive:true,force:true})
+}

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>造型台 · 关节复验</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;font:15px/1.65 system-ui,"Noto Sans CJK SC",sans-serif;max-width:1180px;padding:24px 26px 60px;background:#f3f6f8;color:#203348}
+header,nav,.pair{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{justify-content:space-between}
+section{margin:18px 0;padding:18px;background:white;border:1px solid #dae3ea;border-radius:10px;overflow:auto}
+a{color:#087370;text-underline-offset:4px}h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:17px;margin-bottom:10px}
+p,small,.sub{color:#51667a}.label{font-size:13px;letter-spacing:.10em;color:#436479}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:8px 10px;border-bottom:1px solid #e2e9ee}td:first-child,th:first-child{text-align:left}thead{background:#f5f8fa}
+th{color:#53677b;font-size:13px}.pass,.fail,.info{border-radius:6px;padding:3px 9px;font-size:14px;font-weight:650;white-space:nowrap;display:inline-block}
+.pass{background:#dcf4ed;color:#085e52}.fail{background:#ffebe4;color:#9a3a20}.info{background:#ebf0f6;color:#415f7d}
+select,button{font:inherit;padding:5px 11px;color:#264359;border:1px solid #b4c6d1;background:#fff;border-radius:6px;cursor:pointer}button:disabled{opacity:.5}
+input{flex:1;min-width:100px;accent-color:#007772}nav{margin:3px 0 12px}#problems{white-space:normal;min-width:15em;text-align:left}
+.board{display:grid;grid-template-columns:minmax(290px,40%) minmax(0,1fr);gap:20px;align-items:center}
+#graph{display:block;background:#f6fafc;border-radius:8px;width:100%;height:auto}
+.key{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0;font-weight:600;font-size:14px;justify-content:center}.key input{min-width:0}
+@media(max-width:870px){.board{grid-template-columns:1fr}#graph{max-width:430px;margin:auto}}.numbers{overflow:auto;margin:12px 0}#rows tr:last-child td{border:none}.first{min-width:9em}
+@media(max-width:640px){body{padding:14px 10px}section{padding:12px}nav{gap:8px}h1{font-size:21px}}
+</style></head>
+<body><header><div><div class="label">造型台　/　关节复验</div><h1 id="name"></h1></div>
+<div class="pair"><span id="verdict"></span><a href="sections/index.html">交互剖面 ↗</a><a href="audit.json">原始读数</a></div></header>
+<section><h2 id="step"></h2><p id="scope"></p><div class="numbers"><table><thead><tr><th>样本</th><th>判定</th><th>首次搭盖</th><th>异常</th><th>缺测</th><th style="text-align:left">全程提示</th></tr></thead><tbody id="summary"></tbody></table></div></section>
+<section><nav><label>姿势 <select id="pose"></select></label><button id="prev" aria-label="上一姿">←</button><input id="scrub" type="range" aria-label="切换姿势" min="0"><button id="next" aria-label="下一姿">→</button><label>偏移 <select id="slice"></select></label></nav>
+<div class="board"><div><svg id="graph" role="img" aria-label="同姿同刀的轮廓与交点"></svg><div class="key" id="legend"></div></div><div>
+<div class="numbers"><table><thead id="headers"></thead><tbody id="rows"></tbody></table></div>
+<p id="details"></p><small>上方为内褶，右方为远端。圆点标出当前剖面的交点。面对统计来自整个三维网格。长度单位为毫米，缺测显示「—」。</small>
+<p><a id="large">查看这一姿的全部切面 ↗</a></p></div></div></section>
+<section><h2>随骨截面与材料复查</h2><div class="numbers"><table><thead><tr><th>样本</th><th>轴位与厚度 (mm)</th><th>最长主伸缩</th><th>最小面比</th><th>褶外最小面比</th><th>褶外最大折角</th></tr></thead><tbody id="material"></tbody></table></div><p>参照提供对标读数，不代表参照本身通过限值。交点明细和首次相穿的原点号见原始读数。</p></section>
+<script id="data" type="application/json"><!--AUDIT_DATA--></script>
+<script>
+const el=id=>document.getElementById(id), d=JSON.parse(el('data').textContent), rows=d.样本[0].逐姿;
+const fmt=(x,n=2)=>x==null?'—':x.toFixed(n),deg=x=>x==null?'—':Number(x.toFixed(4))+'°';
+function status(ok){let badge=document.createElement('span');badge.className=ok===true?'pass':ok===false?'fail':'info';badge.textContent=ok===true?'已过所测项':ok===false?'未通过':'只诊断';return badge}
+function add(id,items){let tr=el(id).insertRow();for(let v of items){let td=tr.insertCell();if(v instanceof Node)td.append(v);else td.textContent=v}return tr}
+el('name').textContent=d.名称+' · '+d.运动方式;const checked=d.样本.filter(s=>typeof s.通过==='boolean'), passed=checked.filter(s=>s.通过).length;
+if(passed && passed<checked.length){
+ const badge=el('verdict');badge.textContent=passed+' 项通过 · '+(checked.length-passed)+' 项未通过';badge.className='info';
+}else el('verdict').append(status(d.通过));
+el('scope').textContent=d.边界;el('step').textContent=(passed && passed<checked.length ? '未通过的样本建议先复查。' : '')+d.下一步;
+for(let s of d.样本){
+ let r=add('summary',[s.名,s.名===d.参照?'参照':status(s.通过),deg(s.首次搭盖度),s.异常?.length??'—',s.缺测?.length??'—',
+ [...new Set([...(s.异常||[]).map(x=>x.原因),...(s.缺测||[]).map(x=>x.项目+'缺测')])].join('、')||'—']);
+ r.lastChild.className='first';r.lastChild.style.textAlign='left';r.lastChild.style.whiteSpace='normal';
+}
+const opts=(select,a)=>a.forEach((s,i)=>el(select).add(new Option(s,i)));
+opts('pose',rows.map(r=>r.姿势));opts('slice',rows[0].各刀.map(a=>a.偏移mm+' mm'));
+el('slice').selectedIndex=Math.max(0,rows[0].各刀.findIndex(a=>a.偏移mm===0));el('scrub').max=rows.length-1;
+const inks=['#2e567e','#ce572b','#008067','#7954a2','#a97608','#436979'];
+const toggles=d.样本.map((s,i)=>{
+ const label=document.createElement('label'),box=document.createElement('input');
+ box.type='checkbox';box.checked=true;box.style.accentColor=label.style.color=inks[i];
+ label.append(box,document.createTextNode(' '+s.名));el('legend').append(label);
+ box.onchange=()=>draw(el('pose').value);return box;
+});
+function plot(i,k){
+ const svg=el('graph'),r=d.半径,f=d.内褶框;
+ svg.replaceChildren();svg.setAttribute('viewBox',[-r,-r,2*r,2*r].join(' '));
+ function shape(name,attrs){
+   const o=document.createElementNS('http://www.w3.org/2000/svg',name);
+   for(let [key,value] of Object.entries(attrs))o.setAttribute(key,value);
+   svg.append(o);return o;
+ }
+ const outline={fill:'none',stroke:'#b5c6d2','stroke-width':r*.004};
+ shape('circle',{...outline,cx:0,cy:0,r:Math.sqrt(r*r-rows[i].各刀[k].偏移mm**2)});
+ shape('path',{...outline,d:'M'+(-r)+' 0 H'+r+' M0 '+(-r)+' V'+r});
+ if(f)shape('rect',{...outline,x:f[0],y:-f[3],width:f[1]-f[0],height:f[3]-f[2],stroke:'#738797','stroke-dasharray':r*.024});
+ d.样本.forEach((s,j)=>{
+  if(!toggles[j].checked)return;
+  shape('path',{d:d.剖线[j][i][k],stroke:inks[j],fill:'none','stroke-width':r*.011,'stroke-linecap':'round'});
+  for(const [x,y]of s.逐姿[i].各刀[k].交点mm)shape('circle',{cx:x,cy:-y,r:r*.018,stroke:inks[j],fill:'white','stroke-width':r*.01});
+ });
+}
+const header=add('headers',['测项',...d.样本.map(s=>s.名)]);d.样本.forEach((_,j)=>{header.cells[j+1].style.color=inks[j];header.cells[j+1].style.fontWeight='bold'});
+function draw(i){
+ const k=el('slice').selectedIndex;i=Math.max(0,Math.min(rows.length-1,Number(i)));el('scrub').value=i;el('pose').selectedIndex=i;
+ el('prev').disabled=i===0;el('next').disabled=i===rows.length-1;
+ plot(i,k);el('large').href='sections/section-'+String(i+1).padStart(3,'0')+'.svg';
+ for(let name of ['rows','material'])el(name).replaceChildren();
+ const issues=[],cells=[];
+
+ for(let s of d.样本){
+  const r=s.逐姿[i], z=r.接触.面对,t=r.各刀[k],m=r.材料;
+  cells.push([z.褶内,z.禁穿,z.外露,t.交点mm.length,fmt(t.外侧?.过渡宽mm),fmt(t.内侧?.过渡宽mm),fmt(t.内侧?.折返量mm),fmt(t.外弧弦高mm),fmt(t.外弧峰位mm),fmt(t.单层厚度mm)]);
+  add('material',[s.名,r.随骨截面.map(v=>v.轴位mm+' → '+fmt(v.厚度mm)).join(' / ')||'—',fmt(m.最长主伸缩,3),fmt(m.最小面比,3),fmt(m.区外最小面比,3),fmt(m.区外最大折角度)]);
+  const msg=[...new Set([...(s.异常||[]),...(s.缺测||[])].filter(q=>q.姿势===r.姿势).map(q=>q.原因==='缺测'?q.项目+'缺测':q.原因))];
+  if(msg.length)issues.push(s.名+'　'+msg.join('、'));
+ }
+ ['褶内面对','禁穿面对','外露面对','剖面交点','外侧过渡宽','内侧过渡宽','内侧折返量','外弧弦高','外弧峰位','单层厚度'].forEach((name,j)=>{
+  const tr=add('rows',[name,...cells.map(c=>c[j])]);
+  if(j===1||j===2)cells.forEach((c,n)=>{if(c[j])tr.cells[n+1].style.color='#a53824'});
+ });
+ el('details').textContent=issues.join('　/　');
+}
+el('pose').onchange=e=>draw(e.target.value);el('scrub').oninput=e=>draw(e.target.value);
+el('slice').onchange=()=>draw(el('pose').value);el('prev').onclick=()=>draw(el('pose').selectedIndex-1);el('next').onclick=()=>draw(el('pose').selectedIndex+1);
+draw(d.起始姿势?rows.findIndex(r=>r.姿势===d.起始姿势):rows.length-1);
+</script></body></html>

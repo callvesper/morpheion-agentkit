@@ -1,0 +1,65 @@
+# morpheion-agentkit · DSH 造型台预设
+
+一个可直接交给 DSH Web 的 npm 组合包，包名 `@local/dsh-morpheion-agentkit`，预设 ID 为 `morpheion-agentkit`。内含造型台、建模技能、说明文档、通用样件和 Blender 插件。目标机无需克隆开发仓库，无需另装 npm 依赖。角色、历史任务、个人配置和 Blender 程序都不随包分发。分发及使用请遵守包内 `LICENSE`。
+
+## 在另一台机器安装
+
+1. 准备 DSH Web 和它使用的 pnpm、Bash、Python 3.11 或更新版本、Blender 4.5。Windows 需宿主提供 Bash 工具和 PATH 中可用的 python。Windows 独立进程模式及限制见包内 runtime/studio/windows.md。以下安装命令以 Linux 为例，Linux 实测环境为 DSH 0.4.0-rc.2、Node 24.23、pnpm 11、Python 3.12、Blender 4.5.16。按需使用的编译、隔离复验、稀疏求解和桌面功能另有系统依赖，见包内 `runtime/studio/README.md`。
+2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
+
+```sh
+sha256sum -c dsh-morpheion-agentkit-0.0.1.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.1.tgz
+```
+
+3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。
+4. 新建会话，选择工作目录和「造型台」。原默认预设不变。已装同名旧版时先切回其他预设，在插件页卸载旧版，再装新版。回退时重新选用旧版包。卸载保留各项目的 `.work/morpheion-agentkit-dsh/`，其中有任务记录和证据。
+
+### Blender 路径
+
+默认先查环境变量，再查 DSH 运行用户的 `~/.config/dsh-morpheion-agentkit/runtime.json`，再查系统 `PATH` 和常见的 Blender 4.5 安装目录。官方 Linux 解压版通常只需让 `blender` 在 `PATH` 中可见，会自动选用随附的 Python 和 NumPy。自定义安装可按实际位置写入以下配置，使用自带解释器时可省略第二项。
+
+```json
+{
+  "BLENDER": "/opt/blender/blender",
+  "MORPHEION_AGENTKIT_PYTHON": "/opt/blender/4.5/python/bin/python3.11"
+}
+```
+
+## 开始使用
+
+第一句可以试「把抬臂袖口穿手、肩部出现黑线分开建清单，任务名 sleeve。先查工具和需要的输入，不改模型。」换会话后在相同工作目录说「恢复 sleeve，列出待查、未通过和证据变化的项目」。
+
+## 可用能力
+
+- 项目规则、时间、进度、上下文压缩，文件读写、编辑、补丁、搜索和读图，Shell、后台任务、技能、待办、提问和成果展示。看图需路由模型支持图像输入。没有修改模型、全局默认权限或其它预设。
+- 工具均通过当前 Agent 的 Bash 工具调用本地适配器，沿用 DSH 的工作目录、权限检查与取消信号。不要授予额外权限来解决缺少输入或测量拦截。超时转为后台时按返回的任务号用 `job_output` 回读。
+- 普通待办供当前轮使用。建模记录留在工作目录的 `.work/morpheion-agentkit-dsh/`，默认按会话区分。传入相同 `task` 可跨会话恢复。任务 ID 限英文、数字、下划线和连字符，首次规划可给工作区内的基线文件。换基线另开任务。此目录有本地忽略规则，包含问题文本和实际报告，不能按普通缓存清理。
+
+| 工具 | 用法 |
+|---|---|
+| `morpheion_agentkit_plan` | 给 `query`，可给 `task`、`baseline`。多个症状用逗号分开。重复同一句时按入口和子句去重，换说法会追加。仅讨论用 `preview: true` |
+| `morpheion_agentkit_search` | 留空取索引，`query` 查关键词或专项。单个命令可加 `help: true`，大配方加 `verbose: true` |
+| `morpheion_agentkit_execute` | `argv` 逐项给座舱命令和参数，路径相对于会话当前目录。可用 `stdin` 配合 `-`，`output` 保存原始标准输出到新文件。关联复测须带 `item`，命名任务同时给 `task` |
+| `morpheion_agentkit_diagnose` | `reports` 给工作区内的一份或多份报告文件，或 `measurements` 给通用量测 JSON 字符串。选样用 `sample` |
+| `morpheion_agentkit_review` | 给 `item`、`note`、`state`。状态可选待查、已复测、未通过、未覆盖、不适用。已复测还需关联执行成功和 `evidence` 文件列表。记录仍需人工判断是否足够 |
+| `morpheion_agentkit_status` | 指定 `task` 恢复，`recent: true` 列最近十项任务，`page` 每页六项，`logs: true` 附工作区工具活动。核对登记的基线和证据文件摘要 |
+
+长输出通过「完整结果」路径回读。退出码 2 表示造型台拦截。工具试片、仅排序预筛、其它入口及单独复诊不能覆盖本项拦截。「已复测」只表示操作者按证据记录了复查，不能推断模型通过审美验收、整套动作安全或允许合回。命令和文件指纹无法自动辨认每一份外部输入是否来自试片。清单不会自动修改角色工程。
+
+## 从源码制作发行包
+
+在源码仓库根运行以下命令。构建需要 Python、npm 和能运行造型台的 Python 环境。也可在 `dsh-morpheion-agentkit/` 下执行 `npm run bundle`。标准 `npm pack` 通过 `prepack` 生成运行文件，以下脚本还会逐项校验并生成 SHA-256。
+
+```sh
+python3 -B dsh-morpheion-agentkit/pack.py
+node dsh-morpheion-agentkit/test.mjs
+```
+
+分发 `dsh-morpheion-agentkit/dist/` 中的 `.tgz` 和 `.sha256`。构建会重新生成独立工具包，检查技能引用、归档清单、文件摘要和本机路径。更改发行内容时递增 `package.json` 版本，避免覆盖已安装的同版文件。
+
+集成测试在当前用户主目录创建独立临时 HOME 和回环 Web 服务，调用原生插件管理器检查、安装和卸载本地包。测试覆盖标准预设隔离、六个专用工具、十五项基础工具、技能加载、Blender 放样求值、轮廓超差拦截、跨会话恢复和证据失效。全程只用通用样件，无需模型账号。非默认安装可设 `DSH_INSTALL` 指向 DSH npm 包根目录。在接收机上可用已安装的 `node ~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/test.mjs /绝对路径/插件.tgz` 独立复验。
+
+### 本仓库旧链接迁移
+
+原开发版使用 `link:`。本仓库附带的 `install.py` 用于迁移采用 hoisted 布局且锁文件一致的旧 Web 配置，额外需要 PyYAML。构建后在仓库根执行 `python3 -B dsh-morpheion-agentkit/install.py install` 预检，追加 `--apply` 写入。它保留选择顺序和其他插件，将发行包放到 `$DSH_HOME/tools/morpheion-agentkit/`，变更前的清单和锁文件存入 `$DSH_HOME/morpheion-agentkit-backups/`。若已在运行的进程仍缓存旧路径，重启 DSH Web 后生效。接收方直接用插件页安装即可。

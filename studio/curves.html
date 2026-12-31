@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>曲线对标 · 造型台</title>
+<style>
+/*STYLE*/
+main{max-width:1350px;padding-top:20px}
+header{padding-bottom:2px}h1{font-size:26px}
+.controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+#part{min-width:130px}#ref{max-width:260px}
+.layout{display:grid;grid-template-columns:1.9fr 1fr;gap:14px;align-items:start}
+.plots{display:grid;grid-template-columns:1fr 1fr}
+.plot{position:relative;cursor:crosshair;min-width:0}
+.plot+.plot{border-left:1px solid var(--line)}
+.plot svg{font-size:11px;touch-action:pan-x}
+.leg{border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.leg label{display:flex;align-items:center;cursor:pointer;font-size:13px}
+.leg input{margin:0 2px 0 0}
+.swatch{width:21px;border-top:3px solid var(--teal);display:inline-block}
+.swatch.ref{border-color:var(--rust)}.swatch.median{border-top:2px dashed var(--blue)}
+.slider{border-top:1px solid var(--line);padding:11px 14px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.slider button{font-size:18px;padding:2px 13px}input[type=range]{width:100%;margin:0}
+.legend span{overflow-wrap:anywhere}
+#pos{font-size:22px;font-weight:650;letter-spacing:.01em}
+#delta{font-size:12px}
+#delta td,#delta th{padding:7px 4px}
+#delta td:nth-child(2){color:var(--teal);font-weight:650}
+#delta td:nth-child(4){color:var(--rust)}
+#delta td:nth-child(3){color:var(--blue)}
+#delta td:last-child{font-weight:600}
+#measure{display:grid;gap:10px;padding:17px 18px}
+#quality{font-size:12px;padding:10px 12px;background:var(--bg);border-radius:8px;overflow-wrap:anywhere}
+#quick button{font-size:12px;padding:6px 10px}
+#quick{display:flex;gap:6px;flex-wrap:wrap}
+#desc{padding:0 18px 14px;border-bottom:1px solid var(--grid)}
+#sources{display:grid;grid-template-columns:1fr 1fr;gap:12px;overflow-wrap:anywhere}
+#sources section{border-top:1px solid var(--grid);padding-top:9px}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.plots{max-width:700px;margin:auto}.controls{gap:8px}.card{min-width:0}#delta{font-size:14px}}
+@media(max-width:720px){
+main{padding:12px 9px}h1{font-size:21px}.controls{display:grid;grid-template-columns:1fr 1fr;width:100%}
+#part,#mode,#ref{width:100%;min-width:0;max-width:100%}.controls label:last-child{grid-column:1/-1}
+.plot svg{font-size:16px}.leg{padding:9px;gap:7px}.leg label{font-size:12px}#sources{grid-template-columns:1fr}
+#measure{padding:14px}#pos{font-size:19px}#delta{font-size:12px}.slider{padding:10px}
+}
+</style>
+<main class="stack">
+<header><div><div id="tag" class="tagline"></div><h1 id="title"></h1></div>
+<div class="controls">
+<label>部位<select id="part"></select></label>
+<label>配准<select id="mode"></select></label>
+<label>单独叠加<select id="ref"></select></label>
+</div></header>
+<div class="layout">
+<section class="card">
+<div class="leg">
+<label><input id="curOn" type="checkbox" checked><i class="swatch"></i><b class="current" id="curLabel"></b></label>
+<label><input id="medOn" type="checkbox" checked><i class="swatch median"></i>分组中线</label>
+<label><input id="refOn" type="checkbox" checked><i class="swatch ref"></i><b class="other" id="refLabel"></b></label>
+</div>
+<div class="plots">
+<div class="plot" id="front"></div>
+<div class="plot" id="side"></div>
+</div>
+<div class="slider">
+<button aria-label="上一站" id="prev">−</button>
+<input type="range" aria-label="移动截面" min="0" id="cursor" step="1">
+<button aria-label="下一站" id="next">+</button>
+</div>
+</section>
+<div class="stack">
+<section class="card">
+<div id="measure">
+<div class="between"><div><div class="note" id="position"></div><div id="pos"></div></div><span class="chip" id="n"></span></div>
+<div id="quick"></div>
+<div id="quality"></div>
+<div class="between"><h3 id="unit"></h3><label>差值基准<select id="against"><option>分组中线</option><option>所选参照</option></select></label></div>
+<div id="delta"></div>
+<p class="note">正差表示更宽、更厚或更向外。四缘均以配准原点为零，内缩可为负。</p>
+</div>
+<p class="note" id="desc"></p>
+</section>
+<section class="card pad stack">
+<h3>对齐依据</h3><div id="basis"></div><p class="note" id="about"></p>
+</section>
+</div>
+</div>
+<details class="card pad"><summary>各样本的覆盖范围与缺站原因</summary><div id="sources"></div></details>
+<footer id="foot"></footer>
+</main>
+<script id="data" type="application/json"><!--DATA--></script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),D=JSON.parse($('data').textContent),samples=D.样本,parts=D.剖面,current=samples[0],unit=current.单位
+const num=(x,d=1)=>Number.isFinite(x)?x.toFixed(d):'—'
+const esc=s=>{const a=document.createElement('span');a.textContent=String(s);return a.innerHTML}
+const table=(heads,rows)=>'<div class="scroll"><table>'+[heads,...rows].map((r,j)=>{const t=j?'td':'th';return '<tr>'+r.map(k=>'<'+t+'>'+esc(k)+'</'+t+'>').join('')+'</tr>'}).join('')+'</table></div>'
+const valid=Array.isArray
+const teal='#00786f',amber='#ad491c',blue='#345baa',muted='#617782',ink='#152f3b'
+const axisNames={上臂:['肩','肘'],前臂:['肘','腕'],大腿:['髋','膝'],小腿:['膝','踝']}
+let b,torso,palm,A,B,refIndex,ix,sc,ys,ymap,labels
+$('tag').textContent='造型台   /   '+D.版本
+$('title').textContent=current.名称+' · 曲线对标'
+$('curLabel').textContent=current.名称
+$('unit').textContent='同尺读数 · '+unit
+$('foot').textContent='轮廓来自逐站闭环截面。分组中线取对应各缘的组间中位数，组内先取中位数，至少 '+D.最少组数+' 组。宽与厚由同一条线的两缘相减。各站可用组可能不同。配方摘要  '+D.配方摘要
+function add(select,vals){
+ const before=$(select).value;$(select).replaceChildren()
+ for(const [v,label] of vals)$(select).add(new Option(label,v))
+ if(vals.some(x=>String(x[0])===before))$(select).value=before
+ $(select).disabled=vals.length<2
+}
+function mode(){
+ const list=parts.filter(x=>x.部位===$('part').value)
+ add('mode',list.map(x=>[x.配准,x.配准]));pick()
+}
+function pick(){
+ b=parts.find(x=>x.部位===$('part').value&&x.配准===$('mode').value)
+ torso=b.部位==='躯干';A=b.读数[0]
+ const opts=[]
+ b.读数.forEach((r,i)=>{if(i&&r.有效>0)opts.push([i,samples[i].名称+'　'+r.有效+'/'+r.轮廓.length])})
+ add('ref',opts.length?opts:[[-1,'无可用参照']])
+ $('cursor').max=b.站位.length-1
+ palm=b.配准==='掌面等比'
+ ix=b.距远端?.[0]??A.弦段?.宽厚峰站?.[0]??closest(torso?A.标点.腰薄?.位置??.5:.42)
+ labels=torso?['右','左','前','后']:palm?['拇指侧','小指侧','手背','掌心']:['内','外','前','后']
+ $('medOn').disabled=!b.组数.some(x=>x>=D.最少组数)
+ $('medOn').parentElement.style.display=$('medOn').disabled?'none':''
+ $('against').options[0].disabled=$('medOn').disabled
+ if($('medOn').disabled)$('against').selectedIndex=1
+ select()
+}
+function closest(t){return b.站位.reduce((j,x,i)=>Math.abs(x-t)<Math.abs(b.站位[j]-t)?i:j,0)}
+const pct=i=>num(100*b.站位[i],1)+'%'
+function chordTable(){
+ const rows=[A,B].filter(Boolean).map(r=>r.弦段)
+ const at=rows.find(x=>x.端站)?.端站
+ if(!at)return '<p class="note">'+esc(rows[0].缺测)+'</p>'
+ const out=['最宽','最厚',...labels.map(x=>x+'缘')].map((label,k)=>[label,...rows.map(r=>{
+   if(r.缺测)return r.缺测
+   const i=[...r.宽厚峰站,...r.弦峰站][k]
+   return num([...r.宽厚峰,...r.弦高][k],2)+(i==null?'':' · '+pct(i))
+ })])
+ return '<p class="note">'+at.map(pct).join(' – ')+' · 宽厚峰值及各缘向外弦高，附峰位。图中细虚线为当前弦。</p>'+table([unit,'当前',...(B?['所选']:[])],out)
+}
+function select(){
+ refIndex=+$('ref').value;B=b.读数[refIndex]
+ $('refLabel').textContent=samples[refIndex]?.名称??'无参照'
+ $('refOn').disabled=!B
+ $('against').options[1].disabled=!B
+ if(!B)$('against').selectedIndex=0
+ const rows=[0,refIndex].filter(i=>i>=0).map(i=>{
+ const r=b.读数[i]
+ return [samples[i].名称,num(r.原长,2),...(torso?[num(r.原宽,2)]:palm?[num(r.掌轴夹角度,2)+'°']:[]),samples[i].单位]})
+ $('basis').innerHTML=table(['原始',torso?'胸臀差':'段长',...(torso?['臀宽']:palm?['掌轴夹角']:[]),'单位'],rows)
+ if(A.弦段)$('basis').innerHTML+=chordTable()
+ if(torso)$('basis').innerHTML+=table(['当前标点','精确 Z','最近站 Z'],['胸厚','腰窄','腰薄','臀宽','臀厚'].filter(k=>A.标点[k]).map(k=>[k,num(A.标点[k].高度,2),num(b.站位[closest(A.标点[k].位置)]*A.原长+A.原点[2],2)]))
+ $('about').textContent=torso?'以臀最厚站的中心和宽度配准。'+(b.配准==='臀宽等比'?'纵横使用同一倍率，保留胸臀间距差异。':'另将两站之间的高度对齐，便于查看相对腰位。纵向倍率有变化。'):'由近端指向远端，围绕骨轴逐站切片。长度和横截面按同一倍率缩放，左右统一将外侧画在图右。'
+ if(palm)$('about').textContent='按肘腕长等比缩放，掌面定宽厚方向。掌轴夹角取肘至腕与腕至中指根的夹角。过腕后仍沿前臂轴。'
+ $('desc').textContent='点图或拖动滑块查看截面，标点按钮跳到最近一站。缺测或跨站突变处断线。'+(samples[refIndex]?.仅单看?' 该参照只叠加显示，不计入分组。':'')
+ $('sources').innerHTML=b.读数.map((r,i)=>{
+ const m=samples[i],txt=Object.entries(r.缺站).map(([k,v])=>k+' '+v).concat(r.断开?.length?['跨站跳变 '+r.断开.length+' 处']:[]).join(' · ')
+ return '<section><b>'+esc(m.名称)+'</b>　<span class="chip">'+r.有效+' / '+r.轮廓.length+' 站</span>　'+esc(m.仅单看?'仅单看':i?'组别 '+m.分组:'当前')+'<p class="other">'+esc(txt)+'</p><small>'+esc(m.说明||'')+'</small></section>'
+ }).join('')
+ scale();draw()
+}
+function scale(){
+ const radius=Math.max(1e-9,...[...A.轮廓,...(B?.轮廓||[]),...b.分组中位].filter(valid).flat().map(Math.abs))
+ const len=A.原长*(b.站位.at(-1)-b.站位[0])
+ sc=Math.min(142/radius,398/len)
+
+ const mid=(b.站位[0]+b.站位.at(-1))/2
+ ymap=t=>250+(torso?-1:1)*(t-mid)*A.原长*sc
+ ys=b.站位.map(ymap)
+}
+function svgAt(panel,offset){
+ const x=t=>160+t*sc
+ const y=ys[ix],left=labels[offset],right=labels[offset+1]
+ function txt(a,c,text,color=muted,align='middle',size=12){return '<text x="'+a+'" y="'+c+'" fill="'+color+'" text-anchor="'+align+'" style="font-size:'+size+'px">'+esc(text)+'</text>'}
+ function line(a,c,d,h,color,dash='',size=1){return '<path d="M'+a+' '+c+'L'+d+' '+h+'" stroke="'+color+'" stroke-width="'+size+'" stroke-dasharray="'+dash+'"/>'}
+ const title=palm?(offset?'掌厚':'掌宽'):(offset?'侧面':'正面')
+ let s='<svg viewBox="0 0 320 500" role="img" aria-label="'+title+'轮廓">'
+ s+=txt(15,25,left,muted,'start',14)+txt(160,25,title,ink,'middle',15)+txt(305,25,right,muted,'end',14)
+ s+=line(160,40,160,460,'#bdcdd2','4 4')
+ const marks=torso?['臀厚','腰薄','胸厚'].filter(k=>A.标点[k]).map(k=>[A.标点[k].位置,k]):[[0,axisNames[b.部位.slice(1)][0]],[.5,'50%'],[1,axisNames[b.部位.slice(1)][1]]]
+ for(const [z,k] of marks){
+ const yy=ymap(z)
+ s+=line(12,yy,308,yy,'#dce7e8','4 3')
+ s+=txt(9,yy-4,k,muted,'start',11)
+ }
+ function path(arr,color,fill,dash,breaks=[]){
+ let l=[],r=[],str=''
+ function flush(){
+ if(l.length>1){
+ if(fill)str+='<path d="M'+l.concat([...r].reverse()).join('L')+'Z" fill="'+color+'" opacity=".067"/>'
+ str+='<path d="M'+l.join('L')+'M'+r.join('L')+'" stroke="'+color+'" stroke-width="'+(fill?2.35:1.85)+'" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-dasharray="'+dash+'"/>'
+ }
+ l=[];r=[]
+ }
+ for(const [i,a] of arr.entries()){
+ if(breaks.includes(i))flush()
+ if(valid(a)){l.push(x(a[offset]).toFixed(2)+' '+ys[i].toFixed(2));r.push(x(a[offset+1]).toFixed(2)+' '+ys[i].toFixed(2))}
+ else flush()
+ }
+ flush()
+ if(valid(arr[ix]))for(let j=offset;j<=offset+1;j++)str+='<circle cx="'+x(arr[ix][j])+'" cy="'+y+'" r="3.1" fill="'+color+'" stroke="white" stroke-width="1"/>'
+ return str
+ }
+ s+=line(10,y,310,y,'#789099','3 3')
+ if($('curOn').checked)s+=path(A.轮廓,teal,true,'',A.断开)
+ if($('medOn').checked)s+=path(b.分组中位,blue,false,'5 5')
+ if($('refOn').checked&&B)s+=path(B.轮廓,amber,false,'',B.断开)
+ if(A.弦段?.端站&&$('curOn').checked){
+ const [i,j]=A.弦段.端站
+ for(const k of [offset,offset+1])s+=line(x(A.轮廓[i][k]),ys[i],x(A.轮廓[j][k]),ys[j],muted,'2 3')
+ }
+ if(valid(A.轮廓[ix])&&$('curOn').checked){
+ const a=A.轮廓[ix],v=a[offset+1]-a[offset]
+ s+=line(x(a[offset]),y,x(a[offset+1]),y,teal,'',1.4)
+ s+=txt(160,483,'当前'+(offset?'厚':'宽')+'  '+num(v)+' '+unit,teal,'middle',15)
+ }else s+=txt(160,483,valid(A.轮廓[ix])?'当前已隐藏':'当前 · '+A.轮廓[ix],muted,'middle',14)
+ $(panel).innerHTML=s+'</svg>'
+}
+function draw(){
+ const t=b.站位[ix],r=A.轮廓[ix],m=b.分组中位[ix],q=B?.轮廓[ix]
+ const at=t*A.原长+(torso?A.原点[2]:0)
+ $('position').textContent=(torso?'世界 Z':'距近端 '+num(t*100,1)+'%')+'　·　第 '+(ix+1)+' / '+b.站位.length+' 站'
+ const distal=torso?'':axisNames[b.部位.slice(1)][1]
+ const offset=k=>distal+' '+num((b.站位[k]-1)*A.原长,2)+' '+unit
+ $('pos').textContent=b.距远端?offset(ix):num(at,2)+' '+unit
+ const single=$('medOn').disabled&&samples.slice(1).every(x=>x.仅单看)
+ $('n').textContent=single?'单独叠加':b.组数[ix]+' 个有效组'
+ $('n').className='chip'+(valid(m)||single?'':' warn')
+ $('cursor').value=ix
+ $('prev').disabled=ix===0;$('next').disabled=ix===b.站位.length-1
+ $('quality').textContent=[valid(r)?'当前可用':('当前 · '+r),single?'':valid(m)?'已取组中线':'有效组数不足',valid(q)?'参照可用':('参照 · '+(q||'缺测'))].filter(Boolean).join('　/　')
+ $('quick').replaceChildren()
+ function jump(name,k){const but=document.createElement('button');but.textContent=name;but.onclick=()=>seek(k);$('quick').appendChild(but)}
+ if(torso){for(const k of ['臀厚','臀宽','腰薄','腰窄','胸厚'])if(A.标点[k])jump(k,closest(A.标点[k].位置))}
+ else for(const i of [.1,.5,.9])jump(i*100+'%',closest(i))
+ for(const k of b.距远端||[])jump(offset(k),k)
+ A.弦段?.宽厚峰站?.forEach((k,i)=>jump(i?'最厚':'最宽',k))
+ for(const k of ['宽','厚'])if(b.差异峰[k])jump('最大'+k+'差',b.差异峰[k].站)
+ const values=a=>valid(a)?[a[1]-a[0],a[3]-a[2],-a[0],a[1],-a[2],a[3]]:[]
+ const a=values(r),c=values(m),d=values(q),tgt=$('against').selectedIndex?d:c
+ $('delta').innerHTML=table(['方向','当前','中线','所选','差值'],['宽','厚',...labels].map((k,i)=>{
+ const z=a[i]-tgt[i]
+ return [k,...[a[i],c[i],d[i]].map(v=>num(v,2)),(z>=.005?'+':'')+num(z,2)]
+ }))
+ svgAt('front',0);svgAt('side',2)
+}
+function seek(i){ix=Math.max(0,Math.min(b.站位.length-1,i));draw()}
+for(const id of ['front','side']){
+ const panel=$(id)
+ function move(e){
+ const box=panel.getBoundingClientRect(),y=(e.clientY-box.top)*500/box.height
+ seek(ys.reduce((j,x,i)=>Math.abs(x-y)<Math.abs(ys[j]-y)?i:j,0))
+ }
+ panel.onpointerdown=e=>{panel.setPointerCapture(e.pointerId);move(e)}
+ panel.onpointermove=e=>{if(panel.hasPointerCapture(e.pointerId))move(e)}
+}
+$('part').onchange=mode;$('mode').onchange=pick;$('ref').onchange=select
+for(const id of ['curOn','medOn','refOn','against'])$(id).onchange=draw
+$('cursor').oninput=e=>seek(+e.target.value)
+$('prev').onclick=()=>seek(ix-1);$('next').onclick=()=>seek(ix+1)
+add('part',[...new Set(parts.map(x=>x.部位))].map(x=>[x,x]))
+mode()
+</script>
+</html>

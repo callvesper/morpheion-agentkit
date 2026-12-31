@@ -1,0 +1,23 @@
+{
+  "name": "@local/dsh-morpheion-agentkit",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Portable morpheion-agentkit studio preset for DSH Web",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": { "node": ">=22", "dsh": "^0.4.0-rc.2" },
+  "os": ["linux", "win32", "darwin"],
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": ["index.js", "bridge.py", "cordis.patch.yml", "locale", "runtime", "test.mjs", "pack.py", "LICENSE", "README.md"],
+  "scripts": {
+    "prepack": "python3 -B pack.py --prepare",
+    "bundle": "python3 -B pack.py",
+    "test": "node test.mjs"
+  },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}
