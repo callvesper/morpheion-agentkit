@@ -20,4 +20,31 @@
 - **单位与边界**　`bounds_mm` 和 `dimensions_mm` 取当前视图层网格求值后的世界轴包围盒。坐标应用对象世界矩阵，再乘场景的 `scale_length × 1000`。未指定物理单位时，这个换算只代表场景比例约定。尺寸对照与拓扑验收另用 `inspect --delivery`。另存一致不等于设计尺寸合格。
 - **失败处理**　放样返回待复核提示时返回 2。输入错误、外部依赖、冷开失败或摘要不一致时返回 1，均不发布目标。已有放样缓存和源工程保留。
 
+## 有意嵌接的部件
+
+连接销伸入底板时，在组合配方顶层用 `allowed_intersections` 逐对登记。以下是可直接保存为 `joint.json` 的示例。底板和销保留独立网格。
+
+```json
+{
+  "model_parts": [
+    {"display_name":"Plate","model_shape":{"cross_sections":[[0,20,20],[10,20,20]],"ring_points":12,"segments":2,"capped":true}},
+    {"display_name":"Pin","model_shape":{"cross_sections":[[7,8,8],[19,8,8]],"ring_points":12,"segments":2,"capped":true}}
+  ],
+  "allowed_intersections": [
+    {"a":"Plate","b":"Pin","max_intersections":40}
+  ]
+}
+```
+
+```sh
+./studio/cli loft joint.json --validate --next
+./studio/cli export joint.json joint.blend --verify
+./studio/cli inspect --delivery joint.blend --list
+```
+
+- `a`、`b` 必须精确匹配两个不同的 `display_name`。同一对只能声明一次，反向也算重复。若销还要嵌入顶盖，单独声明销与顶盖。底板与顶盖仍按默认规则检查。
+- `max_intersections` 是允许的求值三角面交叉对数上限。省略时允许该对任意数量的交叉。拓扑密度会影响计数，改分段后要重新检查。交叉计数无法确认嵌入深度、连接强度或整体内含。
+- 先用 `--validate` 做实际求值。仅离线生成时 `intersections_checked=false`。在 `between_parts` 查看 `crossing_pairs`、首对交叉位置、`intersection_rule` 和 `intersection_status`。状态 `clear` 表示未检出交叉，`allowed` 表示声明范围内的交叉，`exceeded` 表示超出上限。未声明的交叉、超限、自交及其他原有告警继续拦截 JSON 配方导出。
+- 声明用于当前静态组合放样，随样件记录和导出场景的 `morpheion_allowed_intersections` 属性保留。独立交付验收仍按实际 Blender 对象名及独立规格检查。请先用 `--list` 核对名称，放样样件的对象名可能带有前缀。运动、其他场景及已有 `.blend` 的另存不自动应用这些声明。
+
 运行 `cd studio && python3 -B -m unittest -q standalone_export_test` 检查放样配方、普通工程、带权重和形态键的毫米制试件、物理尺寸、文件冲突、无效工程及外部资源拒绝。需使用带 NumPy 的 Python 3.11+ 和 Blender 4.5。

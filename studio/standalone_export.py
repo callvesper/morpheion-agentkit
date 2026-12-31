@@ -66,11 +66,14 @@ def command(args):
         recipe = read_recipe(str(src))
         kind = identify(recipe)
         if kind in STARTERS:
+            check("allowed_intersections" not in recipe, "allowed_intersections 只用于有名称的组合放样")
             phase = kind
         else:
             result, meta = study(recipe, "样件", quiet=True)
             if "runtime_environment" in meta:
                 environment["runtime_environment"] = meta["runtime_environment"]
+            if "allowed_intersections" in recipe:
+                environment["部件间"] = result["部件间"]
             if result.get("提示"):
                 return dict(**environment, verified=False, error_code="EXPORT_REVIEW_REQUIRED", issues_found=result["提示"]), 2
             worker_starts = meta["启动次数"]

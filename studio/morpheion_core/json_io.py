@@ -1596,6 +1596,15 @@ FIELDS = {**_ORIGINAL,
     "initial_grid": "起始格数",
     "indexed_face_count": "直建面数",
     "compile_identity": "编译标识",
+    "evaluated_vertex_index": "求值点号",
+    "control_cage_mm": "控制笼mm",
+    "crossing_pairs": "交叉对",
+    "first_crossing_centers_mm": "首对三角面中心mm",
+    "first_crossing_neighbors": "首对邻点",
+    "vertex_sample_gap_mm": "双向顶点采样最小距离mm",
+    "nearest_vertex": "最近点",
+    "projected_point_mm": "对面投影mm",
+    "neighbor_points": "邻点",
 }
 _ORIGINAL_NAMES = {v: k for k, v in _ORIGINAL.items()}
 _NAMES = {v: k for k, v in FIELDS.items()}
@@ -1688,7 +1697,10 @@ def loads(text, **options):
             named = True
             for pair in val:
                 if not (isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str)
-                        and field(pair[0]) is None):
+                        # Old reports may store a formerly dynamic name that has
+                        # since gained a public alias. Reject collisions below.
+                        and (field(pair[0]) is None or
+                             (pair[0] in _NAMES and pair[0] not in _ORIGINAL_NAMES))):
                     raise ValueError("Expected a dynamic [name, value] pair in $named")
                 items.append(tuple(pair))
         result = dict(items)

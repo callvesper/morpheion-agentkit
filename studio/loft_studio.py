@@ -14,6 +14,7 @@ from mathutils import Matrix, Vector
 from morpheion_core.core import check
 from storage import sha
 from storage import atomic, digest
+from loft_intersections import pair_status, split
 from session_client import CACHE
 from morpheion_core.live import array, tree
 from morpheion_core.workbench import Assembly
@@ -370,7 +371,7 @@ def contacts(assembly, dg, reads, warnings):
     )
 
 
-def evaluate(c, assembly, material_readback=False, *, distances=True, outline=False):
+def evaluate(c, assembly, material_readback=False, *, distances=True, outline=False, rules=None):
     """Use Blender's tessellation, including the actual thickness and return edges."""
     dg = c.evaluated_depsgraph_get()
     reads = {}
@@ -442,13 +443,19 @@ def evaluate(c, assembly, material_readback=False, *, distances=True, outline=Fa
             b, bb = reads[right]
             hits = ba.overlap(bb)
             d = dict(部件=[left, right], 交叉对=len(hits))
+            rule = rules.get(frozenset((left, right))) if rules else None
+            if rule:
+                d.update(intersection_rule=rule, intersection_status=pair_status(rule, len(hits)))
             if hits:
                 x, y = hits[0]
                 d["首对三角面中心mm"] = [
                     m["v"][m["f"][k]].mean(0).round(5).tolist() for m, k in ((a, x), (b, y))
                 ]
                 d["首对邻点"] = [m["map"](m["f"][k, 0]) for m, k in ((a, x), (b, y))]
-                warnings.append(left + " 与 " + right + " 交叉")
+                if not rule:
+                    warnings.append(left + " 与 " + right + " 交叉")
+                elif d["intersection_status"] == "exceeded":
+                    warnings.append(f"{left} 与 {right} 交叉 {len(hits)} 对，超过声明上限 {rule['max_intersections']}")
             elif distances:
 
                 def nearest(m, bvh):
@@ -662,6 +669,10 @@ def study(recipe, previous, mode, progress):
         )
         return dict(**compare_surface(c, recipe, repair=mode == "安装包试修"), 回位=True)
     check(type(recipe) is dict and "求值头模" not in recipe, "需要独立配方")
+    # Only the evaluated assembly decides whether a declared intersection is in bounds.
+    original, reference = recipe, previous
+    recipe, rules = split(recipe)
+    previous, reference_rules = split(previous)
     if type(mode) is dict and set(mode) in (
         {"部件", "截面", "角度", "深度"},
         {"部件", "截面", "角度", "曲率"},
@@ -740,22 +751,26 @@ def study(recipe, previous, mode, progress):
     try:
         if previous is not None:
             with separate(c, previous, transient=mode == "回装") as prior:
-                output["原稿"] = evaluate(c, prior)
+                output["原稿"] = evaluate(c, prior, rules=reference_rules)
                 if quick:
-                    reference_mesh = loft_mesh(prior, previous)
+                    reference_mesh = loft_mesh(prior, reference)
         with separate(c, recipe, transient=mode in ("回装", "区域求值")) as current:
-            result = evaluate(c, current, selected or mode == "区域求值", distances=selected is None, outline=outline)
+            result = evaluate(c, current, selected or mode == "区域求值", distances=selected is None,
+                              outline=outline, rules=rules)
             output.update(result)
             if quick:
-                output.update(publish(loft_mesh(current, recipe), reference_mesh, quick))
+                output.update(publish(loft_mesh(current, original), reference_mesh, quick))
             elif mode == "出图":
-                output.update(picture(current, recipe, previous, progress, closeup, shade, angles, ev,
+                output.update(picture(current, original, reference, progress, closeup, shade, angles, ev,
                                       fill=fill, policy=policy, sample_count=sample_count))
             elif mode == "样件":
                 if result["提示"] and any("函数网格" in x for x in current.outputs.values()):
                     output["未写样件"] = "函数件有待复核提示，请先处理接缝、修形或相交"
                 else:
-                    output.update(save_study(current, recipe))
+                    if rules:
+                        from storage import canonical
+                        current.scene["morpheion_allowed_intersections"] = canonical(original["allowed_intersections"])
+                    output.update(save_study(current, original))
     finally:
         check(snapshot(c) == before, "放样清理后未能回位")
     return dict(**output, 回位=True)
@@ -1060,7 +1075,7 @@ def picture(group, recipe, previous, progress, closeup, shade, angles, ev, head=
     status = path.with_suffix(".json")
     try:
         if prior:
-            prior.populate(previous)
+            prior.populate(split(previous)[0])
         if gray:
             scene.view_layers[0].material_override = group.mat("灰模")
         if zebra:

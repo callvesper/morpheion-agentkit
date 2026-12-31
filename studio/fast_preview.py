@@ -1,4 +1,5 @@
 """Short, geometry-only inspection loop for current loft studies and explicit .blend files."""
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -39,10 +40,11 @@ def destination(raw=None):
     return root / uuid4().hex
 
 
-def receipt(dest, info):
+def receipt(dest, info, report_sha):
     return dict(renderer=info["renderer"], preview_only=True, output_dir=str(dest),
                 images=[str(dest / f["file"]) for f in info["frames"]],
-                preview_report=str(dest / "result.json"), clipped=info["clipped"],
+                preview_report=str(dest / "result.json"), preview_report_sha256=report_sha,
+                clipped=info["clipped"],
                 preview_seconds=info["preview_seconds"], limitations=info["limitations"], 验收=0)
 
 
@@ -77,9 +79,9 @@ def publish(current, prior, opts, dest=None):
             report["frames"].append(dict(file=path.name, sha256=sha(path), angles=angle,
                                          measurements=[stats[idx] for stats in observations]))
         report["preview_seconds"] = round(perf_counter() - start, 4)
-        (folder / "result.json").write_text(json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + "\n",
-                                            encoding="utf-8")
-    return receipt(dest, report)
+        raw = (json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode("utf-8")
+        (folder / "result.json").write_bytes(raw)
+    return receipt(dest, report, hashlib.sha256(raw).hexdigest())
 
 
 def export_preview(result, dest):
@@ -89,14 +91,16 @@ def export_preview(result, dest):
     with output(dest) as folder:
         sidecar = path / "result.json"
         check(sidecar.is_file() and not sidecar.is_symlink(), "缺少预览记录")
-        info = json.loads(sidecar.read_bytes())
+        raw = sidecar.read_bytes()
+        check(hashlib.sha256(raw).hexdigest() == result["preview_report_sha256"], "预览记录有变动")
+        info = json.loads(raw)
         for idx, row in enumerate(info["frames"]):
             file = path / f"view-{idx+1:02d}.png"
             check(row["file"] == file.name and file.is_file() and not file.is_symlink()
                   and sha(file) == row["sha256"], "预览文件有变动")
             shutil.copyfile(file, folder / file.name)
-        shutil.copyfile(sidecar, folder / sidecar.name)
-    result.update(receipt(dest, info))
+        (folder / sidecar.name).write_bytes(raw)
+    result.update(receipt(dest, info, result["preview_report_sha256"]))
 
 
 def loft_mesh(group, recipe):

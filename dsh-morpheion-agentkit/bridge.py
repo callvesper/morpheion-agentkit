@@ -1,6 +1,7 @@
 """Isolated argv adapter for the local CLI. Only invoked by the preset's DSH bash tool."""
 
 import contextlib
+from functools import cache
 import runpy
 import hashlib
 import json as wire
@@ -19,10 +20,28 @@ CLI = RUNTIME / "studio/cli"
 sys.path.insert(0, str(CLI.parent))
 from morpheion_core import json_io as json
 import task_evidence
+import visual_evidence
 from report_view import summarize
 exclusive = runpy.run_path(str(CLI.parent / "file_lock.py"))["exclusive"]
 HOME = ROOT / ".work/morpheion-agentkit-dsh"
 LIMIT = 5900
+DELIVERY_CATEGORIES = {"delivery", "topology", "dimensional_accuracy", "assembly_relation"}
+VISUAL = "visual_comparison"
+VISUAL_COMMAND = "views --quick model.blend --reference before.blend --gray --output comparison"
+
+
+def needs_target(item):
+    return bool(item.get("region") and item.get("category") in DELIVERY_CATEGORIES
+                and not item.get("target"))
+
+
+def next_step(item):
+    if needs_target(item):
+        return "请用 plan 的 from_spec 或 checks[].target 明确对象和指标，再按新编号关联冷开回执。"
+    if item["category"] == VISUAL:
+        return VISUAL_COMMAND
+    return task_evidence.NEXT.get(item["category"], item["入口"])
+
 
 
 def check(ok, reason):
@@ -187,6 +206,8 @@ def measurement_state(item, cache, stale=False):
     attempt = item.get("实测", {})
     records = list(item.get("证据", []))
     modified = []
+    if item.get("planned_spec"):
+        records.append(item["planned_spec"])
     if attempt:
         records += [attempt["报告"], *attempt.get("input_files", []), *attempt.get("artifact_files", [])]
         if "output_file" in attempt:
@@ -197,7 +218,10 @@ def measurement_state(item, cache, stale=False):
             cache[key] = changed(record)
         if cache[key] and key[0] not in modified:
             modified.append(key[0])
-    stale = stale or bool(modified)
+    incompatible = (bool(attempt) and (item.get("category") in DELIVERY_CATEGORIES
+                    or item.get("category") == VISUAL) and attempt.get("build_id") != build_identity())
+    revoked = bool(attempt.get("superseded"))
+    stale = stale or bool(modified) or incompatible or revoked
     patch = {"状态": "需复核" if stale else item["状态"]}
     if modified:
         patch["changed_files"] = modified[:6]
@@ -207,18 +231,31 @@ def measurement_state(item, cache, stale=False):
             gaps = ["linked_measurement", *item.get("required_evidence", [])]
         elif attempt.get("退出码") != 0:
             gaps.append("successful_execution")
-        if stale:
+        if incompatible:
+            gaps.append("current_tool_build")
+        if revoked:
+            gaps.append("superseded_by_failed_check")
+        if modified or (stale and not (incompatible or revoked)):
             gaps.append("unchanged_inputs_and_report")
         if item.get("review_reset"):
             gaps.append("new_measurement")
-        if item.get("region"):
+        if item.get("region") and not item.get("target"):
             patch["unverified_region"] = item["region"]
+        if needs_target(item):
+            gaps.insert(0, "structured_target_required")
+            if patch["状态"] == "已复测":
+                patch["状态"] = "需复核"
+        if item["category"] == VISUAL and attempt:
+            patch["review_images"] = [p["文件"] for p in attempt.get("artifact_files", [])[1:]]
+            patch["visual_review_required"] = patch["状态"] != "已复测"
         if not stale and "criteria_met" in attempt:
             patch["criteria_met"] = attempt["criteria_met"]
         if item.get("scope", {}).get("约束"):
             patch["unverified_constraints"] = item["scope"]["约束"]
         if gaps:
-            patch.update(missing_evidence=gaps[:12], next_action=task_evidence.NEXT.get(item["category"], item["入口"]))
+            patch.update(missing_evidence=list(dict.fromkeys(gaps))[:12], next_action=next_step(item))
+            if "multiple_directions" in gaps:
+                patch["next_action"] = "用 --reference 对照至少两个方向，如 --angles [[0,0],[-90,0]]"
         patch["eligible"] = not gaps
     return patch
 
@@ -226,7 +263,7 @@ def measurement_state(item, cache, stale=False):
 def item_view(item, cache, stale=False):
     """Recovery view. The task file keeps full hashes and all auxiliary attempts."""
     if "category" in item:
-        row = {k: item[k] for k in ("id", "问题", "入口", "category", "region", "scope", "说明") if k in item}
+        row = {k: item[k] for k in ("id", "问题", "入口", "category", "region", "target", "scope", "说明") if k in item}
         if attempt := item.get("实测"):
             row.update(完整结果=attempt["报告"]["文件"], report_sha256=attempt["报告"]["sha256"],
                        退出码=attempt["退出码"], input_files=attempt.get("input_files", []))
@@ -243,22 +280,31 @@ def plan(args, folder):
     check(len(query) <= 2000 and not query.startswith(("-", "{")), "请使用短问题，诊断报告用 morpheion_agentkit_diagnose")
     flat = {k: args[k] for k in ("checks", "goal", "symptoms", "约束", "poses", "inputs", "region", "tool", "object_type", "stage")
             if k in args}
-    structured = "intent" in args or bool(flat)
+    planned_spec = None
+    structured = "intent" in args or bool(flat) or "from_spec" in args
     if structured:
         check(not ("intent" in args and flat), "请在 intent 内或顶层指定完整检查目标，不可混用")
         intent = args.get("intent", flat)
         check(type(intent) is dict, "intent 必须是对象")
-        data = command(["plan", "--intent", dump(intent)])[1]
+        if "from_spec" in args:
+            check(args.keys() <= {"from_spec", "task", "baseline", "preview"},
+                  "from_spec 请单独使用，可附 task、baseline 或 preview")
+            planned_spec = proof(args["from_spec"])
+            data = command(["plan", "--from-spec", str(local(args["from_spec"]))])[1]
+            check(data["planned_spec_sha256"] == planned_spec["sha256"] and not changed(planned_spec),
+                  "规划期间验收规格发生变化")
+        else:
+            data = command(["plan", "--intent", dump(intent)])[1]
         if args.get("preview"):
             return data
-        check(intent.get("checks"), "建项请在 checks 逐项提供 category。仅按工具或症状查询可用 preview")
+        check(planned_spec or intent.get("checks"), "建项请在 checks 逐项提供 category。仅按工具或症状查询可用 preview")
         scope = {k: intent[k] for k in ("goal", "symptoms", "约束", "poses", "inputs", "object_type", "stage") if intent.get(k)}
         steps = []
         for entry in data.get("entries", []):
             steps.append({"category": entry["category"], "scope": scope, "入口": entry["命令模板"],
                           "复查": task_evidence.NEXT.get(entry["category"], entry["命令模板"]),
                           "required_evidence": entry["required_evidence"],
-                          "region": entry.get("region") or intent.get("region")})
+                          "target": entry.get("target"), "region": entry.get("region") or intent.get("region")})
         check(steps, "结构化规划未返回检查项，请核对 checks")
     else:
         check(query, "需要 query、checks 或 intent")
@@ -287,7 +333,8 @@ def plan(args, folder):
                         for r in doc["项目"]
                         if r["问题"] == problem and r["入口"] == step["入口"] and r["子句"] == clause
                         and r.get("category") == step.get("category") and r.get("region") == step.get("region")
-                        and r.get("scope") == step.get("scope")
+                        and r.get("scope") == step.get("scope") and r.get("target") == step.get("target")
+                        and r.get("planned_spec") == planned_spec
                     ),
                     None,
                 )
@@ -303,8 +350,12 @@ def plan(args, folder):
                     if structured:
                         item.update(category=step["category"], required_evidence=step["required_evidence"],
                                     region=step["region"], scope=scope)
+                        if step.get("target"):
+                            item["target"] = step["target"]
+                        if planned_spec:
+                            item["planned_spec"] = planned_spec
                     doc["项目"].append(item)
-                summary = {k: item[k] for k in ("id", "子句", "入口", "category", "region") if k in item}
+                summary = {k: item[k] for k in ("id", "子句", "入口", "category", "region", "target") if k in item}
                 summary.update(measurement_state(item, cache))
                 if summary not in found:
                     found.append(summary)
@@ -337,6 +388,8 @@ def status(folder, args):
             清单=str(path.relative_to(ROOT)),
             说明="已复测为记录者的判断，证据摘要用于检查变化。未代替观感、连续动作或人工验收。",
         )
+        if doc.get("receipts"):
+            out["recent_reports"] = [r["报告"]["文件"] for r in doc["receipts"][-3:]]
     if args.get("recent") and HOME.exists():
         known = []
         for folder in HOME.iterdir():
@@ -365,7 +418,8 @@ def review(folder, args):
         fresh(doc)
         item = find_item(doc, args["item"])
         refs = args.get("evidence", [])
-        check(type(refs) is list and len(refs) <= 6, "单项最多六份文件")
+        limit = 10 if item.get("category") == VISUAL else 6
+        check(type(refs) is list and len(refs) <= limit, f"单项最多 {limit} 份文件")
         evidence, gaps = [], []
         for path in refs:
             try:
@@ -376,14 +430,27 @@ def review(folder, args):
                 gaps.append("readable_evidence_file")
         cache = {}
         if state == "已复测":
+            if (item.get("category") in DELIVERY_CATEGORIES and not item.get("实测")
+                    and not item.get("review_reset")):
+                # An unlinked adapter execution can be cited directly. No file imports.
+                for receipt in reversed(doc.get("receipts", [])):
+                    if any(ref in (receipt["报告"], receipt.get("output_file")) for ref in evidence):
+                        reuse(doc, [item], receipt["报告"]["文件"])
+                        break
             attempt = item.get("实测")
             current = measurement_state(item, cache)
             if "category" in item:
                 gaps.extend(current.get("missing_evidence", []))
                 if not attempt or not any(p in (attempt["报告"], attempt.get("output_file")) for p in evidence):
                     gaps.append("linked_report_path")
+                if item["category"] == VISUAL and attempt and current["eligible"]:
+                    images = attempt.get("artifact_files", [])[1:]
+                    if not images or any(p not in evidence for p in images):
+                        gaps.append("review_images")
                 if gaps:
                     next_action = current.get("next_action", "引用 status 中该项的 full_result，并核对附加证据")
+                    if "review_images" in gaps:
+                        next_action = "逐张查看 status 中的 review_images，与回执一起引用并在 note 写明观察。"
                     raise CommandFailure({"错误": "本项实测证据不足，请先补测并引用对应回执",
                                           "error_code": "INCOMPLETE_EVIDENCE", "missing_evidence": list(dict.fromkeys(gaps)),
                                           "next_action": next_action})
@@ -401,6 +468,7 @@ def review(folder, args):
                 evidence.append(attempt["报告"])
         if "category" in item and state != "已复测":
             item["review_reset"] = True
+            item["reset_ns"] = time.time_ns()
         item.update(状态=state, 说明=note, 证据=evidence)
         return {"任务": folder.name, "项目": item_view(item, cache), "验收": 0}
 
@@ -429,7 +497,11 @@ def bind_checks(items, argv, data, record, sources):
         check(trial["sha256"] == data.get("试形摘要"), "试形文件与工具回执不一致")
         artifacts.extend([trial, proof(str(folder / "result.json"))])
     coverage = task_evidence.assess(argv, observations, sources)
+    if argv[:2] == ["views", "--quick"] and any(i["category"] == VISUAL for i in items):
+        missing, artifacts = visual_evidence.assess(argv, data, sources, proof)
+        coverage[VISUAL] = missing
     record["input_files"] = sources
+    record["build_id"] = build_identity()
     if artifacts:
         record["artifact_files"] = artifacts
     cache = {(p["文件"], p["sha256"]): False for p in sources}
@@ -443,6 +515,13 @@ def bind_checks(items, argv, data, record, sources):
                 gaps.extend("poses." + p for p in row["scope"].get("poses", []) if p not in poses)
             details = {}
             if argv[:2] == ["inspect", "--delivery"]:
+                if "target" in row:
+                    gaps = task_evidence.target_gaps(category, json.external(row["target"]),
+                                                      observations, sources, coverage=coverage)
+                elif needs_target(row):
+                    gaps.append("structured_target_required")
+                if row.get("planned_spec") and row["planned_spec"] != sources[1]:
+                    gaps.append("planned_spec_mismatch")
                 # Record which individual criteria held even if a different
                 # part of this same check blocked the combined receipt.
                 details["criteria_met"] = not gaps
@@ -463,7 +542,104 @@ def bind_checks(items, argv, data, record, sources):
     return bindings
 
 
+@cache
+def build_identity():
+    return hashlib.sha256((RUNTIME / "manifest.json").read_bytes() + Path(__file__).read_bytes()).hexdigest()
+
+
+def receipt_record(out, argv, raw):
+    report = proof(out["完整结果"])
+    check(report["sha256"] == hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+          "保存的回执与本次命令输出不一致")
+    record = {"退出码": out["退出码"], "命令": argv[0], "类别": out["类别"], "报告": report}
+    if "输出" in out:
+        record["output_file"] = proof(out["输出"])
+        check(record["output_file"]["sha256"] == report["sha256"], "输出与实测回执不一致")
+    return record
+
+
+def remember(doc, record, argv, sources, data):
+    """Register only complete, passing adapter-owned cold reads from this task."""
+    check(not any(map(changed, sources)), "实测期间输入已变，不能保留实测回执")
+    saved = doc.setdefault("receipts", [])
+    # A failed recheck supersedes an earlier pass for the same pair of files.
+    record["issued_ns"] = time.time_ns()
+    if (record["退出码"] or data.get("通过") is not True or data.get("issues") != []
+            or data.get("cold_open") is not True):
+        saved[:] = [r for r in saved if r["input_files"] != sources]
+        for item in doc["项目"]:
+            old = item.get("实测", {})
+            if item.get("category") in DELIVERY_CATEGORIES and old.get("input_files") == sources:
+                old["superseded"] = True
+        return
+    public = json.external(data)
+    check([public.get("model_sha256"), public.get("spec_sha256")] == [f["sha256"] for f in sources],
+          "回执与实测输入不一致")
+    saved.append(dict(record, measured_argv=argv, input_files=sources, build_id=build_identity(),
+                      task_baseline=doc["基线"]))
+
+
+def reuse(doc, items, path):
+    """Reassess one known receipt, never execute user-supplied report content."""
+    fresh(doc)
+    check(all(i.get("category") in DELIVERY_CATEGORIES for i in items),
+          "仅可复用独立冷开的尺寸、拓扑、零件关系或交付回执")
+    ref = proof(path)
+    receipt = next((r for r in reversed(doc.get("receipts", []))
+                    if ref in (r["报告"], r.get("output_file"))), None)
+    if not receipt:
+        raise CommandFailure({"错误": "该文件不是本任务登记的成功冷开回执，或内容已变。请重新测量。",
+                              "error_code": "UNREGISTERED_RECEIPT"})
+    argv = receipt["measured_argv"]
+    sources = receipt["input_files"]
+    report = receipt["报告"]
+    check(receipt["build_id"] == build_identity() and receipt["task_baseline"] == doc["基线"]
+          and argv[:2] == ["inspect", "--delivery"] and len(sources) == 2
+          and task_evidence.inputs(argv, proof) == sources
+          and not changed(report) and ("output_file" not in receipt or not changed(receipt["output_file"])),
+          "工具、基线、输入、另存结果或回执已变，请重新测量")
+    raw = local(report["文件"]).read_bytes()
+    check(hashlib.sha256(raw).hexdigest() == report["sha256"], "读取期间回执改变")
+    data = json.loads(raw)
+    check(not receipt["退出码"] and data.get("通过") is True and data.get("issues") == [],
+          "仅可复用通过的完整检查")
+    for item in items:
+        check(receipt["issued_ns"] > item.get("reset_ns", 0) and
+              (not item.get("review_reset") or "reset_ns" in item), "此项已重置，需使用重置后的新测量")
+        check(not item.get("实测") or item["实测"].get("issued_ns", 0) <= receipt["issued_ns"],
+              "不能用旧回执替换较新的实测")
+    # Validate all requested targets on this receipt before updating any task item.
+    trials = [i.copy() for i in items]
+    bindings = bind_checks(trials, argv, data, receipt.copy(), sources)
+    for row, trial, binding in zip(items, trials, bindings):
+        if binding["eligible"]:
+            if row.get("实测", {}).get("报告") != report:
+                row.clear()
+                row.update(trial)
+            else:
+                binding.update(measurement_state(row, {}))
+        else:
+            binding["linked"] = False
+    return {"任务": doc["任务"], "完整结果": report["文件"], "退出码": 0, "验收": 0,
+            "reused": True, "bindings": bindings}
+
+
+def requested_items(args):
+    check(not ("item" in args and "items" in args), "item 与 items 二选一")
+    ids = args.get("items", [args["item"]] if "item" in args else [])
+    if "item" in args or "items" in args:
+        check(type(ids) is list and 1 <= len(ids) <= 32 and all(isinstance(i, str) for i in ids)
+              and len(set(ids)) == len(ids), "请指定不同的待查项")
+    return ids
+
+
 def execute(folder, args, diagnose=False):
+    ids = requested_items(args)
+    if not diagnose and "reuse_report" in args:
+        check(ids and args.keys() <= {"task", "item", "items", "reuse_report"},
+              "reuse_report 需要 item 或 items，不能同时指定命令、输入或另存路径")
+        with edit(folder) as doc:
+            return reuse(doc, [find_item(doc, i) for i in ids], args["reuse_report"])
     if diagnose:
         files = args.get("reports", [])
         text = args.get("measurements")
@@ -494,23 +670,28 @@ def execute(folder, args, diagnose=False):
         or argv[:3] == ["detail", "--surface", "--check"]
     )
     kind = "诊断" if diagnose else "工具试片" if example else "辅助" if auxiliary else "执行"
-    check(not ("item" in args and "items" in args), "item 与 items 二选一")
-    ids = args.get("items", [args["item"]] if "item" in args else [])
-    linked = "item" in args or "items" in args
-    check(not linked or (type(ids) is list and 1 <= len(ids) <= 32 and
-                         all(isinstance(i, str) for i in ids) and len(set(ids)) == len(ids)), "请指定不同的待查项")
-    context = edit(folder) if linked else contextlib.nullcontext()
+    linked = bool(ids)
+    measured = [v for v in argv if v not in ("--next", "--verbose", "--pretty")]
+    delivery = (kind == "执行" and measured[:2] == ["inspect", "--delivery"] and len(measured) == 5
+                and measured[3] == "--spec")
+    context = edit(folder, new=not linked) if linked or delivery else contextlib.nullcontext()
     with context as doc:
-        if linked:
+        if doc is not None:
             fresh(doc)
+        typed = False
+        if linked:
             items = [find_item(doc, i) for i in ids]
             typed = "category" in items[0]
             check("items" not in args or all("category" in i for i in items), "批量关联仅支持结构化检查项")
-            if len({i.get("region") for i in items}) > 1:
-                raise CommandFailure({"错误": "不同区域请分别测量和关联，单一观测无法区分各区域。",
+            mixed = len({i.get("region") for i in items}) > 1
+            if mixed and not (delivery and all(i.get("category") in DELIVERY_CATEGORIES and not needs_target(i)
+                                               for i in items)):
+                raise CommandFailure({"错误": "跨区域合并请为各项指定 target，或用 from_spec 按验收规格建项。",
                                       "error_code": "MIXED_MEASUREMENT_REGIONS"})
-            measured = [v for v in argv if v not in ("--next", "--verbose", "--pretty")]
-            sources = task_evidence.inputs(measured, proof) if typed and kind == "执行" else []
+        if typed and any(i["category"] == VISUAL for i in items) and measured[:2] == ["views", "--quick"]:
+            sources = visual_evidence.inputs(measured, proof)
+        else:
+            sources = task_evidence.inputs(measured, proof) if delivery or (typed and kind == "执行") else []
         if "output" in args:
             check(not (ROOT / args["output"]).is_symlink(), "输出不可为链接")
         output = local(args["output"]) if "output" in args else None
@@ -529,18 +710,18 @@ def execute(folder, args, diagnose=False):
                 f.write(raw)
             out["输出"] = str(output.relative_to(ROOT))
         compact = args.get("摘要") or len(raw) > LIMIT or len(dump(out)) > LIMIT
-        if linked or compact:
+        if linked or compact or delivery:
             out["完整结果"] = save_result(folder, raw)
-        if linked:
+        if doc is not None:
             fresh(doc)
+            record = receipt_record(out, argv, raw)
+            if delivery:
+                remember(doc, record, measured, sources, data)
+                if not code:
+                    out.update(任务=folder.name, reuse_report=out["完整结果"])
+        if linked:
             item = items[0]
             out.update(任务=folder.name, 项目=ids if "items" in args else item["id"])
-            record = {"退出码": code, "命令": argv[0], "类别": kind, "报告": proof(out["完整结果"])}
-            check(record["报告"]["sha256"] == hashlib.sha256(raw.encode("utf-8")).hexdigest(),
-                  "保存的回执与本次命令输出不一致")
-            if output:
-                record["output_file"] = proof(out["输出"])
-                check(record["output_file"]["sha256"] == record["报告"]["sha256"], "输出与实测回执不一致")
             if typed:
                 out["bindings"] = bind_checks(items, measured, data, record, sources)
             elif kind == "执行":
@@ -590,7 +771,7 @@ def bounded(result, folder, preview=False):
         return result
     # Keep the original measurement address distinct from a large task envelope.
     keep = ("任务", "累计", "退出码", "类别", "拦截", "验收", "完整结果", "输出", "首选工具",
-            "已建清单", "基线已变", "总项数", "页码", "count", "next_offset")
+            "已建清单", "基线已变", "总项数", "页码", "count", "next_offset", "reused", "recent_reports", "reuse_report")
     out = {k: result[k] for k in keep if k in result}
     out["已截断"] = True
     if preview:
@@ -612,7 +793,7 @@ def bounded(result, folder, preview=False):
                 out[field] = rows
             continue
         keys = ("id", "状态", "category", "eligible", "linked", "tool", "missing_evidence",
-                "next_action", "完整结果", "入口", "region", "required_inputs")
+                "next_action", "完整结果", "入口", "region", "required_inputs", "target", "review_images")
         for fields in (keys, keys[:7], keys[:6], ("id", "状态", "tool")):
             reduced = [{k: r[k] for k in fields if k in r} for r in rows]
             if any(not row for row in reduced):

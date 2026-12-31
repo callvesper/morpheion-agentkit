@@ -129,6 +129,8 @@ def snapshot():
         units = scene.unit_settings
         scenes.append((scene.name, units.system, units.scale_length, units.length_unit,
                        scene.frame_current_final, name(scene.camera), sorted(o.name for o in scene.objects)))
+        if "morpheion_allowed_intersections" in scene:
+            scenes[-1] += (_value(scene["morpheion_allowed_intersections"]),)
     rigs = [(rig.name, [(b.name, name(b.parent), _value(b.matrix_local), list(b.tail_local))
                         for b in rig.bones]) for rig in bpy.data.armatures]
     return dict(

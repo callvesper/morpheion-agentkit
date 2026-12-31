@@ -1,5 +1,7 @@
 """Small stdio MCP adapter. Import no modelling code until a tool is invoked."""
 import json
+import math
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -16,6 +18,10 @@ def validate(value, spec, path):
     """Check the schema subset generated from the DSH registrations, including nested fields."""
     kind = spec["type"]
     expected = {"object": dict, "array": list, "integer": int, "boolean": bool, "string": str}
+    if kind == "number":
+        if type(value) not in (int, float) or not spec["minimum"] <= value <= spec["maximum"] or not math.isfinite(value):
+            raise ValueError("数值无效 " + path)
+        return
     if type(value) is not expected.get(kind):
         raise ValueError("参数类型错误 " + path)
     if kind == "object":
@@ -23,9 +29,11 @@ def validate(value, spec, path):
         if missing:
             raise ValueError("缺少必填参数 " + path + "." + ", ".join(sorted(missing)))
         for key, child in value.items():
-            if key not in spec["properties"]:
+            rule = spec["properties"].get(key) or next((rule for pattern, rule in
+                spec.get("patternProperties", {}).items() if re.fullmatch(pattern, key)), None)
+            if not rule:
                 raise ValueError("未知参数 " + path + "." + key)
-            validate(child, spec["properties"][key], path + "." + key)
+            validate(child, rule, path + "." + key)
     elif kind == "array":
         if not spec.get("minItems", 0) <= len(value) <= spec.get("maxItems", len(value)):
             raise ValueError("列表长度无效 " + path)
@@ -49,7 +57,9 @@ def validate(value, spec, path):
 def validate_mode(action, args, schema):
     if action == "execute" and "items" in args and "item" in args:
         raise ValueError("item 与 items 二选一")
-    if action != "plan":
+    if action == "execute" and ("argv" in args) == ("reuse_report" in args):
+        raise ValueError("提供 argv 或 reuse_report 其中一项")
+    if action != "plan" or "from_spec" in args:
         return
     fields = schema["properties"]["intent"]["properties"]
     structured = not args.keys().isdisjoint(fields)

@@ -40,6 +40,79 @@ class Export(unittest.TestCase):
             args.append(self.base / file)
         return self.run_in_project([*args, "--python-expr", "import bpy, os; " + expr])
 
+    def test_permitted_intersections(self):
+        def part(name, z0, z1, diameter):
+            return dict(display_name=name, model_shape=dict(capped=True, segments=2, ring_points=12,
+                        cross_sections=[[z, diameter, diameter] for z in (z0, z1)]))
+
+        inputs = [part("Plate", 0, 10, 20), part("Pin", 7, 19, 8)]
+        target = self.base / "result.blend"
+        recipe = self.base / "joint.json"
+        rule = dict(a="Pin", b="Plate")
+
+        def save(*rules):
+            doc = dict(model_parts=inputs)
+            if rules:
+                doc["allowed_intersections"] = rules
+            recipe.write_text(json.dumps(doc))
+
+        def validate(code):
+            data = json.loads(self.run_in_project([sys.executable, "-I", "-B", ROOT / "runtime_paths.py",
+                                                  "loft", recipe, "--validate", "--next"], code))
+            return data, data["measurement_diagnosis"]["model_steps"][0]["model_rule"]
+
+        save()
+        blocked = self.cli(recipe, target, code=2)
+        self.assertEqual(blocked["error_code"], "EXPORT_REVIEW_REQUIRED")
+        self.assertFalse(target.exists())
+        save(rule)
+        allowed, advice = validate(0)
+        self.assertEqual(advice, "shape_check")
+        self.assertEqual(allowed["hints"], [])
+        pair = allowed["between_parts"][0]
+        count = pair["crossing_pairs"]
+        self.assertGreater(count, 0)
+        self.assertEqual(pair["intersection_rule"], rule)
+        self.assertEqual(pair["intersection_status"], "allowed")
+        self.assertEqual(len(pair["first_crossing_neighbors"]), 2)
+
+        save(dict(rule, max_intersections=count - 1))
+        capped, advice = validate(2)
+        self.assertEqual(advice, "contact")
+        self.assertEqual(capped["between_parts"][0]["intersection_status"], "exceeded")
+        self.assertFalse(self.cli(recipe, target, code=2)["verified"])
+        self.assertFalse(target.exists())
+
+        inputs.append(part("Cover", 15, 24, 20))
+        save(rule)
+        outside = self.cli(recipe, target, code=2)
+        self.assertEqual(len(outside["issues_found"]), 1)
+        self.assertIn("Cover", outside["issues_found"][0])
+        self.assertFalse(target.exists())
+        inputs.pop()
+
+        loop = [[x, y, 40, 2, 2] for x, y in ((-11, -11), (11, 11), (-11, 11), (11, -11))]
+        inputs.append(dict(display_name="Loop", model_shape=dict(model_path=loop, width_direction=[0, 0, 1],
+                           ring_points=12, segments=6, capped=True)))
+        save(rule)
+        bad, advice = validate(2)
+        self.assertEqual(advice, "self_contact")
+        self.assertGreater(bad["model_parts"]["Loop"]["self_intersections"], 0)
+        inputs.pop()
+
+        save(dict(rule, max_intersections=count))
+        saved = self.cli(recipe, target, "--verify")
+        self.assertTrue(saved["verified"])
+        self.assertEqual(saved["cold_processes"], 2)
+        self.assertEqual(saved["between_parts"][0]["crossing_pairs"], count)
+        self.assertEqual(saved["sha256"], sha(target))
+        self.blender("""
+import json
+rules = json.loads(bpy.context.scene["morpheion_allowed_intersections"])
+assert rules == json.load(open("joint.json"))["allowed_intersections"]
+assert set(o["部件"] for o in bpy.context.scene.objects if o.type == "MESH") == {"Plate", "Pin"}
+""", target)
+
     def test_loft(self):
         recipe = ROOT / "samples/knob.json"
         result = self.cli(recipe, "旋钮.blend", "--verify")

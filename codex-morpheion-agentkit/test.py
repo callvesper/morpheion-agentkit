@@ -157,6 +157,15 @@ def check_tools(argv,home,work,root,env):
             assert receipt["exit_code"] == 0 and receipt["model_results"]["summary"]["items"]
             assert all(r["eligible"] for r in receipt["bindings"]), receipt["bindings"]
             assert call("execute", argv=receipt["report_argv"])["model_results"]["level"] == "detail"
+            pair = dict(a="Base", b="Cover", min_gap_mm=1, max_gap_mm=1.6, max_intersections=0)
+            info = call("plan", preview=True, checks=[dict(category="assembly_relation", target=pair)])
+            assert info["entries"][0]["target"] == pair
+            call("plan", fail=True, checks=[dict(category="assembly_relation",target=dict(pair,min_gap_mm=True))])
+            obj = {"object":"part","dimensions":{"base_diameter":{"target":20,"tolerance":.1,"z_mm":[0,3.2]}}}
+            assert call("plan", preview=True, checks=[dict(category="dimensional_accuracy",target=obj)])["entries"][0]["target"]==obj
+            tasks = call("plan", task="qa", from_spec="checks.json")["current_items"]
+            reused = call("execute", task="qa", items=[i["id"] for i in tasks], reuse_report="proof.json")
+            assert reused["reused"] and len(reused["bindings"]) == 3 and all(i["eligible"] for i in reused["bindings"])
             point = call("execute", argv=["report",receipt["full_result"],"--level","raw",
                                          "--pointer","/dimensions/height/target_mm"])
             assert point["model_results"]["data"] == 34
@@ -167,7 +176,7 @@ def check_tools(argv,home,work,root,env):
             assert {r["id"] for r in rows if r["model_status"]=="已复测"} == set(selection)
             (work/"checks.json").write_text("{}", encoding="utf-8")
             rows = call("status", task="qa")["item_name"]
-            assert {r["id"] for r in rows if r["model_status"]=="需复核"} == set(selection)
+            assert {r["id"] for r in rows if r["model_status"]=="需复核"} == {*selection,tasks[0]["id"]}
             large = call("execute", argv=["help","--capabilities","--limit","100","--verbose"])
             assert large["model_results"]["truncated"] and (work / large["full_result"]).is_file()
             assert len(json.loads((work / large["full_result"]).read_bytes())["entries"]) >= 90

@@ -6,6 +6,7 @@ import sys
 
 from command_catalog import GROUPS
 from morpheion_core.core import check
+from morpheion_core import json_io
 from tool_index import DIRECT, MODES, TOOLS, spec_for, template
 
 
@@ -33,6 +34,10 @@ GOALS = {
     "delivery": Goal((DELIVERY, "export", "project"),
                      ("cold_open", "require_standalone", "external_paths", "linked_libraries", "model_sha256", "spec_sha256"),
                      "冷开确认依赖，按规格核对成品。另存一致不能代替尺寸合格。"),
+    "assembly_relation": Goal((DELIVERY,), ("relations", "model_sha256", "spec_sha256"),
+                              "按命名对象对核对间距和相交上限。"),
+    "visual_comparison": Goal(("views --quick",), ("reference", "candidate", "matched_views", "images"),
+                              "对照同机位图片，查看后引用实测回执与图片并记录观察。数值表面另测。"),
 }
 SYMPTOMS = {
     "sharp_transition": "sections", "volume_loss": "sections", "rest_pose_drift": "protect",
@@ -119,8 +124,13 @@ def schema():
     from stage_plan import ROUTES, STAGES
     return dict(object_types=list(ROUTES), stages=list(STAGES), categories=list(GOALS), symptoms=SYMPTOMS, 约束=GUARDS,
                 example={"checks": [{"category": k} for k in GOALS]},
+                target_examples=[
+                    {"category": "assembly_relation", "target": {"a": "shell", "b": "insert",
+                       "min_gap_mm": 0.1, "max_gap_mm": 0.5, "max_intersections": 0}},
+                    {"category": "topology", "target": {"object": "shell", "geometry": {"boundary_edges": 0}}},
+                ],
                 fields=["object_type", "stage", "goal", "region", "tool", "checks", "symptoms", "constraints", "inputs", "poses"],
-                帮助="按 object_type 和 stage 查询专项。checks 每项含 category，可指定 tool 与 region。inputs 用能力目录中的输入角色名。不会打开输入或执行命令。")
+                帮助="按 object_type 和 stage 查询专项。checks 每项含 category，验收用 target 指定对象和限值，region 只描述范围。已有规格用 plan --from-spec FILE。inputs 用能力目录中的输入角色名。不会打开输入或执行命令。")
 
 
 def _unique(pairs):
@@ -165,10 +175,14 @@ def intent(doc):
     available = set(doc.get("inputs", []))
     entries = []
     for item in checks:
-        check(type(item) is dict and item.keys() <= {"category", "region", "tool"}
+        check(type(item) is dict and item.keys() <= {"category", "region", "tool", "target"}
               and _label(item.get("category")) and item["category"] in GOALS, "检查类别无效，请查 plan --intent-schema")
         cat = item["category"]
         g = GOALS[cat]
+        target = None
+        if "target" in item:
+            from task_evidence import validate_target
+            target = validate_target(cat, item["target"])
         route = item.get("tool", top)
         if "tool" in item:
             check(_label(route) and route in KEYS and not top, "未知或重复指定的工具")
@@ -178,12 +192,25 @@ def intent(doc):
         # also cannot establish that the caller has an LOD capture job.
         ready = [k for k in g.routes if k not in ("project", "mesh --lod") and inputs_for(k)
                  and set(inputs_for(k)) <= available]
-        selected = route or (ready or g.routes)[0]
+        selected = route or (DELIVERY if target else (ready or g.routes)[0])
         entry = dict(category=cat, tool=selected, 命令模板=template(selected),
                      required_evidence=list(g.evidence), review_hint=g.next_check,
                      missing_inputs=[r for r in inputs_for(selected) if r not in available],
                      alternatives=[k for k in g.routes if k != selected],
                      selection_reason="explicit" if route else "inputs" if ready else "category")
+        if target:
+            entry["target"] = json_io.loads(json.dumps(target))
+            if "a" in target:
+                entry.update(required_evidence=list(GOALS["assembly_relation"].evidence),
+                             review_hint=GOALS["assembly_relation"].next_check)
+        elif region and g.routes[0] == DELIVERY:
+            entry["target_required"] = True
+            entry["review_hint"] = "区域文字不能确定验收限值，请补 checks[].target 或使用 plan --from-spec FILE。"
+        if cat == "visual_comparison" and selected == "views --quick":
+            entry.update(命令模板="views --quick model.blend --reference reference.blend --gray --output output-dir",
+                         missing_inputs=[f for f in ("model.blend", "reference.blend") if f not in available])
+        if cat == "surface_quality" and selected == "views --quick":
+            entry["suggested_category"] = "visual_comparison"
         if selected != g.routes[0]:
             entry["coverage_warning"] = "该入口可辅助排查。分项复核仍需 " + g.routes[0] + " 的实测回执。"
         if region:
@@ -218,7 +245,39 @@ def intent(doc):
     return result
 
 
+def from_spec(path):
+    """Expand the exact physical checks without inventing unmeasured targets."""
+    from delivery_check import read_spec
+    import hashlib
+
+    path = Path(path)
+    check(path.is_file() and not path.is_symlink() and path.stat().st_size <= 1024 * 1024,
+          "需要 1 MiB 以内的验收规格文件")
+    raw = path.read_bytes()
+    spec = read_spec(raw)
+    checks = []
+    for row in spec.get("objects", [spec]):
+        for key, category in (("dimensions", "dimensional_accuracy"), ("geometry", "topology")):
+            if row.get(key):
+                check_row = {"category": category}
+                if "object" in row:
+                    check_row["target"] = {"object": row["object"], key: row[key]}
+                checks.append(check_row)
+    for pair in spec.get("relations", []):
+        checks.append({"category": "assembly_relation", "target": pair})
+    if spec.get("require_standalone"):
+        checks.append({"category": "delivery"})
+    check(checks, "清点清单不含验收指标")
+    check(len(checks) <= 32, "规格展开超过 32 项。请分批指定 checks 和 target，仍可共用完整的冷开回执。")
+    result = intent(dict(checks=checks, inputs=["spec.json"]))
+    result["planned_spec_sha256"] = hashlib.sha256(raw).hexdigest()
+    return result
+
+
 def plan(args):
+    if args[:1] == ["--from-spec"]:
+        check(len(args) == 2, "plan --from-spec FILE")
+        return from_spec(args[1])
     if args == ["--intent-schema"]:
         return schema()
     check(args[:1] == ["--intent"] and len(args) >= 2, "plan --intent FILE|- [--report report.json]")

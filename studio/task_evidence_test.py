@@ -180,6 +180,115 @@ class TaskEvidence(unittest.TestCase):
             for item in ("F2", "F3", "F5"):
                 self.approve(task, item, result["full_result"], code=int(item not in allowed))
 
+    def test_pair_scope_and_reuse(self):
+        task = "pair"
+        call = self.call
+        def shape(name, start, end):
+            return dict(display_name=name, model_shape=dict(capped=True, segments=2, ring_points=16,
+                        cross_sections=[[z, 8, 8] for z in (start, end)]))
+        def save(name, data):
+            (self.work / name).write_text(json.dumps(data))
+        save("pair.json", dict(model_parts=[shape("Block",0,5),shape("盖",6.3,9)]))
+        call("execute", task, argv=["export", "pair.json", "pair.blend"])
+        relation = dict(a="试样 · Block", b="试样 · 盖", min_gap_mm=1, max_gap_mm=1.6, max_intersections=0)
+        pair = dict(category="assembly_relation", region="clearance", target=relation)
+        geom = dict(object="试样 · 盖", geometry=dict(boundary_edges=0))
+        dims = dict(object="试样 · Block", dimensions=dict(height=dict(target=5, tolerance=.1)))
+        checks = [pair, dict(category="topology", region="lid", target=geom),
+                  dict(category="dimensional_accuracy", region="base", target=dims)]
+        spec = dict(unit="mm", objects=[dims, geom], relations=[relation], require_standalone=True)
+        save("pair-spec.json", spec)
+        ids = ["F1","F2","F3"]
+        self.assertEqual([r["id"] for r in call("plan", task, checks=checks)["current_items"]], ids)
+        swapped = dict(pair, target=dict(relation, a="试样 · 盖", b="试样 · Block"))
+        self.assertEqual(call("plan", task, checks=[swapped])["current_items"][0]["id"], "F1")
+        planned = call("plan", task, from_spec="pair-spec.json")["current_items"]
+        self.assertEqual(len(planned),4)
+        call("plan", task, 1, from_spec="pair-spec.json", checks=checks)
+        argv = ["inspect","--delivery","pair.blend","--spec","pair-spec.json","--next"]
+        first = call("execute", task, items=ids, argv=argv, output="receipt.json")
+        self.assertTrue(all(r["eligible"] for r in first["bindings"]),first)
+        full = first["full_result"]
+        previous = set((self.work/full).parent.glob("report-*.json"))
+        linked = call("execute", task, items=[p["id"] for p in planned], reuse_report=full)
+        self.assertTrue(linked["reused"] and all(r["eligible"] for r in linked["bindings"]),linked)
+        self.assertEqual(linked["full_result"],full)
+        self.assertEqual(previous, set((self.work/full).parent.glob("report-*.json")))
+        self.approve(task,"F1",full)
+        wrong = [dict(pair,target=dict(relation,b="other")),dict(pair,target=dict(relation,max_gap_mm=1.4))]
+        extra = call("plan",task,checks=wrong)["current_items"]
+        missed = call("execute",task,items=[r["id"] for r in extra],reuse_report="receipt.json")["bindings"]
+        self.assertEqual([row["eligible"] for row in missed],[False,False])
+        self.assertTrue(all(not row["linked"] for row in missed))
+        call("plan","other-task",checks=[pair])
+        call("execute","other-task",1,item="F1",reuse_report=full)
+        call("execute",task,1,item="F1",reuse_report=full,argv=argv)
+        shutil.copyfile(self.work/full,self.work/"clone.json")
+        call("execute",task,1,item="F1",reuse_report="clone.json")
+        call("review",task,item="F1",state="未覆盖",note="重新测量")
+        call("execute",task,1,item="F1",reuse_report=full)
+        for rel in (full,"receipt.json","pair.blend","pair-spec.json"):
+            f = self.work/rel
+            original = f.read_bytes()
+            try:
+                f.write_bytes(original + b" ")
+                call("execute",task,1,item="F2",reuse_report=full)
+            finally:
+                f.write_bytes(original)
+        # Control A: unrelated dimensions alone cannot fulfill the requested pair.
+        save("dimensions.json",dict(unit="mm",objects=[dims,geom]))
+        old = dict(pair, category="dimensional_accuracy")
+        call("plan","gap", checks=[old,dict(category="dimensional_accuracy", region="gap")])
+        incomplete = call("execute","gap",item="F1",argv=argv[:4]+["dimensions.json"])
+        self.assertFalse(incomplete["bindings"][0]["eligible"])
+        self.approve("gap","F1",incomplete["full_result"],code=1)
+        text = call("execute","gap",item="F2",reuse_report=incomplete["full_result"])
+        self.assertIn("structured_target_required",text["bindings"][0]["missing_evidence"])
+        # Control B: the measured pair alone is sufficient for an explicit pair target.
+        save("gap.json",dict(unit="mm",objects=[dict(object=k) for k in ("试样 · Block","试样 · 盖")],relations=[relation]))
+        precise = call("execute","gap",item="F1",argv=argv[:4]+["gap.json"])
+        self.assertTrue(precise["bindings"][0]["eligible"],precise)
+        self.approve("gap","F1",precise["full_result"])
+
+    def test_unlinked_review(self):
+        task = "unlinked"
+        self.call("plan",task,from_spec="rules.json")
+        result = self.call("execute",task,argv=INSPECT+["rules.json"], output="unlinked.json")
+        full = result["full_result"]
+        self.assertIn(full, self.call("status",task)["recent_reports"])
+        self.approve(task,"F1","unlinked.json")
+        self.approve(task,"F2",full)
+        self.assertEqual(self.call("status",task)["model_unresolved"],["F3"])
+
+    @unittest.skipUnless(sys.platform=="linux" and shutil.which("g++"),"CPU preview")
+    def test_visual_review(self):
+        task = "visual"
+        self.call("plan",task,checks=[dict(category="visual_comparison"),dict(category="surface_quality")])
+        base = json.loads((self.work/"knob.json").read_bytes())
+        base["cross_sections"][4][1] += 1
+        (self.work/"before.json").write_text(json.dumps(base))
+        self.call("execute",task,argv=["export","before.json","before.blend"])
+        argv = ["views","--quick","model.blend","--reference","before.blend",
+                "--gray","--size","160","180","--output","paired"]
+        shot = self.call("execute",task,items=["F1","F2"],argv=argv)
+        visual, numeric = shot["bindings"]
+        self.assertTrue(visual["eligible"] and visual["visual_review_required"],shot)
+        self.assertFalse(numeric["linked"] or numeric["eligible"])
+        images = visual["review_images"]
+        self.assertEqual(len(images),3)
+        self.approve(task,"F1",shot["full_result"],images[0],code=1)
+        self.approve(task,"F2",shot["full_result"],*images,code=1)
+        self.approve(task,"F1",shot["full_result"],*images)
+        self.assertEqual(self.call("status",task)["model_unresolved"],["F2"])
+        for f in (*images[:1],"paired/result.json","before.blend"):
+            path = self.work/f
+            saved = path.read_bytes()
+            try:
+                path.write_bytes(saved + b" ")
+                self.assertEqual(self.call("status",task)["model_unresolved"],["F1","F2"])
+            finally:
+                path.write_bytes(saved)
+
     def test_surface_and_sections(self):
         task = "surface"
         self.call("plan", task, checks=[CHECKS[0], CHECKS[3]], poses=["missing_pose"])

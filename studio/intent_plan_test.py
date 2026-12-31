@@ -47,7 +47,7 @@ class IntentPlan(unittest.TestCase):
         doc = query("plan", "--intent-schema")["example"]
         data = plan(doc)
         self.assertEqual([r["category"] for r in data["entries"]], list(GOALS))
-        self.assertEqual([r["tool"] for r in data["entries"]].count("inspect --delivery"), 3)
+        self.assertEqual([r["tool"] for r in data["entries"]].count("inspect --delivery"), 4)
         self.assertEqual(data["acceptance"], 0)
         spec_only = plan({"goal": "topology", "inputs": ["spec.json"]})["entries"][0]
         self.assertEqual(spec_only["tool"], "inspect --delivery")

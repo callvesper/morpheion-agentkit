@@ -140,6 +140,8 @@ Muse 在四核虚拟机上使用 CPU 渲染，从第一版头坯做到带精灵�
 
 验收组合工程时，先用 `./studio/cli inspect --delivery model.blend --list` 查网格名，再按[多对象规格](studio/delivery_check.md#多对象与部件间距)一次核对尺寸、拓扑、间距和接触。
 
+已经写好规格时，`./studio/cli plan --from-spec checks.json` 会按对象和零件关系列出检查项。DSH 与 Codex 可[共用一次冷开回执](studio/task_evidence.md)。有意让连接轴嵌入外壳时，在[组合配方](studio/standalone_export.md)里只声明允许嵌接的零件对。想看两稿的造型变化，用[同机位对照](studio/fast_preview.md)单独记录观感。
+
 ### 从一束头发、一颗珠饰或一个材质球开始
 
 以发束为例。在仓库根目录选用新的配方文件名，生成后可以直接编辑引导线。

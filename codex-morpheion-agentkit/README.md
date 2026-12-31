@@ -20,6 +20,10 @@ MCP 进程使用本机用户权限，工作目录参数不提供文件隔离。�
 
 用 `morpheion_agentkit_plan` 预览 `{"object_type":"hair","stage":"create","preview":true}`。将首项 `starter.example_argv` 交给 `morpheion_agentkit_execute`，例如 `{"argv":["example","locks","--pretty"],"output":"locks.json"}`。选未占用的输出路径。再执行 `["plan","--recipe","locks.json","--stage","refine"]`。饰件和材质分别用 `ornament` 和 `material`。静态导出加 `--iterate` 可保留旧工程。
 
+### 组合工程与两稿对照
+
+已有验收规格时给 `morpheion_agentkit_plan` 传 `{"task":"assembly","from_spec":"checks.json"}`。用返回的编号一次关联冷开检查。漏传编号时可给 `morpheion_agentkit_execute` 传同一 `task`、`items` 和 `reuse_report`，填写原 `full_result`，无需重复求值。按对象和限值建项用 `checks[].target`，零件间距用 `assembly_relation`。同机位两稿观察用 `visual_comparison`，复核时同时引用回执与全部对照图片。
+
 ### 一次测量，分别复核
 
 用 `morpheion_agentkit_search` 传 `{"capabilities":true,"category":"topology","input":"blend"}` 找可用入口。用 `morpheion_agentkit_plan` 传 `{"task":"qa","checks":[{"category":"dimensional_accuracy"},{"category":"topology"}]}`。按返回的编号，在 `morpheion_agentkit_execute` 传同一 `task`、`items` 和 `argv`。Codex 调用还要逐次提供 `workspace`。

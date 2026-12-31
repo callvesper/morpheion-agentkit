@@ -21,6 +21,8 @@ description: 在本仓库用造型台 morpheion-agentkit 和 Blender 从参考�
 
 - 在 Linux 和 g++ 环境先用 [CPU 几何快览](../../../studio/fast_preview.md) 检查轮廓、体量与遮挡。放样用 `loft recipe.json --quick`，已有工程用 `views --quick model.blend`。需要同机位对照时加 `--reference`。快览不确认真实光影、透明、纹理和动作。正式出图遵守当前项目的设备要求。
 
+- 组合配方有设计内嵌接时，只在 `allowed_intersections` 写明允许的零件对，核对实际交叉数和其余零件。交付时按实际场景对象名建规格。用 `plan --from-spec checks.json` 拆出检查项。DSH 和 Codex 的 plan 可传 `from_spec`，execute 用 `items` 共用一次冷开检查，漏绑时用同任务 `reuse_report` 引用原回执。关系检查用 `assembly_relation` 和明确的 `target`。同机位两稿观感用 `visual_comparison`，逐张看图后在 review 引用回执、全部对照图并说明观察。表面数值用独立的 `surface_quality`。
+
 - 已知类别时先用 `help --capabilities --category topology` 等查输入，按[结构化意图](../../../studio/intent_plan.md)规划。DSH 和 Codex 可直接向规划工具传 `checks`，同一工程、同一规格用 `items` [一次关联多项](../../../studio/task_evidence.md)。检查 `missing_evidence`，只补缺项，复核时逐项引用回执。
 - 已有长报告先用 [report](../../../studio/report_view.md) 读摘要和关键指针，需要明细再分页。保留原始回执，摘要不能代替证据。
 - 多个问题放在一起查 `plan`，用逗号分开部位与症状。先看「实模入口」「待查」和「未识别子句」，逐项核对用户目标，关联工具按需选。用 `help --index 关键词` 找输入模板、实件复查和侧栏位置。单项配方用 `help 命令 --verbose`。见[工具索引与侧栏](../../../studio/discovery.md)。

@@ -225,12 +225,19 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
         "--部件 用于编辑、取点、比半径或局部机位。回装保留整个组合",
     )
 
+    from loft_intersections import split
+    declarations = []
+
     def prepare(base):
+        base, rules = split(base)
+        declarations[:] = rules.values()
         if extras:
             from morpheion_core.atelier import components
 
             parts = []
             for recipe in [base, *extras]:
+                recipe, additional = split(recipe)
+                declarations.extend(additional.values())
                 components(recipe)
                 check("部件" in recipe, "合件需用带部件名的组合配方")
                 parts.extend(recipe["部件"])
@@ -242,6 +249,7 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
         component(raw, name)
     if naked:
         raw = component(raw, name)["形体"]
+        declarations.clear()
         name = None
     if inspect is not None and mode not in (None, "网格", "配方"):
         inspect(raw, mode)
@@ -271,8 +279,11 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
             inspect(raw, mode)
         if mode == "配方":
             check(not notes, "函数面待复核，" + "、".join(notes))
-            return raw, 0
-        return dict(启动次数=0, **(dict(部件=parts) if "部件" in raw else report)), 2 if notes else 0
+            return dict(raw, allowed_intersections=declarations) if declarations else raw, 0
+        result = dict(启动次数=0, **(dict(部件=parts) if "部件" in raw else report))
+        if declarations:
+            result.update(allowed_intersections=declarations, intersections_checked=False)
+        return result, 2 if notes else 0
     if mode == "深度":
         from morpheion_core.routes import depth_options
 
@@ -289,6 +300,8 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
     elif mode == "出图" and any(x is not None for x in (focus, shade, exposure_value, views, fill, policy, sample_count)):
         mode = dict(局部=focus, 部件=name, 着色=shade, 视角=views, 曝光=exposure_value or 0, 补光=fill or 0,
                     render_policy=policy or "hybrid", render_samples=sample_count)
+    if declarations:
+        raw = dict(raw, allowed_intersections=declarations)
     result, info = study(raw, mode, quiet, previous)
     if quick:
         if dest:
@@ -413,7 +426,10 @@ def point_command(args, source, quiet, verbose):
     check(not is_head,"只支持独立试样图")
     result,info=study(data["配方"],dict(机位=camera,图点=pixels,**measure),quiet,data["原稿"])
     from morpheion_core.atelier import shape_id
+    from loft_intersections import split
 
+    data["配方"], rules = split(data["配方"])
+    data["原稿"], _ = split(data["原稿"])
     for hit in result["图点"]:
         if hit["命中"] == "主体":
             src = data["配方" if hit["版本"] == "试形" else "原稿"]
@@ -464,6 +480,8 @@ def point_command(args, source, quiet, verbose):
                 summary["同面顶点最大投影误差px"] = round(err, 7)
         if output:
             check(not summary["需复核笔"], "图移触发复核，请先去掉 --配方 查看提示")
+            if rules:
+                trial["allowed_intersections"] = list(rules.values())
             return trial, 0
         result.update(
             笔=pen,

@@ -11,6 +11,47 @@ from morpheion_core.loft import build
 BENT = dict(路径=[[0, 0, 0, 24, 28], [20, 0, 80, 36, 42], [58, 25, 132, 33, 36]], 分段=10, 环点=32)
 
 
+class DeclaredPairs(TestCase):
+    def test_rules_require_distinct_known_parts(self):
+        from loft_intersections import split
+        raw = dict(部件=[dict(名称=name, 形体=BENT) for name in ("Plate", "Pin")])
+        ok = dict(a="Pin", b="Plate")
+        orig = copy.deepcopy(raw)
+        shape, rules = split(dict(raw, allowed_intersections=[ok]))
+        self.assertEqual(shape, orig)
+        self.assertEqual(rules[frozenset(["Plate", "Pin"])], ok)
+        cases = [None, {}, [], [ok, dict(a="Plate", b="Pin")], [dict(a="Pin", b="Pin")],
+                 [dict(a="Unknown", b="Plate")], [dict(a="", b="Pin")], [dict(a=[], b="Pin")],
+                 [dict(ok, max_intersections=True)], [dict(ok, max_intersections=-1)],
+                 [dict(ok, max_intersections=1.5)], [dict(ok, unknown=True)]]
+        for rules in cases:
+            with self.subTest(rules=rules), self.assertRaises(ValueError):
+                split(dict(raw, allowed_intersections=rules))
+        with self.assertRaises(ValueError):
+            split(dict(BENT, allowed_intersections=[ok]))
+
+    def test_static_edit_preserves_rules(self):
+        from cli import main
+        from morpheion_core import json_io
+        spec = dict(a="Pin", b="Plate", max_intersections=12)
+        raw = dict(部件=[dict(名称=name, 形体=BENT) for name in ("Plate", "Pin")],
+                   allowed_intersections=[spec])
+        args = ["放样", json_io.public_dumps(raw)]
+        result, rc = main(args)
+        self.assertEqual((rc, result["intersections_checked"]), (0, False))
+        result, rc = main(args + ["--配方"])
+        self.assertEqual((rc, result), (0, raw))
+
+    def test_legacy_crossings(self):
+        from morpheion_core import json_io
+        old = '{"$named":[["交叉对",42]]}'
+        self.assertEqual(json_io.external(json_io.loads(old)), dict(crossing_pairs=42))
+        with self.assertRaises(ValueError):
+            json_io.loads('{"crossing_pairs":1,"$named":[["交叉对",42]]}')
+        with self.assertRaises(ValueError):
+            json_io.loads('{"$named":[["截面",[]]]}')
+
+
 class Sweeps(TestCase):
     def test_orthogonal(self):
         mesh, report = build(BENT)

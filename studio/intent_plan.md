@@ -25,6 +25,18 @@
 
 能力目录沿用命令索引。用 `--group` 查工作台，`--tool` 区分具体模式，`--input` 查输入占位名或扩展名。按返回的 `next_offset` 继续 `--offset N --limit 10`。详细结果给出命令模板、输入、输出、是否支持测后诊断和复查提示。模板里的文件名、数值和 ID 须由调用者替换。目录不会扫描项目或核实文件内容。
 
+## 已有验收规格时
+
+先用 `inspect --delivery model.blend --list` 确认实际网格名，填好[多对象规格](delivery_check.md)。再运行 `./studio/cli plan --from-spec checks.json`。规划器只读规格，不启动 Blender。每个对象的尺寸、几何限值分别建项，每对关系各一项，要求独立交付时再加一项。返回 `planned_spec_sha256` 和检查项列表。DSH 与 Codex 可直接用 `from_spec` 建项并关联一次冷开结果，见[实测证据](task_evidence.md)。
+
+若已有单项任务，在 `checks` 中加 `target`，字段沿用验收规格。关系用 `assembly_relation`。例如以下命令要求两件在当前姿势下满足指定间距且没有相交。
+
+```bash
+./studio/cli plan --intent '{"checks":[{"category":"assembly_relation","target":{"a":"shell","b":"insert","min_gap_mm":0.1,"max_gap_mm":0.5,"max_intersections":0}}]}'
+```
+
+`visual_comparison` 规划[两稿同机位观察](fast_preview.md)，`surface_quality` 规划独立的表面数值复核。
+
 ## 让不同问题共用一次测量
 
 把下面的内容另存为 `intent.json`。

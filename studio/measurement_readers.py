@@ -644,6 +644,17 @@ def loft(d, e):
     remaining = len(d["提示"])
     for pair in pairs:
         hits = count(pair["交叉对"])
+        if "intersection_rule" in pair:
+            from loft_intersections import pair_status, rule_key
+            rule = pair["intersection_rule"]
+            key = rule_key(rule, parts)
+            check(key == frozenset(pair["部件"]) and len(pair["部件"]) == 2,
+                  "部件交叉声明与实测对象不符")
+            status = pair_status(rule, hits)
+            check(status == pair.get("intersection_status"), "部件交叉声明与实测读数不符")
+            if status != "exceeded":
+                e.note(分组=pair["部件"], 交叉对=hits, intersection_rule=rule, intersection_status=status)
+                continue
         if hits:
             e.add("contact", 指标="部件交叉对", 分组=pair["部件"], 实测=hits)
             remaining -= 1

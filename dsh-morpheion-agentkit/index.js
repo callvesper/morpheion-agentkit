@@ -15,14 +15,27 @@ const verbose = flag('展开配方或证据。长结果会返回完整文件路�
 const object = (properties, required = []) => ({type:'object', properties, required, additionalProperties:false})
 const label = description => ({type:'string', minLength:1, maxLength:160, description})
 const labels = description => ({type:'array', maxItems:64, items:label('单个名称或 ID'), description})
-const category = {type:'string', enum:['surface_quality','dimensional_accuracy','topology','deformation','delivery']}
+const category = {type:'string', enum:['surface_quality','dimensional_accuracy','topology','deformation','delivery','assembly_relation','visual_comparison']}
 const region = label('目标区域。')
 const tool = label('指定已登记的工具或专项，如 inspect --delivery。')
+const distance = {type:'number', minimum:0, maximum:1e12}
+const count = {type:'integer', minimum:0, maximum:Number.MAX_SAFE_INTEGER}
+const dimension = object({target:distance, tolerance:distance}, ['target','tolerance'])
+const diameter = object({...dimension.properties, z_mm:{type:'array', items:distance, minItems:2, maxItems:2}},
+  ['target','tolerance','z_mm'])
+const target = {...object({
+  object: string('网格对象名。按对象检查时使用。'),
+  dimensions: {...object({width:dimension, depth:dimension, height:dimension}),
+    patternProperties:{'^[a-z][a-z0-9_]{0,60}_diameter$':diameter}},
+  geometry: object({boundary_edges:count, non_manifold_edges:count, loose_vertices:count, loose_edges:count,
+    degenerate_triangles:count, self_intersections:count}),
+  a: string('关系端点 A'), b: string('关系端点 B'), min_gap_mm:distance, max_gap_mm:distance, max_intersections:count,
+}), description:'验收目标。按规格填写 object 与 dimensions 或 geometry，或 a、b 与间距和相交限值。'}
 const intent = {
   object_type: {...label('当前对象类型，独立选工具时用 preview。'), enum:['hair','ornament','material','loft','function_surface','assembly','cloth','scene']},
   stage: {...label('当前阶段，配合 object_type 使用。'), enum:['create','refine','motion','preview','delivery']},
   checks: {type:'array', minItems:1, maxItems:32,
-    items:object({category, region, tool}, ['category']),
+    items:object({category, region, tool, target}, ['category']),
     description:'逐项指定检查类别、可选区域和工具。一次可建立 1–32 项。'},
   goal: label('目标类别或描述。'), region, tool,
   constraints: labels('保护约束，如 preserve_uv、preserve_weights。'),
@@ -34,6 +47,7 @@ const intent = {
 const tools = {
   plan: ['按一个或多个造型问题生成待查清单。相同任务追加去重，不会重置旧结论。', {
     query: string('用逗号分开的部位、姿态、症状或主题。提供 checks 或 intent 时可省略。'),
+    from_spec: string('从工作区内的验收规格 JSON 生成逐对象、逐关系待查项。单独使用，可附 task、baseline、preview。'),
     ...intent,
     intent: {...object(intent), description:'完整结构化意图，与顶层同名字段二选一。建项须给 checks，单独指定工具或症状可用 preview。'},
     task, baseline: string('可选，工作区内显式基线文件。变更基线请另起任务。'),
@@ -49,11 +63,12 @@ const tools = {
   }],
   execute: ['在会话工作目录运行造型台 CLI，含 Blender 求值。遵循授权，优先副本。返回码 2 表示拦截。', {
     argv: array('CLI 参数，首项为英文命令，如 ["loft","knob.json","--validate","--next"]。不含 shell 或 cli 前缀。'),
+    reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item 或 items。与 argv 二选一。'),
     items: {...array('关联多项结构化检查，填写不同的待查项 ID。与 item 二选一。'), minItems:1, maxItems:32, uniqueItems:true},
     summary: flag('只返回摘要，保留完整报告供后续查阅。'),
     task, item, stdin: string('仅在参数使用 - 时提供的标准输入文本。'),
     output: string('将 stdout 原样保存在工作区内的新文件，如 knob.json。已有文件拒写。'),
-  }, ['argv']],
+  }],
   diagnose: ['只读指定测量文件或通用结构读数，用 plan 诊断并保留所有阻塞项。', {
     reports: array('显式 JSON 报告路径，每个独立来源一项。'),
     measurements: string('formkit.measurements.v1 的 JSON 字符串。与 reports 二选一。'),
@@ -62,7 +77,7 @@ const tools = {
   review: ['记录一个待查项的复核结论。已复测需同项执行成功并提供证据，可用完整结果路径，不代表用户批准。', {
     task, item, state: {type: 'string', enum: ['待查', '已复测', '未通过', '未覆盖', '不适用']},
     note: string('写明发现、同机位对照、未覆盖姿态或不适用理由。'),
-    evidence: array('当前工作区内证据文件路径。已复测时必须提供。'),
+    evidence: array('引用本任务的实测回执。visual_comparison 请同时引用实际查看的全部对照图并在 note 记录观察。'),
   }, ['item', 'state', 'note']],
   status: ['恢复当前任务的基线、待查与证据，复核指纹并列出过期项。可查看本安装工具活动。', {
     task, recent: flag('列出本工作区最近 10 个任务 ID，便于换会话后找回。'),
@@ -82,8 +97,11 @@ function validate(value, spec, path) {
     for (const key of Reflect.ownKeys(value)) {
       const field = Object.getOwnPropertyDescriptor(value, key)
       if (typeof key !== 'string' || !field?.enumerable || !Object.hasOwn(field, 'value') ||
-          !Object.hasOwn(spec.properties, key)) invalid()
-      out[key] = validate(field.value, spec.properties[key], path + '.' + key)
+          !spec.properties) invalid()
+      const rule = Object.hasOwn(spec.properties, key) ? spec.properties[key]
+        : Object.entries(spec.patternProperties ?? {}).find(([regex]) => new RegExp(regex).test(key))?.[1]
+      if (!rule) invalid()
+      out[key] = validate(field.value, rule, path + '.' + key)
     }
     return out
   }
@@ -101,6 +119,8 @@ function validate(value, spec, path) {
   }
   if (spec.type === 'integer') {
     if (!Number.isSafeInteger(value) || value < spec.minimum || value > spec.maximum) invalid()
+  } else if (spec.type === 'number') {
+    if (!Number.isFinite(value) || value < spec.minimum || value > spec.maximum) invalid()
   } else if (spec.type === 'string') {
     if (typeof value !== 'string' || value.includes('\0')) invalid()
     if (spec.maxLength && (value !== value.trim() || !value || [...value].length > spec.maxLength ||
@@ -114,7 +134,8 @@ function validateMode(action, args) {
   if (action === 'execute' && args.item !== undefined && args.items !== undefined) {
     throw Error('item 与 items 二选一')
   }
-  if (action !== 'plan') return
+  if (action === 'execute' && ('argv' in args) === ('reuse_report' in args)) throw Error('提供 argv 或 reuse_report 其中一项')
+  if (action !== 'plan' || 'from_spec' in args) return
   const structured = Object.keys(intent).some(key => Object.hasOwn(args, key))
   if (args.intent && structured) throw Error('intent 与顶层意图字段二选一')
   if (!args.intent && !structured) {

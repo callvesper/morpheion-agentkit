@@ -35,6 +35,22 @@
 
 快览按视口依赖图取样，使用可见网格、近似基色、正交相机和深度缓冲。不会求值贴图、透明度、实例或仅在渲染时生效的细分，不重建原场景灯光。几何按三角面重算平滑法线。未定义物理单位时按场景比例换算并标记 `assumed_unit_scale`。如果自动执行脚本被拦截，工程记录会标记 `autoexec_blocked`，依赖脚本的姿势要另验。提供 `--reference` 后出现裁切或画面为空时返回 2，另查 `frames[].measurements`。快览的 `preview_only` 始终为 true，不能替代交付验收、正式光影复核或实测回执。
 
+## 在 DSH 或 Codex 登记视觉对照
+
+用 `visual_comparison` 记录两稿的轮廓、遮挡和转折。以下参数分别传给 `morpheion_agentkit_plan` 和 `morpheion_agentkit_execute`，把 `F1` 换成规划返回的项目编号。两份工程需要是不同版本，输出目录需要是新目录。
+
+```json
+{"checks":[{"category":"visual_comparison"}]}
+```
+
+```json
+{"item":"F1","argv":["views","--quick","after.blend","--reference","before.blend","--gray","--angles","[[0,0],[-90,0]]","--output","compare-03"]}
+```
+
+1. 检查 `full_result` 对应的执行回执，逐张查看 `images` 中的左右对照。默认三视图也可直接用。单张预览仍可用于局部观察，登记多角度对照至少要有两个不同观察方向。出现 `multiple_directions` 时，请补一个新方向后在新目录重新出图。
+2. 调用 `morpheion_agentkit_review` 时，在 `evidence` 中引用这次执行的 `full_result` 以及实际查看过的全部对照 PNG。在 `note` 里描述各角度观察到的变化、残留问题和取舍。没有看完时保留待查。工具校验文件来源和一致性，无法确认复核人实际看图或认同某个设计。
+3. `preview_report_sha256` 关联到同目录的 `result.json`。它记录左右工程摘要、共用相机、角度、每侧覆盖和逐图摘要。工程、对照记录或图片改动后要重新取证。裁切、任一侧无前景或工程脚本被拦截时，先排查构图与姿势。该项始终保留 `preview_only`，数值表面复核另用 `surface_quality`。
+
 ## 放样的 Cycles 出图
 
 ```bash

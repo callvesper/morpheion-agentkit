@@ -4,6 +4,30 @@
 
 组合工程可在[多对象规格](delivery_check.md#多对象与部件间距)中为每个网格列明要求。报告只支持实际声明并测量的内容。某项未指定的对象不计入该项覆盖。任一部件或关系超限仍会拦截整份回执。`--list` 只查名称。
 
+## 从规格直接建项
+
+在同一个任务里，先给 `morpheion_agentkit_plan` 传以下参数。Codex 调用还需按安装说明提供 `workspace`。
+
+```json
+{"task":"assembly","from_spec":"checks.json"}
+```
+
+规格里的尺寸、拓扑、对象对和独立交付要求会拆成检查项。用 `current_items` 中的编号组成 `items` 数组，一次执行下方的冷开检查。`from_spec` 记录规格路径及摘要，改规格后需要重新规划并复测。单次最多 32 项，超出时可按下述方法分批建项，共用一份完整规格的回执。手工建项可直接指定要测的对象或对象对。
+
+```json
+{
+  "task": "assembly-manual",
+  "checks": [
+    {"category":"dimensional_accuracy","target":{"object":"shell","dimensions":{"height":{"target":34,"tolerance":0.1}}}},
+    {"category":"topology","target":{"object":"shell","geometry":{"boundary_edges":0}}},
+    {"category":"assembly_relation","target":{"a":"shell","b":"insert","min_gap_mm":0.1,"max_gap_mm":0.5,"max_intersections":0}},
+    {"category":"delivery","target":{"object":"insert"}}
+  ]
+}
+```
+
+对象名逐字匹配。交换 `a`、`b` 不改变关系。实测规格必须覆盖所列每一项，允许限值更严格，直径采样带必须一致。实际读数恰好落在更严的范围内也不能弥补规格里漏填或放宽的指标。仅有 `category` 的检查按本次规格声明的类别记录，不代表测了其他目标。配方名称与场景中的网格名可能不同，先用 `inspect --delivery model.blend --list` 核对。
+
 ## 一次建项
 
 调用 `morpheion_agentkit_plan`，按返回的 `current_items` 获取各项编号。
@@ -36,7 +60,7 @@
 }
 ```
 
-一次关联只用于同一区域。不同 `region` 要分别测量。语义区域与所测对象的对应关系需要复核者确认，见 `unverified_region`。
+冷开检查可一次关联不同对象及区域，按每项 `target` 单独核对。仅有 `region` 文字无法证明实际覆盖范围。出现 `structured_target_required` 时用 `from_spec` 或明确的 `target` 建项，使用新编号复用该次回执。非交付测量仍按区域分别关联。
 
 冷开检查的 `criteria_met` 单列每项在当前规格下的数值结果。整份规格有超限时，`combined_check_failed` 保留拦截，已满足的单项仍可在报告中查阅。根据超限项修正并复测原规格后再提交复核。
 
@@ -45,6 +69,8 @@
 | 检查类别 | 可绑定的工具 | 可复核范围 |
 | --- | --- | --- |
 | `dimensional_accuracy` | `inspect --delivery` | 规格所列的毫米尺寸、目标和容差。直径同时核对两个方向跨度和径向直径。 |
+| `assembly_relation` | `inspect --delivery` | 指定对象对的间距和相交限值。已有 `dimensional_accuracy` 也可用对象对 `target`。 |
+| `visual_comparison` | `views --quick ... --reference ...` | 两个版本、相同机位及尺度，至少两个观察方向。需另附实际查看的图片及观察说明。 |
 | `topology` | `inspect --delivery` | 规格中明确声明上限的几何计数。 |
 | `delivery` | `inspect --delivery` | 明确要求 `require_standalone: true`，冷开通过且无外部路径和链接库。 |
 | `surface_quality` | `detail --surface recipe.json --trial` | 已配准的当前面与参照面，共同采样点有效且两项试形误差未升高。 |
@@ -54,9 +80,19 @@
 
 工具选择和证据规则相互独立。指定其他入口可以辅助排查，验收范围仍以表中有实测依据的部分为限。辅助诊断、`report`、`audit`、示例和工具自测不会生成可替代的实测。几何数据无法自动确认区域选择、UV 与权重保护、整体观感或连续动作安全。另行检查这些内容，并留意 `unverified_constraints`。静态旋钮缺少运动要求时可解释原因并将变形项记为「不适用」。
 
+## 补关联，无需再次打开 Blender
+
+执行 `inspect --delivery ... --spec ...` 时漏传编号，或稍后新增待查项，均可给 `morpheion_agentkit_execute` 传原任务、编号及 `reuse_report`。路径可用首次返回的 `full_result` 或同次写出的 `output`。这里不再传 `argv`，也不会另存模型。若新项仅需一份已有回执，可直接在该项首次复核时引用它。
+
+```json
+{"task":"knob-review","items":["F2","F3","F5"],"reuse_report":"inspection.json"}
+```
+
+`reused` 表示已经读取本任务登记的回执。应逐项看 `bindings` 的 `linked` 和 `eligible`，缺少证据的项目不会覆盖已有判断。仅复用本任务在同一构建下采集的成功冷开检查。核对基线、输入、规格、报告原件、另存输出及对应摘要。外部报告、复制件、其他任务及 `report` 的只读结果不能导入。将检查改记未覆盖后，旧回执不能恢复该项。此前版本未登记来源的回执需先重测一次。`status` 的 `recent_reports` 提供最近登记的路径，使用时会重新核对。
+
 ## 复核与恢复
 
-检查原始数值后，用 `morpheion_agentkit_review` 对每一项分别记录。引用此次执行返回的 `full_result` 路径，或同次生成的 `output`。可附补充证据，单次最多六份。
+检查原始数值后，用 `morpheion_agentkit_review` 对每一项分别记录。引用此次执行返回的 `full_result` 路径，或同次生成的 `output`。可附补充证据，一般最多六份。[视觉对照](fast_preview.md)可附十份，必须引用回执和 `review_images` 中的全部图片，在 `note` 记录观察。软件核对图片与来源，无法验证人的观看行为或审美结论。
 
 ```json
 {

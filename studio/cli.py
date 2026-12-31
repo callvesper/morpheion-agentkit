@@ -701,6 +701,7 @@ def main(argv):
                     输入="放样 配方/-/D码 [--回装 | --样件 | --出图] [--对照 原配方] [--灰模 | --斑马] [--补光 0–2] [--视角 '[[0,0],[-45,0]]']",
                     quick_preview="loft recipe.json --render --quick [--size 640 800] [--output NEW_DIR]。CPU 正交快览，不依赖 CUDA 或 EGL。已有工程用 views --quick model.blend。",
                     cycles="--render [--device hybrid|cpu] [--samples 1..4096]。默认 CUDA + CPU，显式 cpu 适用于无显卡环境。详见 fast_preview.md。",
+                    allowed_intersections='组合配方可声明允许嵌接的部件对，如 [{"a":"Plate","b":"Pin","max_intersections":100}]。上限可选。用 --validate 查看 between_parts，详见 standalone_export.md。',
                     delivery="--sample 返回库样件路径。需要可编辑工程时用 export input.json output.blend --verify，再用 inspect --delivery output.blend --spec spec.json。",
                     参考图="用 ./cli plan shell 从正侧轮廓起稿，独立检查外缘与穿插。",
                     局部复核="--continuous 截面序号 角度 半径mm 复核同片三档径向弦高，--verbose 展开极值方向和缺测。详见 surface.md",

@@ -138,6 +138,8 @@ Run `./studio/cli status --pretty` without starting Blender. Before the first pr
 
 For assemblies, run `./studio/cli inspect --delivery model.blend --list` to find mesh names. Use `./studio/cli inspect --delivery --example multi` to get a [sample specification](studio/delivery_check.md) for dimensions, geometry, surface clearance and contact between selected parts.
 
+Run `./studio/cli plan --from-spec checks.json` to list checks for each object and pair. DSH and Codex can [reuse one cold-open report](studio/task_evidence.md) across those checks. If a shaft should sit inside its housing, declare that pair in the [assembly recipe](studio/standalone_export.md). Use [matched views](studio/fast_preview.md) to review the appearance of two versions separately from surface measurements.
+
 ### Start with a hair lock, an ornament or a material
 
 Try editing the path in a single lock. Run these commands from the repository root using a new recipe filename.

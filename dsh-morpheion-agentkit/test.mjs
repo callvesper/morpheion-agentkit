@@ -171,6 +171,13 @@ try {
     geometry:{boundary_edges:0,non_manifold_edges:0,self_intersections:0,loose_vertices:0},require_standalone:true}))
   const full=await resume('morpheion_agentkit_execute',{...qa,items,argv:criteria,summary:true,output:'proof.json'})
   assert.ok(full.model_results.summary.items.length>0 && full.bindings.every(r=>r.eligible))
+  const paired={category:'assembly_relation',target:{a:'Base',b:'Cover',min_gap_mm:1,max_gap_mm:1.6,max_intersections:0}}
+  const check=await resume('morpheion_agentkit_plan',{preview:true,checks:[paired]})
+  assert.deepEqual(check.entries[0].target,paired.target)
+  await assert.rejects(resume('morpheion_agentkit_plan',{checks:[{...paired,target:{...paired.target,min_gap_mm:true}}]}))
+  const fromSpec=await resume('morpheion_agentkit_plan',{...qa,from_spec:'spec.json'})
+  const replayed=await resume('morpheion_agentkit_execute',{...qa,items:fromSpec.current_items.map(r=>r.id),reuse_report:full.full_result})
+  assert.ok(replayed.reused && replayed.bindings.length===3 && replayed.bindings.every(b=>b.eligible))
   const point=await resume('morpheion_agentkit_execute',{argv:['report',full.full_result,'--level','raw',
     '--pointer','/dimensions/height/target_mm']})
   assert.equal(point.model_results.data,14)
@@ -184,7 +191,7 @@ try {
   const states=async state=>(await resume('morpheion_agentkit_status',qa)).item_name.filter(r=>r.model_status===state).map(r=>r.id)
   assert.deepEqual(await states('已复测'),items)
   await writeFile('spec.json','{}')
-  assert.deepEqual(await states('需复核'),items)
+  assert.deepEqual(await states('需复核'),[...items,fromSpec.current_items[0].id])
   if(process.env.MORPHEION_AGENTKIT_LOG!=='0'){
     const audits=await resume('morpheion_agentkit_execute',{argv:['audit','--sessions']})
     assert.ok(audits.model_results.sessions.length>=2)

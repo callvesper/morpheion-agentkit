@@ -3,14 +3,19 @@
 The adapter, not a user-supplied evidence file, supplies the live CLI reply.
 Keep this module stdlib-only: the adapter may have no Blender or NumPy import.
 """
+from fractions import Fraction
+import hashlib
+import json as wire
 import math
 from pathlib import Path
 
+from delivery_check import _object, read_spec
 from morpheion_core import json_io as json
 
 DELIVERY = "inspect --delivery model.blend --spec checks.json"
 NEXT = {
     "dimensional_accuracy": DELIVERY,
+    "assembly_relation": DELIVERY,
     "topology": DELIVERY,
     "delivery": DELIVERY,
     "surface_quality": "detail --surface recipe.json --trial",
@@ -57,66 +62,180 @@ def _dimension_ok(key, row, rule):
     return delta == row["max_error_mm"] and delta <= rule["tolerance"]
 
 
+def validate_target(category, target):
+    """Validate one public check target using the same contracts as inspect --delivery."""
+    if type(target) is not dict:
+        raise ValueError("target must identify an object or a pair of objects")
+    if category == "assembly_relation" or (category == "dimensional_accuracy" and "a" in target):
+        if not {"a", "b"} <= target.keys():
+            raise ValueError("target needs two object names and one or more relation limits")
+        endpoints = [{"object": target[key]} for key in ("a", "b")]
+        read_spec(wire.dumps(dict(unit="mm", objects=endpoints, relations=[target])))
+        # Swapping endpoints does not change the task's identity.
+        a, b = sorted((target["a"], target["b"]))
+        return dict(target, a=a, b=b)
+
+    fields = {"dimensional_accuracy": {"object", "dimensions"},
+              "topology": {"object", "geometry"}, "delivery": {"object"}}
+    if category not in fields:
+        raise ValueError("This category does not support a delivery target")
+    if target.keys() != fields[category]:
+        raise ValueError("target for " + category + " requires " + ", ".join(sorted(fields[category])))
+    _object(target, allow_empty=category == "delivery")
+    return target
+
+
+class Coverage(dict):
+    """Category gaps plus named criteria from the same single inspection."""
+
+    def __init__(self, data, sources):
+        super().__init__((key, []) for key in ("dimensional_accuracy", "topology", "assembly_relation", "delivery"))
+        self.data = data
+        self.sources = sources
+        self.common = []
+        self.objects = {}
+        self.relations = {}
+
+    def identity_error(self, gap):
+        self.common.append(gap)
+        for gaps in self.values():
+            gaps.append(gap)
+
+
+def _relation_ok(row, rule):
+    gap, hits = row.get("gap_mm"), row.get("intersections")
+    return (row.get("spec") == rule and row.get("passed") is True and row.get("issues") == []
+            and type(hits) is int and 0 <= hits <= rule.get("max_intersections", hits)
+            and (("min_gap_mm" not in rule and "max_gap_mm" not in rule)
+                 or (_number(gap) and rule.get("min_gap_mm", 0) <= gap <= rule.get("max_gap_mm", gap))))
+
+
 def _delivery(data, sources):
     """A passing file check can cover several categories, but only within its spec."""
     d = json.external(data)
     model, spec = sources
-    common = []
-    if d.get("model_sha256") != model["sha256"] or d.get("spec_sha256") != spec["sha256"]:
-        common.append("input_sha256")
+    missing = Coverage(data, sources)
+    raw = Path(spec["文件"]).read_bytes()
+    if (d.get("model_sha256") != model["sha256"] or d.get("spec_sha256") != spec["sha256"]
+            or hashlib.sha256(raw).hexdigest() != spec["sha256"]):
+        missing.identity_error("input_sha256")
     if d.get("cold_open") is not True:
-        common.append("successful_cold_open")
-    rules = json.loads(Path(spec["文件"]).read_bytes())
-    rules = json.external(rules)
-    missing = {k: common.copy() for k in ("dimensional_accuracy", "topology", "delivery")}
-
+        missing.identity_error("successful_cold_open")
+    rules = read_spec(raw)
     targets = rules.get("objects", [rules])
     reports = d.get("objects", [d])
     specified_dims = specified_geometry = False
     if len(targets) != len(reports):
-        for gaps in missing.values():
-            gaps.append("object_count")
+        missing.identity_error("object_count")
     for i, (rule, row) in enumerate(zip(targets, reports)):
         prefix = f"objects.{i}." if "objects" in rules else ""
         if "object" in rule and rule["object"] != row.get("object"):
-            for gaps in missing.values():
-                gaps.append(prefix + "object")
+            missing.identity_error(prefix + "object")
             continue
+        # Index only criteria whose measurements independently meet their rules.
+        covered = {"dimensions": {}, "geometry": {}}
+        if row.get("object"):
+            missing.objects[row["object"]] = covered
         dims, coords = rule.get("dimensions", {}), row.get("dimensions", {})
         if dims:
             specified_dims = True
             units = row.get("mm_per_blender_unit")
-            if not _number(units) or not units:
+            physical = _number(units) and units > 0
+            if not physical:
                 missing["dimensional_accuracy"].append(prefix + "dimensions")
             for key, criterion in dims.items():
                 if not _dimension_ok(key, coords.get(key, {}), criterion):
                     missing["dimensional_accuracy"].append(prefix + "dimensions." + key)
+                elif physical:
+                    covered["dimensions"][key] = criterion
         maxima, counts = rule.get("geometry", {}), row.get("geometry", {})
         if maxima:
             specified_geometry = True
-            if row.get("geometry_maxima") != maxima:
+            same_limits = row.get("geometry_maxima") == maxima
+            if not same_limits:
                 missing["topology"].append(prefix + "geometry_maxima")
             for key, limit in maxima.items():
                 if type(counts.get(key)) is not int or not 0 <= counts[key] <= limit:
                     missing["topology"].append(prefix + "geometry." + key)
+                elif same_limits:
+                    covered["geometry"][key] = limit
     if not specified_dims:
         missing["dimensional_accuracy"].append("dimensions")
     if not specified_geometry:
         missing["topology"].append("geometry_maxima")
     relations = rules.get("relations", [])
-    if len(relations) != len(d.get("relations", [])):
+    if not relations:
+        missing["assembly_relation"].append("relations")
+    same_count = len(relations) == len(d.get("relations", []))
+    if not same_count:
         missing["delivery"].append("relation_count")
+        missing["assembly_relation"].append("relation_count")
     for i, (rule, row) in enumerate(zip(relations, d.get("relations", []))):
-        gap, hits = row.get("gap_mm"), row.get("intersections")
-        if (row.get("spec") != rule or row.get("passed") is not True or row.get("issues") != []
-                or type(hits) is not int or not 0 <= hits <= rule.get("max_intersections", hits)
-                or (("min_gap_mm" in rule or "max_gap_mm" in rule) and
-                    (not _number(gap) or not rule.get("min_gap_mm", 0) <= gap <= rule.get("max_gap_mm", gap)))):
+        pair = frozenset((rule["a"], rule["b"]))
+        if not _relation_ok(row, rule):
             missing["delivery"].append(f"relations.{i}")
+            missing["assembly_relation"].append(f"relations.{i}")
+        elif same_count:
+            missing.relations[pair] = rule
     if not (rules.get("require_standalone") is True and d.get("external_paths") == 0
             and d.get("linked_libraries") == 0):
         missing["delivery"].append("require_standalone")
     return missing
+
+
+def _inside(rule, requested):
+    # Compare the full allowed intervals, never just the observed centre.
+    # Decimal inputs such as 0.1 + 0.2 need exact arithmetic at the boundary.
+    def interval(item):
+        center, tolerance = (Fraction(str(item[k])) for k in ("target", "tolerance"))
+        return center - tolerance, center + tolerance
+
+    lo, hi = interval(rule)
+    left, right = interval(requested)
+    return left <= lo and hi <= right and rule.get("z_mm") == requested.get("z_mm")
+
+
+def target_gaps(category, target, data, sources, *, coverage=None):
+    """Check one declared target. Unrelated failures still block the combined receipt in the adapter."""
+    target = validate_target(category, target)
+    if not isinstance(data, dict) or len(sources) != 2:
+        return ["delivery_inputs"]
+    if coverage is None:
+        coverage = _delivery(data, sources)
+    if not isinstance(coverage, Coverage) or coverage.data is not data or coverage.sources is not sources:
+        return ["delivery_inputs"]
+    if coverage.common:
+        return list(coverage.common)
+    if "a" in target:
+        pair = frozenset((target["a"], target["b"]))
+        rule = coverage.relations.get(pair)
+        if not rule:
+            return ["target.relation"]
+        gaps = []
+        for key in ("min_gap_mm", "max_gap_mm", "max_intersections"):
+            if key not in target:
+                continue
+            # A missing bound is not covered, even if the returned reading happens to fit.
+            if key not in rule or (rule[key] < target[key] if key == "min_gap_mm" else rule[key] > target[key]):
+                gaps.append("target.relation." + key)
+        return gaps
+    match = coverage.objects.get(target["object"])
+    if not match:
+        return ["target.object"]
+    if category == "delivery":
+        return list(coverage["delivery"])
+    gaps = []
+    if category == "topology":
+        for key, limit in target["geometry"].items():
+            maximum = match["geometry"].get(key)
+            if maximum is None or maximum > limit:
+                gaps.append("target.geometry." + key)
+    else:
+        for key, requested in target["dimensions"].items():
+            measured = match["dimensions"].get(key)
+            if not measured or not _inside(measured, requested):
+                gaps.append("target.dimensions." + key)
+    return gaps
 
 
 def _surface(data, sources):

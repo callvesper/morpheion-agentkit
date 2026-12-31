@@ -9,13 +9,18 @@ import subprocess
 import tempfile
 
 from morpheion_core import json_io
-from morpheion_core.core import check
 from storage import ROOT, sha
 
 USAGE = "inspect --delivery MODEL.blend --spec checks.json | inspect --delivery MODEL.blend --list | inspect --delivery --example [multi]"
 AXES = {"width": 0, "depth": 1, "height": 2}
 COUNTS = {"boundary_edges", "non_manifold_edges", "loose_edges", "loose_vertices",
           "degenerate_triangles", "self_intersections"}
+
+
+def check(ok, message):
+    # The task adapter also validates these specifications without NumPy or Blender.
+    if not ok:
+        raise ValueError(message)
 
 
 def example():

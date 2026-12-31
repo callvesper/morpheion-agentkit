@@ -151,7 +151,7 @@ def dispatch(argv, run):
         if args[0] == "--recipe":
             from stage_plan import from_file
             return from_file(args), 0
-        if args[0] in ("--intent", "--intent-schema"):
+        if args[0] in ("--intent", "--intent-schema", "--from-spec"):
             from intent_plan import plan
             return plan(args), 0
         # Reports take precedence over optional descriptive text.
