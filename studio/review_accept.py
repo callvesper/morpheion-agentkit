@@ -220,7 +220,7 @@ def sample_archive(dense, back, peaks, quiet):
     files = {
         "readme.txt": (
             "造型台 · 迁移复查试片\n\n"
-            "解压试片，另从 callvesper/morpheion-blender-addon 的 Releases 安装造型台主插件。\n"
+            "解压试片，另从 callvesper/morpheion-blender-addon 构建并安装造型台主插件。\n"
             "每次只打开下面的一份工程。选中「试样 · 软垫」，在三维视图按 N，切换到「迁移复查」。\n"
             "看完一组先还原选区和姿势，回到静止后再换定位文件。与工程同名的 JSON 是回读记录。\n\n"
             "1  editable.blend  |  完整密网，642 点\n"

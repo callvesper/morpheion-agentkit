@@ -1,6 +1,6 @@
 # morpheion-agentkit · DSH 造型台预设
 
-可选的 Blender 侧栏由[Blender 插件仓库](https://github.com/callvesper/morpheion-blender-addon)独立维护，采用 GPL-3.0-or-later。请从 [Releases](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) 下载。联测时将 `MORPHEION_AGENTKIT_ADDON` 设为主插件 ZIP 的绝对路径。
+可选的 Blender 侧栏由[Blender 插件仓库](https://github.com/callvesper/morpheion-blender-addon)独立维护，采用 GPL-3.0-or-later。在插件仓库运行 `python3 -B build.py` 构建安装包。联测时将 `MORPHEION_AGENTKIT_ADDON` 设为主插件 ZIP 的绝对路径。
 
 一个可直接交给 DSH Web 的 npm 组合包，包名 `@local/dsh-morpheion-agentkit`，预设 ID 为 `morpheion-agentkit`。内含造型台、建模技能、说明文档和通用样件。目标机无需克隆开发仓库，无需另装 npm 依赖。角色、历史任务、个人配置和 Blender 程序都不随包分发。分发及使用请遵守包内 `LICENSE`。
 

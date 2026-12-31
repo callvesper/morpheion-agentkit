@@ -144,19 +144,17 @@ Compare the part dimensions and intersection checks across variants. Replace `--
 | Direct editing in Blender | [Standalone sidebar add-ons](https://github.com/callvesper/morpheion-blender-addon) · Adjust parameters and inspect the result interactively. |
 
 <details>
-<summary>Blender downloads, compatibility and installation</summary>
+<summary>Blender build and installation</summary>
 
-**Blender compatibility** — Release 4.5-0.0.1 predates these keys. For ASCII recipes, build the [add-ons from main](https://github.com/callvesper/morpheion-blender-addon#readme) with `python3 -B build.py`. The [legacy knob recipe](https://github.com/callvesper/morpheion-blender-addon/blob/4.5-0.0.1/tests/fixtures/knob.json) works with the published ZIP.
+Run `python3 -B build.py` on the main branch of the [add-on repository](https://github.com/callvesper/morpheion-blender-addon). Choose the ZIP you need in `downloads/` and install it from disk.
 
 ### Blender add-ons
 
 The CLI works independently. Both optional sidebar add-ons are developed, built and released separately in [morpheion-blender-addon](https://github.com/callvesper/morpheion-blender-addon) under GPL-3.0-or-later. Neither this repository nor its distributions include the Blender add-ons.
 
-[Release 4.5-0.0.1](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) · [Main modeling add-on ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip) · [Figure guide ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/figure-guide-4.5-0.0.1.zip)
-
 The first number identifies Blender and the second identifies the add-on. In Blender 4.5, open **Edit → Preferences → Add-ons → Install from Disk**, select the desired ZIP without extracting it and enable the add-on. Press N in the 3D Viewport to open the sidebar.
 
-`./studio/cli plugins` prints download and integration instructions. For sidebar integration tests, set `MORPHEION_AGENTKIT_ADDON` to the absolute path of the main add-on ZIP above and run `./studio/cli verify init`. If a worker is running, first use `./studio/cli stop` so the next worker inherits the setting. Project exports that replay sidebar actions also require this ZIP.
+`./studio/cli plugins` prints build and integration instructions. For sidebar integration tests, set `MORPHEION_AGENTKIT_ADDON` to the absolute path of the main add-on ZIP above and run `./studio/cli verify init`. If a worker is running, first use `./studio/cli stop` so the next worker inherits the setting. Project exports that replay sidebar actions also require this ZIP.
 
 </details>
 

@@ -5,7 +5,7 @@
 ## 用两段试片开始
 
 ```sh
-./cli plugins  # 查看独立插件下载与联测指引
+./cli plugins  # 查看独立插件构建与联测指引
 ./cli flex --example knee --linked --project
 ./cli flex --example finger --linked --project
 ./cli flex --example elbow --project

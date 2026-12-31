@@ -4,7 +4,7 @@
 
 ```bash
 ./cli test measure
-./cli plugins  # 查看独立插件下载与联测指引
+./cli plugins  # 查看独立插件构建与联测指引
 ./cli measure --example --verbose
 ./cli fit --example --steps 4 --verbose
 ./cli verify measure --render

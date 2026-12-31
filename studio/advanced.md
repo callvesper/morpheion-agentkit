@@ -2,11 +2,11 @@
 
 这三项复查分别回答三个问题。急转处能不能继续同尺度测量，一笔细节需要保留多少中点，动作档之间有没有更大的偏差。
 
-[主线](roadmap.md) · [基础用法与 T、B、P 码](review.md) · [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip) · [可调试片](release/review-check.zip) · [独立版](release/morpheion-agentkit-0.0.1.zip)
+[主线](roadmap.md) · [基础用法与 T、B、P 码](review.md) · [造型台主插件 ZIP（源码构建）](https://github.com/callvesper/morpheion-blender-addon) · [可调试片](release/review-check.zip) · [独立版](release/morpheion-agentkit-0.0.1.zip)
 
 ## 先看试片
 
-在 Blender 4.5 中从磁盘安装并启用 [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip)。解压试片包，每次打开一份工程，选中「试样 · 软垫」，按 N 打开「迁移复查」。看完一组先还原选区和姿势，再换文件。
+在 Blender 4.5 中从磁盘安装并启用 [造型台主插件 ZIP（源码构建）](https://github.com/callvesper/morpheion-blender-addon)。解压试片包，每次打开一份工程，选中「试样 · 软垫」，按 N 打开「迁移复查」。看完一组先还原选区和姿势，再换文件。
 
 | 工程 | 选择定位文件 | 在侧栏操作 |
 |---|---|---|

@@ -146,19 +146,17 @@ flowchart TD
 | 在 Blender 里直接操作 | [独立侧栏插件](https://github.com/callvesper/morpheion-blender-addon) · 手动调整参数、查看模型和复核结果 |
 
 <details>
-<summary>Blender 插件下载、版本兼容与安装</summary>
+<summary>Blender 插件构建与安装</summary>
 
-已发布的 4.5-0.0.1 使用旧格式。读取新配方请在[插件仓库](https://github.com/callvesper/morpheion-blender-addon)的 main 分支运行 `python3 -B build.py`，再从磁盘安装。已发布的 ZIP 可使用[旧版旋钮配方](https://github.com/callvesper/morpheion-blender-addon/blob/4.5-0.0.1/tests/fixtures/knob.json)。
+在[插件仓库](https://github.com/callvesper/morpheion-blender-addon)的 main 分支运行 `python3 -B build.py`。安装包生成在 `downloads/`，选择所需的 ZIP 从磁盘安装。
 
 ### Blender 插件
 
 命令行可独立使用。两个可选侧栏插件的源码、构建和发布由 [morpheion-blender-addon](https://github.com/callvesper/morpheion-blender-addon) 独立维护，采用 GPL-3.0-or-later。本仓库和工具包均不附带 Blender 插件。
 
-[下载 4.5-0.0.1](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) · [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip) · [人体结构建议 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/figure-guide-4.5-0.0.1.zip)
-
 版本号前半段是 Blender 版本，后半段是插件版本。在 Blender 4.5 打开「编辑 → 偏好设置 → 插件 → 从磁盘安装」，选择所需 ZIP，无需解压。启用后在三维视图按 N 打开「造型台」。
 
-`./studio/cli plugins` 仅显示下载与联测指引。运行侧栏联测时，将环境变量 `MORPHEION_AGENTKIT_ADDON` 设为上述主插件 ZIP 的绝对路径，再执行 `./studio/cli verify init`。若已启动后台，先运行 `./studio/cli stop` 让下次启动读取新配置。部分带侧栏回放的工程导出也需要该 ZIP。
+`./studio/cli plugins` 仅显示构建与联测指引。运行侧栏联测时，将环境变量 `MORPHEION_AGENTKIT_ADDON` 设为上述主插件 ZIP 的绝对路径，再执行 `./studio/cli verify init`。若已启动后台，先运行 `./studio/cli stop` 让下次启动读取新配置。部分带侧栏回放的工程导出也需要该 ZIP。
 
 </details>
 

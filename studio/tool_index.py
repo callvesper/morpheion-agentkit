@@ -316,7 +316,7 @@ SESSIONS = {
     "status": "查询后台，status --log --days 2 查本机记录",
     "refresh": "在已运行的空场景中刷新工具",
     "stop": "关闭本安装的独立后台",
-    "plugins": "查看独立 Blender 插件仓库、下载和联测说明",
+    "plugins": "查看独立 Blender 插件仓库、构建和联测说明",
 }
 
 

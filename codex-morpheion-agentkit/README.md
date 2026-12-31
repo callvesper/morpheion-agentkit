@@ -1,6 +1,6 @@
 # morpheion-agentkit 造型台 · Codex 本地插件
 
-可选的 Blender 侧栏由[Blender 插件仓库](https://github.com/callvesper/morpheion-blender-addon)独立维护，采用 GPL-3.0-or-later。请从 [Releases](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) 下载。联测时将 `MORPHEION_AGENTKIT_ADDON` 设为主插件 ZIP 的绝对路径。
+可选的 Blender 侧栏由[Blender 插件仓库](https://github.com/callvesper/morpheion-blender-addon)独立维护，采用 GPL-3.0-or-later。在插件仓库运行 `python3 -B build.py` 构建安装包。联测时将 `MORPHEION_AGENTKIT_ADDON` 设为主插件 ZIP 的绝对路径。
 
 支持 Linux 与 Windows 本地入口。Linux 实测 Codex CLI 0.177.3。需要 Python 3.11+、Blender 4.5 和 NumPy。桌面应用启动的进程须能从 PATH 找到 codex 及对应系统的 Python。建议将 Blender 加到 PATH 或在 ~/.config/dsh-morpheion-agentkit/runtime.json 里指定 BLENDER 可执行文件。
 

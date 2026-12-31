@@ -1,6 +1,6 @@
 # morpheion-agentkit 0.0.1 · 造型台 · 通用建模
 
-可选的 Blender 侧栏由[Blender 插件仓库](https://github.com/callvesper/morpheion-blender-addon)独立维护，采用 GPL-3.0-or-later。请从 [Releases](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) 下载。联测时将 `MORPHEION_AGENTKIT_ADDON` 设为主插件 ZIP 的绝对路径。
+可选的 Blender 侧栏由[Blender 插件仓库](https://github.com/callvesper/morpheion-blender-addon)独立维护，采用 GPL-3.0-or-later。在插件仓库运行 `python3 -B build.py` 构建安装包。联测时将 `MORPHEION_AGENTKIT_ADDON` 设为主插件 ZIP 的绝对路径。
 
 [主线与验收范围](roadmap.md) · [工作台与复验](INTEGRATION.md) · [旋钮配方](samples/knob.json) · [角色起稿](#从头开始做角色)
 
@@ -75,7 +75,7 @@ Windows 原生使用 `cli.cmd`，请读 [Windows 运行与验证](windows.md)。
 ```bash
 ./cli help geometry
 ./cli plan section-fit
-./cli plugins  # 查看独立插件下载与联测指引
+./cli plugins  # 查看独立插件构建与联测指引
 ./cli help hip
 ./cli verify hip
 ./cli help protect
@@ -174,7 +174,7 @@ Windows 原生使用 `cli.cmd`，请读 [Windows 运行与验证](windows.md)。
 ./cli status
 ```
 
-Blender 从磁盘安装 [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip)，在三维视图侧栏打开「造型台」。一次工作复用一个独立后台。普通代码更新后运行 `./cli refresh`。会话或通信代码变化时结束本轮再启。收尾运行 `./cli stop`，它只向本安装的独立后台发结束请求。常规使用无须先开 Blender 窗口。
+Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://github.com/callvesper/morpheion-blender-addon)，在三维视图侧栏打开「造型台」。一次工作复用一个独立后台。普通代码更新后运行 `./cli refresh`。会话或通信代码变化时结束本轮再启。收尾运行 `./cli stop`，它只向本安装的独立后台发结束请求。常规使用无须先开 Blender 窗口。
 
 ## 迁移复查
 
