@@ -2,71 +2,74 @@
 
 [简体中文](README.md) · **English**　|　`0.0.1` · Blender 4.5
 
-Build 3D models locally from cross sections or parametric functions, then check the evaluated meshes and assemblies in Blender. The command line, Blender sidebar, Codex plugin and DSH Web preset share the same modeling tools.
+**morpheion-agentkit gives AI agents tools to describe, edit and verify complex 3D shapes in Blender.**
 
-![Three included examples, left to right: a teal knob, a cuff with two sliding rings and a violet pendant](docs/showcase.png)
+An artist can ask for a fuller silhouette or a softer transition between surfaces. To make that change on a body, face or garment, an agent has to decide where the edit should end, how far the surface should move and which features must stay intact. Listing thousands of vertex coordinates consumes context and says little about how those vertices should move together.
 
-## JSON keys
+With morpheion-agentkit, the agent can express a shape through **functions, cross sections and constraints**. Geometry algorithms calculate the vertex movements. The agent can then compare variants using measurements from Blender’s evaluated mesh and renders from matching viewpoints. The artist can review the evidence, choose a variant or keep the original.
 
-Use ASCII keys in all new recipes and reports. The [knob example](studio/samples/knob.json) uses `cross_sections`, `ring_points`, `segments` and `capped`. Text values, including object names, keep their original language. Current source reads legacy Chinese keys and rejects duplicate aliases. The [field map](studio/morpheion_core/json_io.py) lists the external names. Unmapped dynamic keys use a reversible `__utf8_` prefix and hexadecimal UTF-8 bytes.
+[Quick start](#quick-start) · [Examples](#examples) · [Integrations](#integrations) · [Modeling manual](studio/README.md)
 
-**Blender compatibility** — Release 4.5-0.0.1 predates these keys. For ASCII recipes, build the [add-ons from main](https://github.com/callvesper/morpheion-blender-addon#readme) with `python3 -B build.py`. The [legacy knob recipe](https://github.com/callvesper/morpheion-blender-addon/blob/4.5-0.0.1/tests/fixtures/knob.json) works with the published ZIP.
+## What problems does it solve?
 
-## Blender add-ons
+| Modeling challenge | What the agent can do |
+|---|---|
+| A single render hides depth | Compare multiple views, cross sections and dimensions to distinguish silhouette changes from changes in depth. |
+| Organic surfaces are expensive to specify vertex by vertex | Define a surface with a function or guide a region with a few sections, anchors and falloff distances. |
+| A local edit can distort neighboring features | Protect selected regions and compare displacement, surface angles and cross sections before and after editing. |
+| A mesh looks fine at rest but collapses or clips in motion | Inspect the deformed mesh at selected poses and times to locate intersections, lost contact and changes in shape. |
+| Several rounds of edits make it hard to tell what helped | Save recipes and reports, repeat the same checks on each variant and track unresolved issues. |
 
-The CLI works independently. Both optional sidebar add-ons are developed, built and released separately in [morpheion-blender-addon](https://github.com/callvesper/morpheion-blender-addon) under GPL-3.0-or-later. Neither this repository nor its distributions include the Blender add-ons.
+## Design principles
 
-[Release 4.5-0.0.1](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) · [Main modeling add-on ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip) · [Figure guide ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/figure-guide-4.5-0.0.1.zip)
+**Describe shape with adjustable rules.** Build a surface from a parametric function or loft it through a sequence of cross sections. On an existing mesh, specify a target outline, local anchors and a transition region to control how neighboring vertices move.
 
-The first number identifies Blender and the second identifies the add-on. In Blender 4.5, open **Edit → Preferences → Add-ons → Install from Disk**, select the desired ZIP without extracting it and enable the add-on. Press N in the 3D Viewport to open the sidebar.
+**Use measurements to guide the next decision.** Break the design goal into questions that can be tested. For each edit, compare the change in the target region with its effect on nearby structures. Keep the measurements and the visual assessment separate so a reviewer can revisit both.
 
-`./studio/cli plugins` prints download and integration instructions. For sidebar integration tests, set `MORPHEION_AGENTKIT_ADDON` to the absolute path of the main add-on ZIP above and run `./studio/cli verify init`. If a worker is running, first use `./studio/cli stop` so the next worker inherits the setting. Project exports that replay sidebar actions also require this ZIP.
+## Core capabilities
 
-## Three examples you can run
+| Area | Tools and guides |
+|---|---|
+| Parametric modeling | Build forms from [JSON cross sections](studio/samples/knob.json) or [C++ functions](studio/samples/bracelet.cpp), vary parameters and check the assembly. |
+| Organic surfaces | [Reshape sections on the existing mesh](studio/surface.md) and [compare local edits](studio/local_fit.md) at different strengths. |
+| Anatomy and proportions | [Measure body proportions](studio/body.md) and compare the torso, limbs and joints with [anatomical references](studio/figure/README.md). |
+| Facial details | Inspect [lower-face profiles and lip contours](studio/figure/README.md#下半脸) and [review individual sculpting strokes](studio/refine.md). |
+| Clothing, hair and accessories | Work with [garment panels](studio/cloth.md), [layers of hair](studio/groom.md) and [accessory assemblies](studio/ornaments.md). |
+| Topology and rigging | Inspect [edge flow](studio/topology.md), [rigs and weights](studio/rig.md) and [joint cross sections](studio/sections.md) across poses. |
+| Motion checks | Locate [intersections and lost contact](studio/contact.md) and [check protected regions](studio/protect.md). |
+| Visual review | Compare silhouettes, occlusion and overall form with [multi-view previews](studio/quickview.md). |
 
-| Example and source | What to try | Measured in Blender 4.5.16 |
-|---|---|---|
-| [Knob](studio/samples/knob.json) | Shape the foot, neck and rounded cap with 15 cross sections. | The 34 mm loft evaluated to 5,472 triangles, with no boundary edges or self-intersection pairs. |
-| [Cuff with two sliding rings](studio/samples/bracelet.cpp) | Increase the horizontal radius from 22 to 24 mm. The ring anchors follow the cuff. | The cuff widened from 44 to 48 mm. All three part pairs were checked in both versions, with no intersections detected. |
-| [Violet pendant](studio/samples/pendant.cpp) | Increase the petal height from 13 to 15 mm and watch the connector move. | The petal control mesh grew from 14.55 to 16.55 mm tall. Neither version showed intersections between parts. |
+## How it works
 
-The image shows default parameters, with display materials, studio lighting and a separate scale for each object. These static checks do not cover collisions during movement.
+The agent interprets the goal, selects tools and compares alternatives. The toolkit runs geometry operations, asks Blender to evaluate the result and returns evidence for review.
 
-## Quick start
-
-Use Python 3.11 or later, NumPy and Blender 4.5. Put Blender on your PATH or set `BLENDER` to its executable. The CLI prefers Blender’s bundled Python. Set `MORPHEION_AGENTKIT_PYTHON` to choose another interpreter with NumPy.
-
-Run these commands from the repository root. On Windows, use `studio\cli.cmd`. The [Windows guide](studio/windows.md) is in Chinese.
-
-```bash
-./studio/cli --version
-./studio/cli help
-./studio/cli plan loft
-./studio/cli loft studio/samples/knob.json --validate
-./studio/cli loft studio/samples/knob.json --sample
-./studio/cli stop
+```mermaid
+flowchart TD
+    A[Design goal and model inputs] --> B[Agent plans the work]
+    B --> C[Measure or try an edit]
+    C --> D[Evaluate in Blender]
+    D --> E[Geometry reports and multiple views]
+    E --> F{Check the goal and constraints}
+    F -->|Needs adjustment| B
+    F -->|Accepted| G[Save the editable project and review notes]
+    F -->|No benefit or insufficient evidence| H[Keep the original]
 ```
 
-`--validate` returns measurements. `--sample` saves and reopens a standalone Blender file. Look for its path under `样件` in the JSON response. The CLI currently uses Chinese labels. Run `stop` when finished to shut down the background worker.
+Start with `plan` to find an initial check. If you already have measurements, use `plan --report` to [choose the next tool](studio/diagnosis.md). Commands that support `--next` can return a recommendation alongside the measurements. Recommendations do not run automatically.
 
-<details>
-<summary>Compare the cuff and pendant variants on Linux</summary>
+## Examples
 
-Function generation requires g++, bubblewrap, prlimit and libseccomp. Run only trusted C++ sources. The commands below leave the supplied examples unchanged.
+### Rigged knee · Deformation across poses
 
-```bash
-./studio/cli generate studio/samples/bracelet.cpp --error 0.015 --validate
-./studio/cli generate studio/samples/bracelet.cpp --params '{"horizontal_radius":24}' --error 0.015 --validate
-./studio/cli generate studio/samples/pendant.cpp --error 0.015 --validate
-./studio/cli generate studio/samples/pendant.cpp --params '{"petal_height":15}' --error 0.015 --validate
-./studio/cli stop
-```
+As the knee bends, the front needs to retain its rounded profile and volume while the back folds as the thigh and calf come together. An edit that works in one pose can distort another.
 
-Under `部件` (parts), compare `控制网格尺寸mm` (control mesh dimensions in mm). Under `组装` (assembly), check `交叉对数` (intersecting pairs). Replace `--validate` with `--sample` to inspect the result in Blender.
+[![Side views of a rigged knee at 90°, 103°, 120° and 135° of flexion](docs/knee-flexion.jpg)](docs/knee-flexion.jpg)
 
-</details>
+Follow the outer curve from thigh to shin, then compare how the crease behind the knee lengthens from 90° to 135°. These are four poses of the rig. Determining whether the surfaces intersect requires inspecting the deformed mesh.
 
-## Character study · Zilian, the Violet Lotus
+The toolkit can align [joint sections](studio/sections.md) at a common scale, inspect the front contour and [the fold behind the knee](studio/overlap.md) separately, and compare the original skinning with a corrective deformation. Run `./studio/cli plan knee` for the inspection workflow or `./studio/cli plan joint-cases knee-arc` for common pitfalls. Both commands return guidance. The pictured rig is not included.
+
+### Character study · Zilian, the Violet Lotus
 
 ![Full view of Zilian with long hair, layered sleeves and a trailing skirt](docs/zilian-full.png)
 
@@ -84,7 +87,93 @@ The full-length and upper-body views use the same pose. The wings, halo and back
 
 Use the front view to check the alignment of the crown and neckline. Turn to the three-quarter and profile views to see where the hair overlaps the cheek. The back view shows how the locks separate. Only the renders are included. The character model, rig, textures and training data remain outside this repository.
 
-## Installation and builds
+### Three parametric examples you can run
+
+![Three included examples, left to right: a teal knob, a cuff with two sliding rings and a violet pendant](docs/showcase.png)
+
+| Example and source | What to try | Measured in Blender 4.5.16 |
+|---|---|---|
+| [Knob](studio/samples/knob.json) | Shape the foot, neck and rounded cap with 15 cross sections. | The 34 mm loft evaluated to 5,472 triangles, with no boundary edges or self-intersection pairs. |
+| [Cuff with two sliding rings](studio/samples/bracelet.cpp) | Increase the horizontal radius from 22 to 24 mm. The ring anchors follow the cuff. | The cuff widened from 44 to 48 mm. All three part pairs were checked in both versions, with no intersections detected. |
+| [Violet pendant](studio/samples/pendant.cpp) | Increase the petal height from 13 to 15 mm and watch the connector move. | The petal control mesh grew from 14.55 to 16.55 mm tall. Neither version showed intersections between parts. |
+
+The image shows default parameters, with display materials, studio lighting and a separate scale for each object. These static checks do not cover collisions during movement.
+
+## Quick start
+
+Use Python 3.11 or later, NumPy and Blender 4.5. Put Blender on your PATH or set `BLENDER` to its executable. The CLI prefers Blender’s bundled Python. Set `MORPHEION_AGENTKIT_PYTHON` to choose another interpreter with NumPy.
+
+Build an editable knob without installing any Blender add-ons. Run these commands from the repository root. On Windows, use `studio\cli.cmd`. The [Windows guide](studio/windows.md) is in Chinese.
+
+```bash
+./studio/cli plan loft
+./studio/cli loft studio/samples/knob.json --validate --next
+./studio/cli loft studio/samples/knob.json --sample
+./studio/cli stop
+```
+
+1. `plan loft` explains what to check when building a surface through a sequence of cross sections.
+2. `--validate --next` returns measurements and a recommendation. Compare `model_triangles`, `evaluated_boundary_edges` and `self_intersections` under `model_parts.model_loft` with the table above.
+3. `--sample` saves and reopens a standalone project for verification. Open the `.blend` path in `sample_id`. Save a copy in your own project directory before editing.
+4. `stop` shuts down the background worker.
+
+<details>
+<summary>Compare the cuff and pendant variants on Linux</summary>
+
+Function generation requires g++, bubblewrap, prlimit and libseccomp. Run only trusted C++ sources. The commands below leave the supplied examples unchanged.
+
+```bash
+./studio/cli generate studio/samples/bracelet.cpp --error 0.015 --validate
+./studio/cli generate studio/samples/bracelet.cpp --params '{"horizontal_radius":24}' --error 0.015 --validate
+./studio/cli generate studio/samples/pendant.cpp --error 0.015 --validate
+./studio/cli generate studio/samples/pendant.cpp --params '{"petal_height":15}' --error 0.015 --validate
+./studio/cli stop
+```
+
+Compare the part dimensions and intersection checks across variants. Replace `--validate` with `--sample` to inspect the model in Blender.
+
+</details>
+
+## Integrations
+
+| Workflow | Entry point |
+|---|---|
+| Scripts and automation | [CLI manual](studio/README.md) · Run `./studio/cli help --index` from the repository root. |
+| Local work with Codex | [Codex plugin](codex-morpheion-agentkit/README.md) · Search, plan, execute, diagnose, review and resume tasks over MCP. |
+| Multi-session work in DSH Web | [DSH Web preset](dsh-morpheion-agentkit/README.md) · Track open items, measurements and review status by project. |
+| Direct editing in Blender | [Standalone sidebar add-ons](https://github.com/callvesper/morpheion-blender-addon) · Adjust parameters and inspect the result interactively. |
+
+<details>
+<summary>Blender downloads, compatibility and installation</summary>
+
+**Blender compatibility** — Release 4.5-0.0.1 predates these keys. For ASCII recipes, build the [add-ons from main](https://github.com/callvesper/morpheion-blender-addon#readme) with `python3 -B build.py`. The [legacy knob recipe](https://github.com/callvesper/morpheion-blender-addon/blob/4.5-0.0.1/tests/fixtures/knob.json) works with the published ZIP.
+
+### Blender add-ons
+
+The CLI works independently. Both optional sidebar add-ons are developed, built and released separately in [morpheion-blender-addon](https://github.com/callvesper/morpheion-blender-addon) under GPL-3.0-or-later. Neither this repository nor its distributions include the Blender add-ons.
+
+[Release 4.5-0.0.1](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) · [Main modeling add-on ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip) · [Figure guide ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/figure-guide-4.5-0.0.1.zip)
+
+The first number identifies Blender and the second identifies the add-on. In Blender 4.5, open **Edit → Preferences → Add-ons → Install from Disk**, select the desired ZIP without extracting it and enable the add-on. Press N in the 3D Viewport to open the sidebar.
+
+`./studio/cli plugins` prints download and integration instructions. For sidebar integration tests, set `MORPHEION_AGENTKIT_ADDON` to the absolute path of the main add-on ZIP above and run `./studio/cli verify init`. If a worker is running, first use `./studio/cli stop` so the next worker inherits the setting. Project exports that replay sidebar actions also require this ZIP.
+
+</details>
+
+<details>
+<summary>JSON recipes and compatibility with older files</summary>
+
+Use ASCII keys in all new recipes and reports. The [knob example](studio/samples/knob.json) uses `cross_sections`, `ring_points`, `segments` and `capped`. Text values, including object names, keep their original language. Current source reads legacy Chinese keys and rejects duplicate aliases. The [field map](studio/morpheion_core/json_io.py) lists the external names. Unmapped dynamic keys use a reversible `__utf8_` prefix and hexadecimal UTF-8 bytes.
+
+</details>
+
+## Current limitations
+
+- **Art direction.** Measurements can help compare variations. Style, expression and intentional exaggeration still require judgment against the design brief.
+- **Automation.** The agent needs explicit model inputs, recipes or measurements. Local fitting requires a target region and protection constraints. Some comparisons require identical topology and vertex order.
+- **Motion.** Checks cover the selected poses, sample times and parts. Collisions can still occur between samples.
+
+## Documentation and builds
 
 - The [modeling manual](studio/README.md) and [tool roadmap](studio/roadmap.md) describe commands, dependencies and test coverage in Chinese.
 - Run `python3 -B studio/release.py` to build the standalone toolkit at `studio/release/morpheion-agentkit-0.0.1.zip`.
@@ -93,4 +182,4 @@ Use the front view to check the alignment of the crown and neckline. Turn to the
 
 ## License
 
-The project's code, documentation and generic examples use [MITNC-1.0](LICENSE), which includes restrictions on use and redistribution by certain parties. The toolkit license excludes Zilian's character design and renders. Third-party components retain their own licenses.
+The project's code, documentation and generic examples use [MITNC-1.0](LICENSE), which includes restrictions on use and redistribution by certain parties. The toolkit license excludes the knee comparison image and Zilian's character design and renders. Third-party components retain their own licenses.

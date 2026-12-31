@@ -64,6 +64,16 @@
         2400,
         2880
       ]
+    },
+    "knee-flexion.jpg": {
+      "pixel_provenance": "UNKNOWN",
+      "source": "User-supplied rigged knee comparison, original JPEG unchanged",
+      "renderer": "unspecified",
+      "sha256": "12f01e81f1b70f4000fc6551f2a808a49140ae7a41941bdc027ccb22dc8e3f4a",
+      "size": [
+        1280,
+        1193
+      ]
     }
   }
 }

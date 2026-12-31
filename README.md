@@ -2,71 +2,76 @@
 
 **简体中文** · [English](README.en.md)　|　`0.0.1` · Blender 4.5
 
-在本机用截面或函数生成三维模型，再用 Blender 检查网格与装配。命令行、Blender 侧栏、Codex 和 DSH Web 共用同一套建模工具。
+**morpheion-agentkit 是一套面向 AI 智能体的三维建模与几何编辑工具集，旨在解决 AI 难以精确描述、修改和验证复杂三维形体的问题。**
 
-![三个自带样件，从左到右为青釉旋钮、双环手镯和紫釉吊坠](docs/showcase.png)
+人体、面部和服装的造型，很大程度上取决于曲面如何从一个区域过渡到另一个区域。人可以用“轮廓更饱满、转折更自然”表达设计意图，但要让 AI 把这种描述落实到网格上，还需要确定修改范围、形变幅度，以及哪些结构必须保留。逐点指定坐标既占用大量上下文，也很难表达这些关系。
 
-## JSON 键名
+morpheion-agentkit 让智能体用**函数、截面和约束**描述形体，把大量顶点的计算交给几何算法。智能体可以在已有模型上尝试多种修改方案，再根据 Blender 实际求值后的几何数据和多视角图像比较结果。建模者可以检查每次修改的依据，决定采用哪一版，或保留原稿。
 
-新配方和报告统一使用 ASCII 键名。[旋钮示例](studio/samples/knob.json)用 `cross_sections` 表示截面，`ring_points` 表示每环点数，`segments` 表示分段数，`capped` 控制封口。对象名称等文本值保留原语言。当前源码兼容读取旧中文键，同一字段的新旧键并存时会报错。[字段表](studio/morpheion_core/json_io.py)列出固定键名。未收录的非 ASCII 动态键使用 `__utf8_` 前缀和 UTF-8 十六进制编码，可无损还原。
+[快速开始](#快速开始) · [案例展示](#案例展示) · [接入方式](#接入方式) · [建模手册](studio/README.md)
 
-**Blender 兼容性**　已发布的 4.5-0.0.1 使用旧格式。读取新配方请在[插件仓库](https://github.com/callvesper/morpheion-blender-addon)的 main 分支运行 `python3 -B build.py`，再从磁盘安装。已发布的 ZIP 可使用[旧版旋钮配方](https://github.com/callvesper/morpheion-blender-addon/blob/4.5-0.0.1/tests/fixtures/knob.json)。
+## 解决什么问题
 
-## Blender 插件
+| 建模难点 | 智能体可以怎样处理 |
+|---|---|
+| 从单张渲染图难以判断空间结构 | 结合多视角图像、截面和尺寸，区分轮廓变化与前后深度变化 |
+| 用大量顶点坐标描述有机曲面，修改成本高 | 用函数定义外形，或用少量截面、控制点和影响范围驱动整片网格 |
+| 局部修形容易改变邻区轮廓和体量 | 指定保护区域，比较修改前后的位移、曲面转折和截面变化 |
+| 静止时形状正常，换姿势后可能穿插或塌陷 | 在指定姿势和时间点读取变形后的网格，定位相交、接触失效和局部变形 |
+| 多轮修改后难以判断哪一步有效 | 保存配方和测量报告，在相同条件下复测不同方案，记录仍未解决的问题 |
 
-命令行可独立使用。两个可选侧栏插件的源码、构建和发布由 [morpheion-blender-addon](https://github.com/callvesper/morpheion-blender-addon) 独立维护，采用 GPL-3.0-or-later。本仓库和工具包均不附带 Blender 插件。
+## 核心设计理念
 
-[下载 4.5-0.0.1](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) · [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip) · [人体结构建议 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/figure-guide-4.5-0.0.1.zip)
+**用可调整的规则表达形体。** 从零建模时，可以用函数描述曲面随参数的变化，也可以沿一组截面生成连续外形。编辑已有网格时，可以指定目标轮廓、局部锚点和过渡范围，让算法计算周围顶点如何随之移动。
 
-版本号前半段是 Blender 版本，后半段是插件版本。在 Blender 4.5 打开「编辑 → 偏好设置 → 插件 → 从磁盘安装」，选择所需 ZIP，无需解压。启用后在三维视图按 N 打开「造型台」。
+**让测量参与下一步决策。** 智能体先把设计要求拆成可以检查的问题，再根据实测报告选择下一步工具。每次试改都要同时看目标区域改善了多少、周围结构受到了什么影响。测量结果与视觉判断分开记录，方便回到原始证据复查。
 
-`./studio/cli plugins` 仅显示下载与联测指引。运行侧栏联测时，将环境变量 `MORPHEION_AGENTKIT_ADDON` 设为上述主插件 ZIP 的绝对路径，再执行 `./studio/cli verify init`。若已启动后台，先运行 `./studio/cli stop` 让下次启动读取新配置。部分带侧栏回放的工程导出也需要该 ZIP。
+## 核心能力
 
-## 三个可以复现的样件
+| 方向 | 能力与文档 |
+|---|---|
+| 参数化建模 | 用 [JSON 截面配方](studio/samples/knob.json)或 [C++ 函数](studio/samples/bracelet.cpp)生成形体，调整参数并复查部件关系 |
+| 复杂曲面编辑 | 在[原网格上调整截面](studio/surface.md)，通过[局部试修](studio/local_fit.md)比较不同形变强度 |
+| 人体结构与比例 | [测量身体比例](studio/body.md)，结合[人体结构参考](studio/figure/README.md)分析躯干、四肢和关节的关系 |
+| 面部与细节 | 检查[下半脸剖面和口周曲面](studio/figure/README.md#下半脸)，对局部起伏进行[精修与逐笔复查](studio/refine.md) |
+| 服装、毛发与饰品 | 处理[裁片](studio/cloth.md)、[发束层次](studio/groom.md)和[饰品装配](studio/ornaments.md) |
+| 拓扑与形变 | 检查[网格布线](studio/topology.md)、[骨架与权重](studio/rig.md)，比较多个姿势下的[关节剖面](studio/sections.md) |
+| 动态检查 | 定位[多部件穿插和接触失效](studio/contact.md)，复查[修改范围与邻区保护](studio/protect.md) |
+| 视觉复核 | 用[多视角快渲](studio/quickview.md)比较轮廓、遮挡和不同版本的整体观感 |
 
-| 样件与源码 | 可以试什么 | Blender 4.5.16 实测 |
-|---|---|---|
-| [旋钮](studio/samples/knob.json) | 用 15 道截面控制底座、收腰和顶部圆角 | 高 34 mm，求值后 5,472 个三角面，边界边和自交对均为 0 |
-| [双环手镯](studio/samples/bracelet.cpp) | 把横半径从 22 改为 24 mm，观察两个游环随镯身移动 | 镯身宽度从 44 增到 48 mm，调整前后各检查 3 对部件，均未检出相交 |
-| [紫釉吊坠](studio/samples/pendant.cpp) | 把瓣高从 13 改为 15 mm，观察扣环位置 | 垂瓣控制网格高度从 14.55 增到 16.55 mm，两个版本均未检出部件相交 |
+## 工作原理
 
-图中采用默认参数。为方便比较，三个样件按不同倍率展示，材质和灯光为展示设置。表中数据来自静态求值，未测试运动中的连续碰撞。
+智能体负责理解目标、选择工具和比较方案。造型台负责执行几何操作、调用 Blender 求值并返回可复查的结果。
 
-## 快速开始
-
-准备 Python 3.11+、NumPy 和 Blender 4.5。将 Blender 加入 PATH，或把环境变量 `BLENDER` 设为可执行文件路径。工具优先使用 Blender 随附的 Python，也可以用 `MORPHEION_AGENTKIT_PYTHON` 指定带 NumPy 的解释器。
-
-在仓库根目录运行以下命令。Windows 使用 `studio\cli.cmd`，详见 [Windows 指南](studio/windows.md)。
-
-```bash
-./studio/cli --version
-./studio/cli help
-./studio/cli plan loft
-./studio/cli loft studio/samples/knob.json --validate
-./studio/cli loft studio/samples/knob.json --sample
-./studio/cli stop
+```mermaid
+flowchart TD
+    A[设计目标与模型输入] --> B[智能体拆解任务]
+    B --> C[造型台测量或试改]
+    C --> D[Blender 求值]
+    D --> E[几何报告与多视角图像]
+    E --> F{对照目标和保护要求}
+    F -->|需要调整| B
+    F -->|通过复核| G[保存可编辑工程与复查记录]
+    F -->|改动无益或证据不足| H[保留原稿]
 ```
 
-`--validate` 返回测量结果。`--sample` 生成独立的 Blender 文件并回读检查，在返回的 JSON 中查找 `样件` 字段即可打开。使用完毕后用 `stop` 关闭本次后台。
+只有问题描述时，可以用 `plan` 查找首轮检查方法。已有测量报告时，用 `plan --report` [根据实测结果选择下一步](studio/diagnosis.md)。支持 `--next` 的命令也可以在测量后直接给出建议。建议不会自动执行。
 
-<details>
-<summary>在 Linux 上复现手镯与吊坠的参数对照</summary>
+## 案例展示
 
-函数生成需要 g++、bubblewrap、prlimit 和 libseccomp。只运行可信的 C++ 源码。以下命令不会改写示例文件。
+### 绑骨后的膝关节 · 多姿势形变检查
 
-```bash
-./studio/cli generate studio/samples/bracelet.cpp --error 0.015 --validate
-./studio/cli generate studio/samples/bracelet.cpp --params '{"horizontal_radius":24}' --error 0.015 --validate
-./studio/cli generate studio/samples/pendant.cpp --error 0.015 --validate
-./studio/cli generate studio/samples/pendant.cpp --params '{"petal_height":15}' --error 0.015 --validate
-./studio/cli stop
-```
+屈膝时，膝盖前侧需要保留圆弧和体量，膝窝一侧则要容纳大腿与小腿逐渐贴合形成的褶皱。只看一个姿势，很难判断一次修形能否兼顾两侧。
 
-在 `部件` 下比较 `控制网格尺寸mm`，在 `组装` 下查看 `交叉对数`。要在 Blender 里查看模型，可将 `--validate` 换成 `--sample`。
+[![同一绑骨膝关节在 90°、103°、120° 和 135° 屈曲时的侧面形变](docs/knee-flexion.jpg)](docs/knee-flexion.jpg)
 
-</details>
+从 90° 看到 135°，可以沿着膝盖前侧观察大腿向小腿的轮廓过渡，再看膝窝的折线如何随弯曲加深而延长。四张图展示的是不同姿势。要判断内侧是否穿插，还需要检查变形后的网格。
 
-## 角色案例 · 紫莲翼使
+造型台可以把[不同姿势的关节剖面](studio/sections.md)对齐到同一尺度，分别检查前侧外弧和[膝窝搭盖](studio/overlap.md)，再对照原蒙皮与修正后的结果。运行 `./studio/cli plan knee` 查看检查步骤，或用 `./studio/cli plan joint-cases knee-arc` 查阅常见误判。两条命令只返回指引，仓库未附图中的绑定工程。
+
+### 紫莲翼使 · 多视角造型复核
+
+角色造型需要同时考虑正面的比例、侧面的体量和背面的层次。以下视图演示如何围绕同一角色检查这些关系。
 
 ![紫莲翼使全身展示，长发、垂袖和拖尾裙摆](docs/zilian-full.png)
 
@@ -84,7 +89,93 @@
 
 从正面看发冠与领口的对齐，转到斜前和侧面检查鬓发是否遮住脸部轮廓，再从背面看发束的层次。仓库只提供展示图，不包含角色模型、绑定、贴图或训练数据。
 
-## 安装与构建
+### 参数化建模 · 三个可复现的样件
+
+![三个自带样件，从左到右为青釉旋钮、双环手镯和紫釉吊坠](docs/showcase.png)
+
+| 样件与源码 | 可以试什么 | Blender 4.5.16 实测 |
+|---|---|---|
+| [旋钮](studio/samples/knob.json) | 用 15 道截面控制底座、收腰和顶部圆角 | 高 34 mm，求值后 5,472 个三角面，边界边和自交对均为 0 |
+| [双环手镯](studio/samples/bracelet.cpp) | 把横半径从 22 改为 24 mm，观察两个游环随镯身移动 | 镯身宽度从 44 增到 48 mm，调整前后各检查 3 对部件，均未检出相交 |
+| [紫釉吊坠](studio/samples/pendant.cpp) | 把瓣高从 13 改为 15 mm，观察扣环位置 | 垂瓣控制网格高度从 14.55 增到 16.55 mm，两个版本均未检出部件相交 |
+
+图中采用默认参数。为方便比较，三个样件按不同倍率展示，材质和灯光为展示设置。表中数据来自静态求值，未测试运动中的连续碰撞。
+
+## 快速开始
+
+准备 Python 3.11+、NumPy 和 Blender 4.5。将 Blender 加入 PATH，或把环境变量 `BLENDER` 设为可执行文件路径。工具优先使用 Blender 随附的 Python，也可以用 `MORPHEION_AGENTKIT_PYTHON` 指定带 NumPy 的解释器。
+
+先用自带的旋钮配方生成一个可编辑的 Blender 工程。这个流程无需安装 Blender 侧栏插件。在仓库根目录运行以下命令。Windows 使用 `studio\cli.cmd`，详见 [Windows 指南](studio/windows.md)。
+
+```bash
+./studio/cli plan loft
+./studio/cli loft studio/samples/knob.json --validate --next
+./studio/cli loft studio/samples/knob.json --sample
+./studio/cli stop
+```
+
+1. `plan loft` 列出放样前后需要检查的内容。放样是沿一组截面生成曲面。
+2. `--validate --next` 返回实际网格读数和下一步建议。对照上表，查看 `model_parts.model_loft` 下的 `model_triangles`、`evaluated_boundary_edges` 和 `self_intersections`。
+3. `--sample` 保存独立工程并重新打开检查。用 Blender 打开返回结果中 `sample_id` 指向的 `.blend` 文件。若要继续编辑，先另存到自己的项目目录。
+4. `stop` 关闭本次后台。
+
+<details>
+<summary>在 Linux 上复现手镯与吊坠的参数对照</summary>
+
+函数生成需要 g++、bubblewrap、prlimit 和 libseccomp。只运行可信的 C++ 源码。以下命令不会改写示例文件。
+
+```bash
+./studio/cli generate studio/samples/bracelet.cpp --error 0.015 --validate
+./studio/cli generate studio/samples/bracelet.cpp --params '{"horizontal_radius":24}' --error 0.015 --validate
+./studio/cli generate studio/samples/pendant.cpp --error 0.015 --validate
+./studio/cli generate studio/samples/pendant.cpp --params '{"petal_height":15}' --error 0.015 --validate
+./studio/cli stop
+```
+
+对比两个版本的部件尺寸和相交检查结果。要在 Blender 里查看模型，可将 `--validate` 换成 `--sample`。
+
+</details>
+
+## 接入方式
+
+| 想怎样使用 | 从哪里开始 |
+|---|---|
+| 在自己的脚本或自动化流程里调用 | [命令行手册](studio/README.md) · 在仓库根目录运行 `./studio/cli help --index` |
+| 让 Codex 操作本地工程 | [Codex 本地插件](codex-morpheion-agentkit/README.md) · 通过 MCP 查询工具、规划、执行、诊断、复查和恢复任务 |
+| 在 DSH Web 中管理多轮建模任务 | [DSH Web 预设](dsh-morpheion-agentkit/README.md) · 按项目保存待查项、测量证据和复查状态 |
+| 在 Blender 里直接操作 | [独立侧栏插件](https://github.com/callvesper/morpheion-blender-addon) · 手动调整参数、查看模型和复核结果 |
+
+<details>
+<summary>Blender 插件下载、版本兼容与安装</summary>
+
+已发布的 4.5-0.0.1 使用旧格式。读取新配方请在[插件仓库](https://github.com/callvesper/morpheion-blender-addon)的 main 分支运行 `python3 -B build.py`，再从磁盘安装。已发布的 ZIP 可使用[旧版旋钮配方](https://github.com/callvesper/morpheion-blender-addon/blob/4.5-0.0.1/tests/fixtures/knob.json)。
+
+### Blender 插件
+
+命令行可独立使用。两个可选侧栏插件的源码、构建和发布由 [morpheion-blender-addon](https://github.com/callvesper/morpheion-blender-addon) 独立维护，采用 GPL-3.0-or-later。本仓库和工具包均不附带 Blender 插件。
+
+[下载 4.5-0.0.1](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) · [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip) · [人体结构建议 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/figure-guide-4.5-0.0.1.zip)
+
+版本号前半段是 Blender 版本，后半段是插件版本。在 Blender 4.5 打开「编辑 → 偏好设置 → 插件 → 从磁盘安装」，选择所需 ZIP，无需解压。启用后在三维视图按 N 打开「造型台」。
+
+`./studio/cli plugins` 仅显示下载与联测指引。运行侧栏联测时，将环境变量 `MORPHEION_AGENTKIT_ADDON` 设为上述主插件 ZIP 的绝对路径，再执行 `./studio/cli verify init`。若已启动后台，先运行 `./studio/cli stop` 让下次启动读取新配置。部分带侧栏回放的工程导出也需要该 ZIP。
+
+</details>
+
+<details>
+<summary>JSON 配方与旧文件兼容</summary>
+
+新配方和报告统一使用 ASCII 键名。[旋钮示例](studio/samples/knob.json)用 `cross_sections` 表示截面，`ring_points` 表示每环点数，`segments` 表示分段数，`capped` 控制封口。对象名称等文本值保留原语言。当前源码兼容读取旧中文键，同一字段的新旧键并存时会报错。[字段表](studio/morpheion_core/json_io.py)列出固定键名。未收录的非 ASCII 动态键使用 `__utf8_` 前缀和 UTF-8 十六进制编码，可无损还原。
+
+</details>
+
+## 当前能力边界
+
+- **设计判断**　工具能测量比例和曲面变化，比较候选方案。角色风格、神态和有意夸张的比例仍需结合设计目标判断。
+- **自动化范围**　智能体需要明确的模型、配方或测量输入。局部试修需要指定作用区域和保护要求，部分检查要求前后网格点序与拓扑一致。
+- **动态验证**　结论只覆盖已检查的姿势、时刻和部件。采样未发现穿插，仍可能在采样间隔内发生碰撞。
+
+## 文档与构建
 
 - [建模与测量手册](studio/README.md)和[工具导航](studio/roadmap.md)介绍命令、依赖和验证范围。
 - 运行 `python3 -B studio/release.py` 构建独立工具包 `studio/release/morpheion-agentkit-0.0.1.zip`。
@@ -93,4 +184,4 @@
 
 ## 许可
 
-自有代码、文档与随附的通用样例采用 [MITNC-1.0](LICENSE)，含特定主体使用及再分发限制。紫莲翼使的角色设计与展示图不在该工具许可范围内。第三方组件保留各自许可。
+自有代码、文档与随附的通用样例采用 [MITNC-1.0](LICENSE)，含特定主体使用及再分发限制。膝关节对照图、紫莲翼使的角色设计与展示图不在该工具许可范围内。第三方组件保留各自许可。
