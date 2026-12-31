@@ -1,7 +1,7 @@
 """同一关节中心的多姿态剖面，对不同拓扑使用相同的毫米坐标和测站。"""
 
 from pathlib import Path
-import json
+from morpheion_core import json_io as json
 import tempfile
 import numpy as np
 

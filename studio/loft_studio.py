@@ -1265,7 +1265,7 @@ def save_study(group, recipe, sampler=None, reference=None, fill=0):
     check(not path.is_symlink() and not status.is_symlink(), "样件路径不能是链接")
     exists = path.exists()
     if exists:
-        import json
+        from morpheion_core import json_io as json
 
         check(
             not path.is_symlink() and not status.is_symlink() and status.is_file(),

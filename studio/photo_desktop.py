@@ -1,6 +1,6 @@
 """Exercise the photographic scene controls with Blender on an isolated display."""
 
-import json
+from morpheion_core import json_io as json
 
 import bpy
 

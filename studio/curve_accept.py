@@ -1,6 +1,6 @@
 """Independent readback, undo, occlusion and calibrated render checks."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 
 from morpheion_core.core import check

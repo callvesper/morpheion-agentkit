@@ -1,6 +1,7 @@
 """Local per-user transport. Only structured, bounded requests, no arbitrary scripts."""
 
-import hashlib, json, os, socket, stat, struct, sys, tempfile
+import hashlib, os, socket, stat, struct, sys, tempfile
+from . import json_io as json
 from pathlib import Path
 
 VERSION = 1

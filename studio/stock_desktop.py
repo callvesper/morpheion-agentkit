@@ -1,6 +1,6 @@
 """Drive the shipped shelf in a disposable desktop with a real grip mesh."""
 
-import json
+from morpheion_core import json_io as json
 import tempfile
 from pathlib import Path
 

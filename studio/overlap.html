@@ -29,7 +29,8 @@ input{flex:1;min-width:100px;accent-color:#007772}nav{margin:3px 0 12px}#problem
 <section><h2>随骨截面与材料复查</h2><div class="numbers"><table><thead><tr><th>样本</th><th>轴位与厚度 (mm)</th><th>最长主伸缩</th><th>最小面比</th><th>褶外最小面比</th><th>褶外最大折角</th></tr></thead><tbody id="material"></tbody></table></div><p>参照提供对标读数，不代表参照本身通过限值。交点明细和首次相穿的原点号见原始读数。</p></section>
 <script id="data" type="application/json"><!--AUDIT_DATA--></script>
 <script>
-const el=id=>document.getElementById(id), d=JSON.parse(el('data').textContent), rows=d.样本[0].逐姿;
+/*VIEW_FIELDS*/
+const el=id=>document.getElementById(id), d=restoreFields(JSON.parse(el('data').textContent)), rows=d.样本[0].逐姿;
 const fmt=(x,n=2)=>x==null?'—':x.toFixed(n),deg=x=>x==null?'—':Number(x.toFixed(4))+'°';
 function status(ok){let badge=document.createElement('span');badge.className=ok===true?'pass':ok===false?'fail':'info';badge.textContent=ok===true?'已过所测项':ok===false?'未通过':'只诊断';return badge}
 function add(id,items){let tr=el(id).insertRow();for(let v of items){let td=tr.insertCell();if(v instanceof Node)td.append(v);else td.textContent=v}return tr}

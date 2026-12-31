@@ -1,7 +1,6 @@
 """Build and cold-open portable hinge trials through the installed add-on."""
 
 import importlib
-import json
 import sys
 import time
 from pathlib import Path
@@ -9,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.bend_pack import lengths
 from morpheion_core.core import check
 from morpheion_core.hinge_case import Study

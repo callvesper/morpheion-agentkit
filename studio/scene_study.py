@@ -1,6 +1,6 @@
 """Cold-open a new portable study inside isolated Blender processes only."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import subprocess
 import tempfile

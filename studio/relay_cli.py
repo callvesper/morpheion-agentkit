@@ -1,6 +1,6 @@
 """CLI for selecting one calibrated shape and a piecewise-linear native activation curve."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import subprocess
 import tempfile

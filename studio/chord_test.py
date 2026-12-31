@@ -1,6 +1,6 @@
 """Conformance checks for broad hollows, short openings, controls and reversibility."""
 
-import json
+from morpheion_core import json_io as json
 import tempfile
 import unittest
 from pathlib import Path

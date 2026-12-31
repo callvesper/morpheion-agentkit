@@ -1,5 +1,6 @@
 """Exercise an isolated install of the standalone add-on in the empty worker."""
-import bpy, tempfile,sys,importlib,json
+import bpy, tempfile, sys, importlib
+from morpheion_core import json_io as json
 from contextlib import contextmanager
 from pathlib import Path
 import numpy as np

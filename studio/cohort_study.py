@@ -1,12 +1,12 @@
 """Reproduce a transferred collision, then keep the moving assembly and the old animation intact."""
 
-import json
 import sys
 import time
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from interpose_study import inventory, reject
 from paint_study import module

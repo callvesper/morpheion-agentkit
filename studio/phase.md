@@ -35,14 +35,14 @@ b=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["工程"])' 
 
 ```json
 {
-  "名称": "一次弯曲",
-  "校准": ["甲"],
-  "列": [{"名称":"弯角","单位":"度","读法":"归一"}],
-  "时刻": [12,12.5,13,13.5,14],
-  "原轨": {"弯角":[5,12,35,85,95]},
-  "当前": {"弯角":[5,32,59,80,95]},
-  "参照": [
-    {"编号":"乙","来源":"合成示例","时刻":[0,0.5,1],"数据":{"弯角":[0,60,100]}}
+  "display_name": "一次弯曲",
+  "calibration": ["甲"],
+  "model_columns": [{"display_name":"弯角","model_unit":"度","interpretation":"归一"}],
+  "model_time": [12,12.5,13,13.5,14],
+  "original_track": {"bend_angle":[5,12,35,85,95]},
+  "current": {"bend_angle":[5,32,59,80,95]},
+  "model_reference": [
+    {"identifier":"乙","model_source":"合成示例","model_time":[0,0.5,1],"model_data":{"bend_angle":[0,60,100]}}
   ]
 }
 ```

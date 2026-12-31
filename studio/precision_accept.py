@@ -64,7 +64,7 @@ def verify(quiet=True, wide=False):
     from pose_accept import paired_args
     from precision_cli import diagnose
     from series_cli import run, example, command
-    import json
+    from morpheion_core import json_io as json
 
     base = sample()
     shifted = sample(offset=4)

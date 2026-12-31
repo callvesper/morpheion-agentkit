@@ -6,6 +6,12 @@
 
 ![三个自带样件，从左到右为青釉旋钮、双环手镯和紫釉吊坠](docs/showcase.png)
 
+## JSON 键名
+
+新配方和报告统一使用 ASCII 键名。[旋钮示例](studio/samples/knob.json)用 `cross_sections` 表示截面，`ring_points` 表示每环点数，`segments` 表示分段数，`capped` 控制封口。对象名称等文本值保留原语言。当前源码兼容读取旧中文键，同一字段的新旧键并存时会报错。[字段表](studio/morpheion_core/json_io.py)列出固定键名。未收录的非 ASCII 动态键使用 `__utf8_` 前缀和 UTF-8 十六进制编码，可无损还原。
+
+**Blender 兼容性**　已发布的 4.5-0.0.1 使用旧格式。读取新配方请在[插件仓库](https://github.com/callvesper/morpheion-blender-addon)的 main 分支运行 `python3 -B build.py`，再从磁盘安装。已发布的 ZIP 可使用[旧版旋钮配方](https://github.com/callvesper/morpheion-blender-addon/blob/4.5-0.0.1/tests/fixtures/knob.json)。
+
 ## Blender 插件
 
 命令行可独立使用。两个可选侧栏插件的源码、构建和发布由 [morpheion-blender-addon](https://github.com/callvesper/morpheion-blender-addon) 独立维护，采用 GPL-3.0-or-later。本仓库和工具包均不附带 Blender 插件。
@@ -50,9 +56,9 @@
 
 ```bash
 ./studio/cli generate studio/samples/bracelet.cpp --error 0.015 --validate
-./studio/cli generate studio/samples/bracelet.cpp --params '{"横半径":24}' --error 0.015 --validate
+./studio/cli generate studio/samples/bracelet.cpp --params '{"horizontal_radius":24}' --error 0.015 --validate
 ./studio/cli generate studio/samples/pendant.cpp --error 0.015 --validate
-./studio/cli generate studio/samples/pendant.cpp --params '{"瓣高":15}' --error 0.015 --validate
+./studio/cli generate studio/samples/pendant.cpp --params '{"petal_height":15}' --error 0.015 --validate
 ./studio/cli stop
 ```
 

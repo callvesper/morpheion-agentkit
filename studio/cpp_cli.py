@@ -1,6 +1,6 @@
 """Only this explicit CLI command interprets C++ input. Loft recipes are passive data."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 
 from cpp_runner import generate, load_source

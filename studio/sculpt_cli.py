@@ -1,7 +1,7 @@
 """Short content-bound history for named, non-destructive sculpt edits on one independent surface."""
 
 import copy
-import json
+from morpheion_core import json_io as json
 import re
 from pathlib import Path
 

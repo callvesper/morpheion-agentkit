@@ -31,9 +31,9 @@
 
 ```json
 {
-  "机位": [{"名称":"标定","中心mm":[0,0,0],"角度":[0,0],"画宽mm":1120,"尺寸":[960,640]}],
-  "灯组": [{"名称":"素灰","灯":[{"方向":[-0.3,-1,0.6],"能量":3.5}],"背景":{"底色":"#707079"}}],
-  "采样": 16
+  "model_camera": [{"display_name":"标定","model_center_mm":[0,0,0],"model_angle":[0,0],"canvas_width_mm":1120,"model_size":[960,640]}],
+  "model_lights": [{"display_name":"素灰","model_light":[{"model_direction":[-0.3,-1,0.6],"energy":3.5}],"background":{"background_color":"#707079"}}],
+  "model_sampling": 16
 }
 ```
 
@@ -74,7 +74,7 @@
 | 独占前景率 | 该组独占前景格除以其画内投影格。分母为零时返回 null |
 | 投影框、前景框 | 对应格心所在的最小闭矩形，按左上起点从零编号。空集返回 null |
 
-自备 JSON 的「机位」采用上面的单个机位格式。「分组」为组名到网格列表的映射。每个网格是 `[世界毫米点表, 从零起三角面]`。长边 16 至 2048 格，默认 640。所有网格按双面不透明计算，允许左右上下超出画幅，另报出框顶点。触及或越过前后裁切面时中止。可在「裁切mm」指定沿相机视轴的近、远距离。在工程内 `morpheion_core.photo_cover.stage(c, {"前":[a,b],"后":[d]})` 自动采用当前已核对的摄影机裁切距离和求值网格。`measure(groups, view, long_side=960)` 接收明确的数值输入。选取 2 至 64 组，格数乘组数上限 3200 万。
+自备 JSON 的「机位」采用上面的单个机位格式。「分组」为组名到网格列表的映射。每个网格是 `[世界毫米点表, 从零起三角面]`。长边 16 至 2048 格，默认 640。所有网格按双面不透明计算，允许左右上下超出画幅，另报出框顶点。触及或越过前后裁切面时中止。可在「裁切mm」指定沿相机视轴的近、远距离。在工程内 `morpheion_core.photo_cover.stage(c, {"model_before":[a,b],"model_after":[d]})` 自动采用当前已核对的摄影机裁切距离和求值网格。`measure(groups, view, long_side=960)` 接收明确的数值输入。选取 2 至 64 组，格数乘组数上限 3200 万。
 
 `test cover` 包括解析矩形、共面与边沿、超框、透视及转屏。单独的射线求交法核对不同机位的结果。`verify cover` 用三件独立试样在正面和斜透视视图分别复现无遮挡和相互遮挡，复用工程再核对。加 `--desktop` 实点侧栏，测后撤摄影。
 
@@ -121,11 +121,11 @@
 
 ```json
 {
-  "装配":"part.blend","帧":6,"对象":{"片":["Shell"],"遮挡":["Cap"]},"主体":"片",
-  "机位":{"名称":"Front","中心mm":[0,0,0],"角度":[0,0],"尺寸":[400,320],"画宽mm":200,"镜移":[0.1,-0.15]},
-  "选边":{"折线px":[[210,60],[210,150]],"半宽px":8,"侧":"右"},
-  "行段px":[60,150],"错行步距px":[4,6,8],
-  "控制":{"对象":"Rig","属性":"Adjust","前":0,"后":1}
+  "model_assembly":"part.blend","model_frame":6,"model_objects":{"model_patch":["Shell"],"occlusion":["Cap"]},"main_body":"片",
+  "model_camera":{"display_name":"Front","model_center_mm":[0,0,0],"model_angle":[0,0],"model_size":[400,320],"canvas_width_mm":200,"mirror_shift":[0.1,-0.15]},
+  "selected_edges":{"polyline_px":[[210,60],[210,150]],"half_width_px":8,"model_side":"右"},
+  "row_span_px":[60,150],"stagger_step_px":[4,6,8],
+  "model_controls":{"model_objects":"Rig","attribute":"Adjust","model_before":0,"model_after":1}
 }
 ```
 

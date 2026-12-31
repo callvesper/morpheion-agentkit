@@ -1,13 +1,15 @@
 """Cold add-on regression on an explicit empty-scene grid. No user scenes."""
 
 import bpy
-import sys, json
+import sys
 from pathlib import Path
 import numpy as np
 
 archive, d = map(Path, sys.argv[-2:])
 sys.path.insert(0, str(archive))
 import morpheion_agentkit
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_agentkit import local_panel
 
 assert str(archive) in morpheion_agentkit.__file__

@@ -1,6 +1,6 @@
 """Native mesh and independent controls. Preserve the original on failed edits."""
 
-import json
+from . import json_io as json
 
 import bpy
 import numpy as np

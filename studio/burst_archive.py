@@ -1,7 +1,7 @@
 """Resumable stills. Each frame is published with its original camera note in one directory."""
 
 from file_lock import exclusive, MARKER
-import json
+from morpheion_core import json_io as json
 import os
 import tempfile
 from contextlib import contextmanager

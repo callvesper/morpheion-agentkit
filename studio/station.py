@@ -1,4 +1,5 @@
-import json, sys
+import sys
+from morpheion_core import json_io as json
 from pathlib import Path
 
 

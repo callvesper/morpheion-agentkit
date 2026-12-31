@@ -1,6 +1,6 @@
 """Independent geometry, binding and refusal tests for the adaptive brush."""
 
-import json
+from morpheion_core import json_io as json
 import tempfile
 import unittest
 from copy import deepcopy

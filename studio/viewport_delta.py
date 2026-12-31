@@ -1,7 +1,7 @@
 """Read untouched solid-view screenshots; the sidebar and window edges are out of the sample."""
 
 from hashlib import sha256
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 import shutil
 import subprocess

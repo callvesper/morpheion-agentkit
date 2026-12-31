@@ -92,7 +92,7 @@ def serve():
         finally:Path(address).unlink(missing_ok=True)
 
 def once(folder):
-    import json
+    from morpheion_core import json_io as json
     request = folder / "request.json"
     check(request.stat().st_size <= bridge.MAX_PACKET, "请求超出限制")
     msg = json.loads(request.read_bytes())

@@ -810,7 +810,7 @@ class TestPoseLOD(unittest.TestCase):
 
     def test_cli_roundtrip(self):
         from patch_lod_cli import example
-        import json
+        from morpheion_core import json_io as json
 
         data, params = example()
         with tempfile.TemporaryDirectory() as where:
@@ -1049,7 +1049,7 @@ class TestMotionIntervals(unittest.TestCase):
             self.assertEqual(set(zip(*candidates(a, b, f, active, order))), expected)
 
     def test_file_repair_and_recheck(self):
-        import json
+        from morpheion_core import json_io as json
 
         raw, spec = TestPoseLOD.fan()
         with tempfile.TemporaryDirectory() as tmp:

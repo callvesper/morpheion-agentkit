@@ -1,6 +1,6 @@
 """Short lived, isolated Blender reads for explicit files. No desktop state or script autoexec."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import subprocess
 from pathlib import Path

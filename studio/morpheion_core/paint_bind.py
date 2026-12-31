@@ -1,6 +1,6 @@
 """Transactional object-linked material sets: the source mesh and its materials stay intact."""
 
-import json
+from . import json_io as json
 from collections import Counter
 
 import bpy

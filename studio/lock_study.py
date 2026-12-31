@@ -1,12 +1,12 @@
 """Portable hair study with installed add-on playback verification."""
 
-import json
 import sys
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from morpheion_core.lock_motion import simulate
 from morpheion_core.locks import describe

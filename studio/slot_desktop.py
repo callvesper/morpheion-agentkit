@@ -1,6 +1,6 @@
 """Test local and member-based colour forks on the installed desktop."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 

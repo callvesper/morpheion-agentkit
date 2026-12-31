@@ -44,12 +44,12 @@
 
 ```json
 {
-  "柔摆": {
-    "骨架": "试架", "骨名": "FKO_摆杆",
-    "静锚mm": [0, 0, 158], "静梢mm": [0, 0, -150], "静轴": [0, 0, -1],
-    "信号时段": [1, 33, 2],
-    "频率Hz": 3.1, "阻尼比": 0.74, "响应倍数": 0.57,
-    "限幅mm": 38, "缓冲Hz": 3.3, "缓冲阻尼比": 0.79, "收束帧": 4
+  "soft_swing": {
+    "skeleton": "试架", "bone_name": "FKO_摆杆",
+    "rest_anchor_mm": [0, 0, 158], "rest_tip_mm": [0, 0, -150], "rest_axis": [0, 0, -1],
+    "signal_interval": [1, 33, 2],
+    "frequency_hz": 3.1, "damping_ratio": 0.74, "response_factor": 0.57,
+    "amplitude_limit_mm": 38, "damping_hz": 3.3, "buffer_damping_ratio": 0.79, "taper_frame": 4
   }
 }
 ```

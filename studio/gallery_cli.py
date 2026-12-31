@@ -1,6 +1,6 @@
 """Compile or verify a review in an explicitly supplied directory."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import tempfile
 from pathlib import Path

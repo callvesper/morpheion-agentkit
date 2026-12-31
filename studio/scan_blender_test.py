@@ -12,6 +12,8 @@ import morpheion_agentkit
 
 assert archive in morpheion_agentkit.__file__
 morpheion_agentkit.register()
+if hasattr(morpheion_agentkit, "json_io"):
+    from morpheion_agentkit import json_io as json
 try:
     scene = bpy.context.scene
     with np.load(d / "mesh.npz") as z:

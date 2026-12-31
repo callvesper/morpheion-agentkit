@@ -1,6 +1,5 @@
 """Verify transmission on native surfaces against two calibrated backgrounds."""
 
-import json
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -8,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from interpose_study import reject
 from paint_study import lights, module

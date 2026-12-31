@@ -1,6 +1,6 @@
 """Use explicit geometry, or trace native photographs back to triangles and parts."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import struct
 import subprocess

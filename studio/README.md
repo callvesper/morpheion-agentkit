@@ -277,7 +277,7 @@ Blender 从磁盘安装 [造型台主插件 ZIP](https://github.com/callvesper/m
 [关节剖面](sections.md) 可以直接从指定 Blender 装配读取网格和三骨链，或用毫米制 NPZ 对比多个不同拓扑的样本。用 `./cli sections --example fold-input` 生成试片，用 `./cli sections fold-input/recipe.json fold-output` 输出可离线查看的同尺剖面和逐站明细。
 
 ```bash
-./cli generate samples/cranium.cpp --params '{"颅弧":0.8,"面宽支撑":3}' --multiplier 2 | ./cli sculpt - head --validate
+./cli generate samples/cranium.cpp --params '{"skull_arc":0.8,"face_width_support":3}' --multiplier 2 | ./cli sculpt - head --validate
 ./cli loft samples/section-fit.json --verbose
 ./cli loft samples/sleeve.json --validate
 ./cli loft samples/sleeve.json --combine samples/forearm.json --recipe | ./cli assembly - --part 暮铃袖 --neighbor 素瓷前臂 --spacing 2
@@ -296,10 +296,10 @@ Blender 从磁盘安装 [造型台主插件 ZIP](https://github.com/callvesper/m
 `outline` 可直接读取离线三角网格。JSON 只含 `v` 和 `f`，分别为毫米顶点和从零起算的三角面索引。该输入不使用 `--validate`。下面的两块试片在三条测线上均相隔 2 mm，在首尾行之间的投影间隙面积为 6 mm²。
 
 ```sh
-./cli outline '{"v":[[0,0,0],[2,0,0],[2,0,3],[0,0,3],[4,0,0],[6,0,0],[6,0,3],[4,0,3]],"f":[[0,1,2],[0,2,3],[4,5,6],[4,6,7]]}' --rulers '[{"行":[-3,-1,0],"读间隙":true}]'
+./cli outline '{"v":[[0,0,0],[2,0,0],[2,0,3],[0,0,3],[4,0,0],[6,0,0],[6,0,3],[4,0,3]],"f":[[0,1,2],[0,2,3],[4,5,6],[4,6,7]]}' --rulers '[{"model_rows":[-3,-1,0],"read_gap":true}]'
 ```
 
-- 行号递增。每行合并投影重叠的线段，量外缘之间每段未覆盖区。可加 `"间隙窗口px":[2.5,3.5]` 选择与窗口重叠的完整间隙。窗口只选段，不裁短间隙。换姿势时固定机位、比例、行和窗口。
+- 行号递增。每行合并投影重叠的线段，量外缘之间每段未覆盖区。可加 `"gap_window_px":[2.5,3.5]` 选择与窗口重叠的完整间隙。窗口只选段，不裁短间隙。换姿势时固定机位、比例、行和窗口。
 - 闭合行记 0，缺测行记 `null`。相邻行总宽按梯形法积分，单行或有缺测时面积留空。短于行距的变化可能漏采。投影空隙不代表三维物理间距。
 - `--reference` 对照段数变化行、每行总宽和面积。加 `--verbose` 看两组端点及分段宽度。限移仍只检查外缘。可在 `bake --outline` 中使用相同标尺复核各姿势。
 

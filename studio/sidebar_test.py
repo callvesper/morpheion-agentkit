@@ -1,10 +1,13 @@
 """Exercise the installed add-on both headlessly and by physical clicks in private Xvfb."""
 
-import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 
 
 def verify(desktop):
@@ -180,5 +183,4 @@ def exercise(c, kit, area, ui, send, shot):
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     probe()

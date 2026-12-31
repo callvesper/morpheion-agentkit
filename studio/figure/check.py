@@ -1,5 +1,8 @@
-import subprocess, json, math
+import subprocess, math
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from morpheion_core import json_io as json
 from figure_guide import guide as g, spindle
 
 d = g.load()
@@ -33,7 +36,7 @@ for row in face:
     assert math.isclose(reverse["结果"][0]["参考值"], 100)
 assert not g.calculate(d, *keys[:2], "少女", "下半脸")["结果"]
 assert not g.calculate(d, *keys[:2], "成年女性", "下半脸")["结果"]
-for invalid in ["{}", '{"版本":1,"版本":2}']:
+for invalid in ["{}", '{"model_version":1,"model_version":2}']:
     try:
         g.decode(invalid)
     except ValueError:

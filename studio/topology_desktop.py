@@ -1,6 +1,6 @@
 """Exercise the distributed topology panel in the isolated test viewport."""
 
-import json
+from morpheion_core import json_io as json
 import bpy
 from mathutils import Euler
 from topology_accept import grid

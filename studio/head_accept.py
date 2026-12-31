@@ -1,6 +1,6 @@
 """End-to-end study on the same two-density C++ head. The detector never receives the key."""
 
-import json
+from morpheion_core import json_io as json
 import sys
 from pathlib import Path
 from time import perf_counter

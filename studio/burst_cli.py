@@ -1,6 +1,6 @@
 """Drive the installed plug-in in a fresh Blender process and verify a silent movie."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import shutil
 import subprocess

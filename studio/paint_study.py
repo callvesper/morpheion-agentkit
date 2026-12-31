@@ -1,7 +1,6 @@
 """Build and verify editable material studies in separate Blender processes."""
 
 import importlib
-import json
 import math
 import sys
 import time
@@ -9,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from storage import atomic, canonical, digest, sha
 

@@ -518,7 +518,7 @@ def run():
 
 
 def verify():
-    import json
+    from morpheion_core import json_io as json
 
     grade, _ = command(["--示例", "--放量", "--工程"])
     whole, _ = command(["--示例", "--整面"])

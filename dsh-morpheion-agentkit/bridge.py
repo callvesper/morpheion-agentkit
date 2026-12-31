@@ -3,7 +3,6 @@
 import contextlib
 import runpy
 import hashlib
-import json
 import os
 from pathlib import Path
 import re
@@ -16,6 +15,8 @@ import time
 ROOT = Path.cwd().resolve()
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 CLI = RUNTIME / "studio/cli"
+sys.path.insert(0, str(CLI.parent))
+from morpheion_core import json_io as json
 exclusive = runpy.run_path(str(CLI.parent / "file_lock.py"))["exclusive"]
 HOME = ROOT / ".work/morpheion-agentkit-dsh"
 LIMIT = 5900

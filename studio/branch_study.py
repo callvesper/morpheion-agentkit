@@ -1,13 +1,13 @@
 """A live moving seat, plus the measured counterexample from independently keyed poses."""
 
 import importlib
-import json
 import sys
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from morpheion_core.flow_grid import apply
 from morpheion_core.orn_branch_plan import parse

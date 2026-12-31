@@ -2,7 +2,8 @@
 
 from pathlib import Path
 import re
-import hashlib, json, os, subprocess, tempfile, zipfile
+import hashlib, os, subprocess, tempfile, zipfile
+from morpheion_core import json_io as json
 from runtime_paths import resolve
 
 D = Path(__file__).resolve().parent
@@ -91,7 +92,7 @@ def smoke(archive):
         guide = json.loads(invoke("./cli","help","plan"))
         if guide != json.loads(invoke(str(D / "cli"), "help", "plan")):
             raise ValueError("独立包诊断方式不符")
-        invoke(python, "-B", "-m", "unittest", "-q", "discovery_test",
+        invoke(python, "-B", "-m", "unittest", "-q", "discovery_test", "json_keys_test",
                "rank_diagnosis_test.Ranking.test_screen")
         return dict(命令数=len(commands), 专项数=sum(" " in k for k in keys), 诊断命令数=len(guide["按命令支持"]), 排序与复诊=True)
 

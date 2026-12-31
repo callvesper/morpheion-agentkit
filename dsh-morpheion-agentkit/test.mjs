@@ -86,48 +86,48 @@ try {
   const guard = await call('morpheion_agentkit_plan',{task:'guard',query:'轮廓'})
   const source = join(installed,'runtime/studio/samples/shell.json')
   const initial = await call('morpheion_agentkit_execute',{argv:['outline','--fit',source]})
-  const shape = initial.结果
+  const shape = initial.model_results
   await writeFile('reference.json',JSON.stringify(shape))
-  shape.轮廓.正[2][2] += 2
+  shape.silhouette.model_front[2][2] += 2
   await writeFile('shifted.json',JSON.stringify(shape))
-  const fail = await call('morpheion_agentkit_execute',{task:'guard',item:guard.本次[0].id,
+  const fail = await call('morpheion_agentkit_execute',{task:'guard',item:guard.current_items[0].id,
     argv:['outline','shifted.json','--target','reference.json','--tolerance','.2','--next']})
-  assert.equal(fail.退出码,2)
-  assert.equal(fail.结果.实测诊断.步骤[0].规则,'outline')
-  await assert.rejects(call('morpheion_agentkit_review',{task:'guard',item:guard.本次[0].id,state:'已复测',
-    evidence:[fail.完整结果],note:'应当拒绝'}),/实测/)
-  assert.equal((await call('morpheion_agentkit_status',{task:'guard'})).项目[0].状态,'未通过')
+  assert.equal(fail.exit_code,2)
+  assert.equal(fail.model_results.measurement_diagnosis.model_steps[0].model_rule,'outline')
+  await assert.rejects(call('morpheion_agentkit_review',{task:'guard',item:guard.current_items[0].id,state:'已复测',
+    evidence:[fail.full_result],note:'应当拒绝'}),/实测/)
+  assert.equal((await call('morpheion_agentkit_status',{task:'guard'})).item_name[0].model_status,'未通过')
   const task='knob'
   const query='袖口穿手，黑线'
-  assert.ok((await call('morpheion_agentkit_search',{query:'减面'})).工具['mesh --lod'])
-  assert.equal((await call('morpheion_agentkit_plan',{query,task})).本次.length,2)
-  assert.equal((await call('morpheion_agentkit_plan',{query,task})).累计,2)
-  assert.equal((await call('morpheion_agentkit_plan',{query:"旋钮放样 '$(touch INJECTED)'",preview:true})).验收,0)
-  assert.equal((await call('morpheion_agentkit_status',{})).已建清单,false)
+  assert.ok((await call('morpheion_agentkit_search',{query:'减面'})).model_tools['mesh --lod'])
+  assert.equal((await call('morpheion_agentkit_plan',{query,task})).current_items.length,2)
+  assert.equal((await call('morpheion_agentkit_plan',{query,task})).total_count,2)
+  assert.equal((await call('morpheion_agentkit_plan',{query:"旋钮放样 '$(touch INJECTED)'",preview:true})).acceptance,0)
+  assert.equal((await call('morpheion_agentkit_status',{})).task_exists,false)
   const {existsSync}=await import('node:fs')
   assert.ok(!existsSync('INJECTED'))
-  await writeFile('knob.json',JSON.stringify({截面:[[0,12,12],[8,16,16],[14,12,12]],封口:true,环点:24,分段:4}))
+  await writeFile('knob.json',JSON.stringify({cross_sections:[[0,12,12],[8,16,16],[14,12,12]],capped:true,ring_points:24,segments:4}))
   const a=await call('morpheion_agentkit_plan',{task,query:'旋钮放样'})
-  const item=a.本次[0].id
+  const item=a.current_items[0].id
   const review={task,item,state:'已复测',note:'独立旋钮，仅检查求值和复原',evidence:['mesh.json']}
   await call('morpheion_agentkit_execute',{task,item,argv:['example','knob']})
   await assert.rejects(call('morpheion_agentkit_review',{...review,evidence:['knob.json']}),/实测/)
   const argv=['loft','knob.json','--validate','--next']
   const r=await call('morpheion_agentkit_execute',{task,item,argv,output:'mesh.json'})
-  assert.ok(r.结果?.回位 && r.结果?.部件 && r.退出码===0,JSON.stringify(r).slice(0,500))
+  assert.ok(r.model_results?.model_reset && r.model_results?.model_parts && r.exit_code===0,JSON.stringify(r).slice(0,500))
   await assert.rejects(call('morpheion_agentkit_execute',{argv,output:'mesh.json'}),/新文件/)
   const diag=await call('morpheion_agentkit_diagnose',{task,item,reports:['mesh.json']})
-  assert.deepEqual(diag.结果,r.结果.实测诊断)
+  assert.deepEqual(diag.model_results,r.model_results.measurement_diagnosis)
   await call('morpheion_agentkit_review',review)
   const resume=await open('morpheion-agentkit')
-  assert.deepEqual((await resume('morpheion_agentkit_status',{task})).未结,['F1','F2'])
-  assert.deepEqual((await resume('morpheion_agentkit_status',{recent:true})).最近任务,[task,'guard'])
+  assert.deepEqual((await resume('morpheion_agentkit_status',{task})).model_unresolved,['F1','F2'])
+  assert.deepEqual((await resume('morpheion_agentkit_status',{recent:true})).recent_tasks,[task,'guard'])
   await writeFile('mesh.json','{}')
-  assert.equal((await resume('morpheion_agentkit_status',{task})).项目[2].状态,'需复核')
-  assert.equal((await resume('morpheion_agentkit_plan',{task,query:'旋钮放样'})).本次[0].状态,'需复核')
+  assert.equal((await resume('morpheion_agentkit_status',{task})).item_name[2].model_status,'需复核')
+  assert.equal((await resume('morpheion_agentkit_plan',{task,query:'旋钮放样'})).current_items[0].model_status,'需复核')
   await call('morpheion_agentkit_plan',{task:'based',query,baseline:'knob.json'})
   await writeFile('knob.json','{}')
-  assert.equal((await resume('morpheion_agentkit_status',{task:'based'})).基线已变,true)
+  assert.equal((await resume('morpheion_agentkit_status',{task:'based'})).baseline_changed,true)
   await assert.rejects(call('morpheion_agentkit_plan',{task:'based',query}),/基线/)
   await call('morpheion_agentkit_execute',{argv:['stop']})
   for(const handle of handles) await handle.dispose()

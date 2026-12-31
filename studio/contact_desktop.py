@@ -1,6 +1,6 @@
 """Real N-panel controls, including modal cancellation and readback."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 

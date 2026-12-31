@@ -6,7 +6,7 @@ cd "$root"
 python3 -B -c "from addon_reference import verified; verified()"
 binary="$(python3 -B runtime_paths.py --blender-path)"
 test -x "$binary"
-if ! ./cli status | python3 -c "import json,sys;sys.exit(int(json.load(sys.stdin)['后台'] is not None))"; then
+if ! ./cli status | python3 -c "from morpheion_core import json_io as json;import sys;sys.exit(int(json.load(sys.stdin)['后台'] is not None))"; then
     echo "请先结束本工具当前一轮，再在隔离环境复验。" >&2
     exit 1
 fi
@@ -24,7 +24,7 @@ bwrap --die-with-parent --unshare-net --unshare-pid --unshare-ipc --clearenv \
     --setenv HOME /tmp --setenv BLENDER "/runtime/$(basename "$binary")" /bin/bash -euo pipefail <<'INSIDE'
     report_failure() {
         printf '隔离复验失败  %s\n' "$1" >&2
-        grep -H '^{"错误":' /tmp/*.json 2>/dev/null | cut -c1-600 >&2 || true
+        grep -H '^{"error_message":' /tmp/*.json 2>/dev/null | cut -c1-600 >&2 || true
     }
     trap 'report_failure "$BASH_COMMAND"' ERR
     test -z "$(ls -A /home)"
@@ -39,7 +39,8 @@ bwrap --die-with-parent --unshare-net --unshare-pid --unshare-ipc --clearenv \
     ./cli help --verbose > /tmp/catalog.json
     ./cli verify > /tmp/checks.json
     python3 - <<'CATALOG' > /tmp/routes
-import json
+
+from morpheion_core import json_io as json
 index = json.load(open("/tmp/catalog.json"))
 checks = json.load(open("/tmp/checks.json"))
 assert index["checks"]["verify"] == checks["verify"]
@@ -147,7 +148,8 @@ CATALOG
     ./cli plan material >/tmp/paint-plan.json
     ./cli plan relay >/tmp/relay-plan.json
     python3 - <<'PY'
-import json
+
+from morpheion_core import json_io as json
 phase=json.load(open('/tmp/phase511.json'))
 assert phase["单测重现"] and phase["来源保护"] and len(phase["试片"])==4
 assert all(phase["试片"][n]["外移改善数"]==3 for n in ("弯膝","斜指节"))
@@ -318,7 +320,8 @@ PY
     ./cli test ornaments
     ./cli verify ornaments --quiet >/tmp/orn59.json
     python3 - <<'PY'
-import json
+
+from morpheion_core import json_io as json
 rec=json.load(open('/tmp/orn59.json'))
 assert rec["原骨挂座"]["核对时刻数"] == 97 and rec["原骨挂座"]["原骨联动峰差mm"] < .0001
 assert rec["原骨挂座"]["峰时刻与独立及随骨误差mm"][1] > .55
@@ -336,7 +339,8 @@ PY
     ./cli test hinge > /tmp/hinge-basic.json
     ./cli verify hinge --quiet > /tmp/hinge-check.json
     python3 - <<'PY'
-import json
+
+from morpheion_core import json_io as json
 r = json.load(open('/tmp/hinge-check.json'))
 assert r["复用一致"]
 examples = {k:v["冷开"] for k, v in r["折角复验"].items()}
@@ -356,7 +360,8 @@ PY
             -P /work/stretch_relay_study.py -- "$mode" /tmp/relay-integer
     done
     python3 - <<'PY'
-import json
+
+from morpheion_core import json_io as json
 a = json.load(open('/tmp/relay-basic.json'))
 r = json.load(open('/tmp/relay-check.json'))
 z = json.load(open('/tmp/relay-integer/cold-check.json'))
@@ -376,7 +381,8 @@ PY
     ./cli test cloth
     ./cli verify cloth --quiet >/tmp/cloth58.json
     python3 - <<'PY'
-import json
+
+from morpheion_core import json_io as json
 r = json.load(open('/tmp/cloth58.json'))
 assert r["整面"]["改前"]["顶点最小有向距mm"] > 6 and r["整面"]["改前"]["采样最小有向距mm"] < 0
 assert r["整面"]["整面读回"]["通过"] and r["整面"]["保护点峰差mm"] == 0 and r["整面"]["再做一致"]
@@ -406,7 +412,8 @@ PY
     ./cli verify mesh --intersections --quiet >/tmp/topology.json
     ./cli mesh --example migrate --quiet >/tmp/dense.json
     python3 - <<'PY'
-import json, subprocess
+import subprocess
+from morpheion_core import json_io as json
 r = json.load(open('/tmp/dense.json'))
 sample = json.loads(subprocess.check_output(['./cli','motion',r['配方'],r['控制'],'--sample','--quiet']))
 assert sample['进程']==r['进程'] and sample['已开档']==0 and sample['回读一致'] and not sample['未过']
@@ -426,7 +433,8 @@ PY
     ./cli verify batch --quiet >/tmp/batch.json
     ./cli verify batch --surface --verbose --quiet >/tmp/curved.json
     python3 - <<'PY'
-import json, pathlib, subprocess
+import pathlib, subprocess
+from morpheion_core import json_io as json
 x = json.load(open('/tmp/curved.json'))
 assert x['档数']==4 and x['拒绝极斜'] and x['静区峰移mm']==0
 assert x['格纹选区一致'] and x['缓冲笔撤回']
@@ -452,7 +460,8 @@ PY
     if ./cli main-model || ./cli candidate || ./cli loft /tmp/fake.blend ; then exit 1; fi
     ./cli status >/tmp/status.json
     python3 - <<'PY'
-import hashlib,json,pathlib
+import hashlib,pathlib
+from morpheion_core import json_io as json
 def report(name):
     return json.loads(pathlib.Path('/tmp/'+name+'.json').read_text())
 start=report('start')
@@ -562,7 +571,7 @@ print(json.dumps(dict(启动=args,用户目录空=True,初始档案数=0,样件�
 PY
     ./cli stop
     trap - EXIT
-    id="$(python3 -c 'import json;print(json.load(open("/tmp/pose.json"))["样件编号"])')"
+    id="$(python3 -c 'from morpheion_core import json_io as json;print(json.load(open("/tmp/pose.json"))["样件编号"])')"
     if ./cli project /tmp/fake.blend; then exit 1; fi
     ./cli project "$id" --focus 0 0 0 3 >/tmp/project.json
     ./cli project "$id" --focus 0 0 0 3 >/tmp/repeated.json
@@ -575,7 +584,8 @@ PY
         "$BLENDER" --factory-startup -b -Y "/tmp/example/$name.blend" -t 4 --python-exit-code 1 -P /work/review_cold.py
     done
     python3 - <<'PY'
-import hashlib,json,pathlib
+import hashlib,pathlib
+from morpheion_core import json_io as json
 a,b=[json.loads(pathlib.Path('/tmp/'+n+'.json').read_text()) for n in ('project','repeated')]
 top=json.loads(pathlib.Path('/tmp/dense-project.json').read_text())
 assert top['求值逐档一致'] and top['回读档数']==3 and top['外部链接']==0

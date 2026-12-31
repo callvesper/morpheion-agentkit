@@ -561,7 +561,7 @@ def unchanged(obj, parent, usage, sections=()):
 
 def update(c, ob, raw):
     """Atomically replace generated geometry, retaining object identities and material edits."""
-    import json
+    from . import json_io as json
 
     from .atelier import component
 
@@ -655,7 +655,7 @@ def update(c, ob, raw):
 
 
 def read_cage(c):
-    import json
+    from . import json_io as json
 
     import bmesh
 

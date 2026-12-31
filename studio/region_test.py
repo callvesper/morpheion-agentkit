@@ -1,7 +1,7 @@
 """Offline regression for the native-surface CLI, independent of role or Blender state."""
 
 import copy
-import json
+from morpheion_core import json_io as json
 import tempfile
 import unittest
 from pathlib import Path

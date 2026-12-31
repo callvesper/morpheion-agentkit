@@ -1,13 +1,13 @@
 """Build an editable garment in an empty scene, then read back the saved motion and material layout."""
 
 import importlib
-import json
 import sys
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 
 from morpheion_core.cloth import Cloth
 from morpheion_core.cloth_motion import simulate

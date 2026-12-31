@@ -1,13 +1,13 @@
 """Real linear skin, native relative keys, cold replay and removal on a disposable study."""
 
 import importlib
-import json
 import sys
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.bend_case import Case
 from morpheion_core.bend_pack import lengths
 from morpheion_core.core import check

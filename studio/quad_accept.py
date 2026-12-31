@@ -1,6 +1,6 @@
 """Real tessellation checks and bounded shape changes on an anonymous pad."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 from morpheion_core.core import check
 from morpheion_core.function_mesh import unpack

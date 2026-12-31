@@ -1,6 +1,6 @@
 """Store native curves in a newly built scene. Recall certified frame numbers without writing channels."""
 
-import json
+from . import json_io as json
 
 import numpy as np
 

@@ -1,12 +1,13 @@
 """Build and cold-open four explicit, editable mesh studies in a disposable background process."""
 
-import json, sys
+import sys
 from pathlib import Path
 
 import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core import bend_demo, bend_replay
 from morpheion_core.bend_pack import Layer, Skin, lengths
 from morpheion_core.bend_scene import Surface, rollback

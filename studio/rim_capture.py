@@ -1,10 +1,10 @@
 """Project only the named evaluated objects, optionally on both sides of a property edit."""
 
-import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 
 import bpy
 from morpheion_core.core import check

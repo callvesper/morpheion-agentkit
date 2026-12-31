@@ -1,6 +1,6 @@
 """Drive the installed add-on in the actual independent 3D viewport."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 

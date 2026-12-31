@@ -1,6 +1,6 @@
 """Interactive tests on an isolated Blender instance and an installed public plugin."""
 
-import json
+from morpheion_core import json_io as json
 import tempfile
 from pathlib import Path
 

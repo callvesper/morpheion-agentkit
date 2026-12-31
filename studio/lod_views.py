@@ -1,6 +1,5 @@
 """Workbench comparison of explicitly sampled positions, before and after installation."""
 
-import json
 import sys
 from pathlib import Path
 
@@ -9,6 +8,7 @@ import numpy as np
 from mathutils import Matrix
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from figure_io import save
 from morpheion_core.core import check
 from storage import sha

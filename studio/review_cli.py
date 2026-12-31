@@ -29,7 +29,7 @@ def save(payload):
     if path.exists():
         check(read_file(path) == data, "复查码对应文件损坏")
     else:
-        import json
+        from morpheion_core import json_io as json
 
         check(
             len(json.dumps(data, indent=2, ensure_ascii=False).encode()) <= MAX_BYTES,

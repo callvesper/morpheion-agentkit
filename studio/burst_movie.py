@@ -1,6 +1,6 @@
 """One self-contained, silent H.264 track. Check all presentation times and decode every frame."""
 
-import json
+from morpheion_core import json_io as json
 import subprocess
 import tempfile
 from fractions import Fraction
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from burst_archive import FRAMES, MOVIE, SHOT, plain, read, sequence, write
 from morpheion_core.core import check
-from storage import canonical, digest, sha
+from storage import canonical, view_page, digest, sha
 
 NAME = "burst.mp4"
 PAGE = "playback.html"
@@ -237,10 +237,9 @@ def render(meta, record, curves=()):
         视频=record["sha256"],
         来源=record["实拍"]["来源"],
     )
-    data = canonical(info).replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     src = TEMPLATE.read_text(encoding="utf8")
     check(src.count("@@DATA@@") == 1, "回看模板有误")
-    return src.replace("@@DATA@@", data).encode("utf8")
+    return view_page(src, "@@DATA@@", info).encode("utf8")
 
 
 def movie(root, meta, proof, *, create=False):

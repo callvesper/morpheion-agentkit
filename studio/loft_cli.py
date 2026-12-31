@@ -278,7 +278,7 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
 
 def exposure(file):
     """Pair the original-size PNG and its sidecar locally. No filesystem paths go to Blender."""
-    import json
+    from morpheion_core import json_io as json
     import struct
     import sys
     from pathlib import Path

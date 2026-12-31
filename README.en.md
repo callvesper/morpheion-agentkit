@@ -6,6 +6,12 @@ Build 3D models locally from cross sections or parametric functions, then check 
 
 ![Three included examples, left to right: a teal knob, a cuff with two sliding rings and a violet pendant](docs/showcase.png)
 
+## JSON keys
+
+Use ASCII keys in all new recipes and reports. The [knob example](studio/samples/knob.json) uses `cross_sections`, `ring_points`, `segments` and `capped`. Text values, including object names, keep their original language. Current source reads legacy Chinese keys and rejects duplicate aliases. The [field map](studio/morpheion_core/json_io.py) lists the external names. Unmapped dynamic keys use a reversible `__utf8_` prefix and hexadecimal UTF-8 bytes.
+
+**Blender compatibility** — Release 4.5-0.0.1 predates these keys. For ASCII recipes, build the [add-ons from main](https://github.com/callvesper/morpheion-blender-addon#readme) with `python3 -B build.py`. The [legacy knob recipe](https://github.com/callvesper/morpheion-blender-addon/blob/4.5-0.0.1/tests/fixtures/knob.json) works with the published ZIP.
+
 ## Blender add-ons
 
 The CLI works independently. Both optional sidebar add-ons are developed, built and released separately in [morpheion-blender-addon](https://github.com/callvesper/morpheion-blender-addon) under GPL-3.0-or-later. Neither this repository nor its distributions include the Blender add-ons.
@@ -50,9 +56,9 @@ Function generation requires g++, bubblewrap, prlimit and libseccomp. Run only t
 
 ```bash
 ./studio/cli generate studio/samples/bracelet.cpp --error 0.015 --validate
-./studio/cli generate studio/samples/bracelet.cpp --params '{"横半径":24}' --error 0.015 --validate
+./studio/cli generate studio/samples/bracelet.cpp --params '{"horizontal_radius":24}' --error 0.015 --validate
 ./studio/cli generate studio/samples/pendant.cpp --error 0.015 --validate
-./studio/cli generate studio/samples/pendant.cpp --params '{"瓣高":15}' --error 0.015 --validate
+./studio/cli generate studio/samples/pendant.cpp --params '{"petal_height":15}' --error 0.015 --validate
 ./studio/cli stop
 ```
 

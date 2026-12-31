@@ -1,6 +1,6 @@
 """Drive the installed infill UI from an isolated display."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 

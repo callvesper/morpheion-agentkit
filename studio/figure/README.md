@@ -37,10 +37,10 @@ a=(--style anime --sex female --type general)
 
 ```json
 {
-  "名称":"sample","装配":"assembly.blend","网格":"skin","帧":1,
-  "关节":{
-    "左":{"肩":["rig","arm.L"],"肘":["rig","forearm.L"],"髋":["rig","thigh.L"]},
-    "右":{"肩":["rig","arm.R"],"肘":["rig","forearm.R"],"髋":["rig","thigh.R"]}
+  "display_name":"sample","model_assembly":"assembly.blend","model_mesh":"skin","model_frame":1,
+  "model_joint":{
+    "model_left":{"shoulder":["rig","arm.L"],"model_elbow":["rig","forearm.L"],"model_hip":["rig","thigh.L"]},
+    "model_right":{"shoulder":["rig","arm.R"],"model_elbow":["rig","forearm.R"],"model_hip":["rig","thigh.R"]}
   }
 }
 ```
@@ -101,7 +101,7 @@ studio/cli figure face --section studio/figure/face.json
 
 F 和 C 是固定测点，实际沟底和颏峰可能在别处。取 `top` 在 M+12、`bottom` 在 M−14 的深度连成直线。上下唇相对该线的前突量为各自起伏。LU 等于弦面倾斜量 `6 × (bottom − top) / 26` 加上两处起伏之差。后退量与分解使用输入长度单位，归一化读数使用格。先看面颊到下颌的走势，再决定是否调整唇部。鼻尖定标、窗口最前点和嘴宽不能代替同站深度。
 
-**从网格测量**　可直接提供含 `v` 顶点和 `f` 三角面的 NPZ。也可按[取样说明](../body.md#从-blender-取样)给定 `sample.json`，例如 `{"名称":"face","装配":"face.blend","网格":"skin","帧":1}`。装配路径相对配方，输出统一为毫米。只选皮面，先排除遮挡与错误头姿。示例锚点需按实测重填。
+**从网格测量**　可直接提供含 `v` 顶点和 `f` 三角面的 NPZ。也可按[取样说明](../body.md#从-blender-取样)给定 `sample.json`，例如 `{"display_name":"face","model_assembly":"face.blend","model_mesh":"skin","model_frame":1}`。装配路径相对配方，输出统一为毫米。只选皮面，先排除遮挡与错误头姿。示例锚点需按实测重填。
 
 ```json
 {"eye_z":100,"chin_z":0,"seam_z":38,"center_x":0,"depth_range":[-15,60],"columns":[[-9,39],[0,38],[9,39]],"corner_step":1}
@@ -146,7 +146,7 @@ studio/cli figure query --style anime --sex female --type general --region face 
 用单侧裸足到小腿的连续皮面，世界坐标毫米，朝 −Y，+Z 向上，左脚的内侧朝 −X。先对齐朝向，保留动作中的位移。不逐帧平移到最低点，否则会丢失支撑和浮空误差。
 
 ```json
-{"装配":"trial.blend","网格":"Leg.L","帧":[1,12,20.5,32,44,96],"side":"left","tibia_mm":420,"ground_mm":0}
+{"model_assembly":"trial.blend","model_mesh":"Leg.L","model_frame":[1,12,20.5,32,44,96],"side":"left","tibia_mm":420,"ground_mm":0}
 ```
 
 ```sh
@@ -197,7 +197,7 @@ studio/cli figure query --style anime --sex female --type general --region face 
 `studio/figure/cli spindle --section rings.json --preset preset.json > new.json` 输出新截面数组，原件不变。建议库不自动触发编辑。输入为正侧半身的连续截面，按高度递减，每行依次为横向中心、前后中心、高度、半宽、半厚、内侧高度偏移。另一侧镜像。示例预制如下，所有长度与截面单位相同。
 
 ```json
-{"上界":919,"下界":587,"内缘":[0.28,7],"外缘":[0.58,9],"半厚":[0.48,1]}
+{"upper_bound":919,"lower_bound":587,"inner_edge":[0.28,7],"outer_edge":[0.58,9],"half_thickness":[0.48,1]}
 ```
 
 每项指定从上往下的相对峰位及峰值偏移。两侧用五次平滑函数衔接，界外截面保持原值。内缘正值增大腿间距，外缘正值增大外宽，半厚正值同时增加前后厚度。高度取控制圈基准高，倾角不变。此函数处理放样数据，已有绑定网格需要另行适配，仍须检查桥面和动作。
@@ -215,7 +215,7 @@ python3 -B studio/figure/check.py
 座舱与 Blender 插件包都提供 `figure_guide.bridge.Bridge`。用 Python API 或座舱调用，侧栏继续承担建议库查询。输入独立 JSON，输出两组左右对称的 [横坐标, 距髋向下] 控制点。只生成曲线，具体顶点和骨骼映射由角色工程提供。
 
 ```json
-{"顶点":55,"曲率":0.015,"桥深":70,"平底半宽":5,"边缘落差":0.2,"转角宽":6,"转角高":4}
+{"vertex":55,"model_curvature":0.015,"bridge_depth":70,"flat_half_width":5,"edge_drop":0.2,"corner_width":6,"corner_height":4}
 ```
 
 `studio/figure/cli bridge --preset preset.json --half-width 80`

@@ -1,13 +1,13 @@
 """Make an independent Blender ornament study, then re-open the saved file in another process."""
 
 import importlib
-import json
 import sys
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from morpheion_core.orn_motion import animate
 from morpheion_core.ornament import Assembly

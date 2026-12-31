@@ -1,13 +1,16 @@
 """Replay physical sidebar clicks on the distributed add-on in a private X server."""
 
 import hashlib
-import json
 import os
 import subprocess
 import sys
 import tempfile
 import traceback
 from pathlib import Path
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 
 ROOT = Path(__file__).resolve().parent
 
@@ -577,5 +580,4 @@ def desktop():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(ROOT))
     desktop()

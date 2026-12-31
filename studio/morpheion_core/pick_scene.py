@@ -1,6 +1,6 @@
 """Read the currently evaluated meshes and the verified stage. No edits to mesh, selection or camera."""
 
-import json
+from . import json_io as json
 
 from . import lock_mesh, orn_mesh, photo_scene
 from .core import check

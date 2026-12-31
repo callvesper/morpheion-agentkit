@@ -1,11 +1,12 @@
 """Build an isolated linear skin and evaluate fold contacts in the parent frame."""
 
-import bpy, sys, json, re
+import bpy, sys, re
 import numpy as np
 from mathutils.bvhtree import BVHTree
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from overlap_plot import plot
 from morpheion_core.surface_weights import transfer
 from overlap_section import cuts, coords, measures

@@ -1,6 +1,6 @@
 """Control absolute-key overlays from explicit input files, with independent cold verification."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import subprocess
 import tempfile

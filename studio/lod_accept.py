@@ -1,6 +1,5 @@
 """End-to-end LOD checks, generating only disposable, unrelated meshes."""
 
-import json
 import subprocess
 from runtime_paths import command as cli_command
 import sys
@@ -10,6 +9,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from blend_job import invoke
 from figure_io import read, save
 from morpheion_core.core import check

@@ -1,12 +1,12 @@
 """Installed native materials, linked duplicates, interrupted writes and hand edits in a separate process."""
 
-import json
 import sys
 from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from interpose_study import reject
 from paint_study import lights, module

@@ -27,11 +27,11 @@
 
 ```json
 {
-  "对象": {"探片":"探片", "止挡":"止挡", "扣":"扣", "座":"座"},
-  "配方": {
-    "时段": [[1, 4, 4]],
-    "装配": [
-      {"名称":"导销", "要求":"必接", "配对":[[["扣","轴头"], "座"]]}
+  "model_objects": {"model_probe":"探片", "model_stop":"止挡", "clasp":"扣", "model_base":"座"},
+  "model_recipe": {
+    "time_range": [[1, 4, 4]],
+    "model_assembly": [
+      {"display_name":"导销", "requirements":"必接", "model_pairs":[[["扣","轴头"], "座"]]}
     ]
   }
 }
@@ -48,16 +48,16 @@
 
 ```json
 {
-  "对象":{"件":"Pins","座":"Sockets"},
-  "配方":{
-    "时段":[[1,6,2]],
-    "分区":{
-      "件":{"左销":{"连通点":0},"右销":{"连通点":23}},
-      "座":{"左孔":{"点组":"Left","权重下限":0.01},"右孔":{"点组":"Right"}}
+  "model_objects":{"model_item":"Pins","model_base":"Sockets"},
+  "model_recipe":{
+    "time_range":[[1,6,2]],
+    "partition":{
+      "model_item":{"left_pin":{"connected_points":0},"right_pin":{"connected_points":23}},
+      "model_base":{"left_hole":{"point_group":"Left","min_weight":0.01},"right_hole":{"point_group":"Right"}}
     },
-    "装配":[
-      {"名称":"左","要求":"必接","配对":[[["件","左销"],["座","左孔"]]]},
-      {"名称":"右","要求":"必接","配对":[[["件","右销"],["座","右孔"]]]}
+    "model_assembly":[
+      {"display_name":"左","requirements":"必接","model_pairs":[[["件","左销"],["座","左孔"]]]},
+      {"display_name":"右","requirements":"必接","model_pairs":[[["件","右销"],["座","右孔"]]]}
     ]
   }
 }
@@ -74,17 +74,17 @@
 两片表面要靠近又不能相穿时，在原表的 `装配` 中写入近接规则。先按模型尺度确定上下限。示例中的数值只用于试片。
 
 ```json
-{"名称":"Guide","要求":"近接","范围mm":[0.1,0.4],"配对":[["Plate","Tip"]]}
+{"display_name":"Guide","requirements":"近接","range_mm":[0.1,0.4],"model_pairs":[["Plate","Tip"]]}
 ```
 
 每个采样时刻至少有一个备选配对的最近表面距离要落在闭区间内，下限必须大于零。间隙超限记失联。近接保留相交检查，其他备选配对或同件别处的相穿仍阻止通过。只有必接和可接允许指定配对重叠。
 
-需要留空且无需限制最大距离时，用 `"范围mm":[0.5,null]`。每条这种规则只写一对，避免远处的备选件掩盖局部挤压。只禁止相交的部位保留在普通检测中，无需添加装配条件。不要用「可接」表达留空，它会放行相交。定位口、内部余量、其他表面可以在同一次检查中分别处理。
+需要留空且无需限制最大距离时，用 `"range_mm":[0.5,null]`。每条这种规则只写一对，避免远处的备选件掩盖局部挤压。只禁止相交的部位保留在普通检测中，无需添加装配条件。不要用「可接」表达留空，它会放行相交。定位口、内部余量、其他表面可以在同一次检查中分别处理。
 
 ```json
-{"时段":[[1,9,2]],"装配":[
-  {"名称":"Seat","要求":"近接","范围mm":[0.1,0.4],"配对":[[["Cover","Rim"],"Core"]]},
-  {"名称":"Free","要求":"近接","范围mm":[0.5,null],"配对":[[["Cover","Dome"],"Core"]]}
+{"time_range":[[1,9,2]],"model_assembly":[
+  {"display_name":"Seat","requirements":"近接","range_mm":[0.1,0.4],"model_pairs":[[["Cover","Rim"],"Core"]]},
+  {"display_name":"Free","requirements":"近接","range_mm":[0.5,null],"model_pairs":[[["Cover","Dome"],"Core"]]}
 ]}
 ```
 

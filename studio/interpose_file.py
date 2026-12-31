@@ -1,12 +1,12 @@
 """Headless, local, native-only explicit overlay operation. Source files are never saved."""
 
-import json
 import sys
 from pathlib import Path
 
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from paint_study import module
 from scene_inputs import resolve

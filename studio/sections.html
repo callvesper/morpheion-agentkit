@@ -104,7 +104,8 @@ td.faint{color:var(--muted)}
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const data=JSON.parse($('source').textContent),cfg=data.设置,names=data.来源.map(q=>q.名);
+/*VIEW_FIELDS*/
+const data=restoreFields(JSON.parse($('source').textContent)),cfg=data.设置,names=data.来源.map(q=>q.名);
 const R=cfg.半径mm, stations=cfg.站位mm,offsets=cfg.偏移mm;
 const nearest=(a,t)=>a.reduce((best,v,i)=>Math.abs(v-t)<Math.abs(a[best]-t)?i:best,0);
 const num=(v,n=1)=>v==null?'—':v.toFixed(n);

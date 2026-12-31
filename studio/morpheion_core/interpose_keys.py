@@ -1,6 +1,6 @@
 """Read the original absolute keys and check the independent overlay at every entry."""
 
-import json
+from . import json_io as json
 
 import numpy as np
 

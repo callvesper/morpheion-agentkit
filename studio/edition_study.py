@@ -1,10 +1,10 @@
 """Stacked palette verification in a fresh Blender process, with every preexisting material kept."""
 
-import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from interpose_study import reject
 from paint_study import lights, module

@@ -1,13 +1,13 @@
 """Independent Geometry Nodes replay on an unnamed generated strip, including save, reload and bypass."""
 from pathlib import Path
 import sys
-import json
 import os
 import tempfile
 import subprocess
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from morpheion_core.coupled_case import strip, material, run
 from morpheion_core.coupled_nodes import build

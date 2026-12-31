@@ -1,12 +1,12 @@
 """Cold check for the explicit sample documents unpacked by isolated.sh."""
 
-import json
 from pathlib import Path
 import sys
 
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from review_accept import specimen_name
 from plugin_test import installed, array_selection
 from morpheion_core.recall_pose import signatures

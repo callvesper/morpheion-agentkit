@@ -106,7 +106,7 @@ class FunctionTests(unittest.TestCase):
             with self.subTest(arg=bad), self.assertRaises(ValueError):
                 runner.generate(CODE, bad)
         with self.assertRaisesRegex(ValueError, "重名"):
-            main(["函数", str(D / "pendant.cpp"), "--参数", '{"瓣高":13,"瓣高":14}'])
+            main(["函数", str(D / "pendant.cpp"), "--参数", '{"petal_height":13,"petal_height":14}'])
         with self.assertRaises(ValueError):
             main(["待验", "函数", "-"])
         with self.assertRaisesRegex(ValueError, "编译失败"):
@@ -311,7 +311,7 @@ class FunctionTests(unittest.TestCase):
 
     def test_resume(self):
         path = str(D / "patch.cpp")
-        active = ["函数", path, "--参数", '{"抬高":0.1}', "--加笔"]
+        active = ["函数", path, "--参数", '{"lift_height":0.1}', "--加笔"]
         pen = {"半径": 3, "控点": [{"定位": {"UV": [0.5, 0.5]}, "法向": 0.02}]}
         old = main([*active, canonical(pen)])[0]["函数生成"]["配方文件"]
         res, rc = main(["函数", path, "--沿用", old, "--倍率", "2", "--取点", ".5", ".5"])

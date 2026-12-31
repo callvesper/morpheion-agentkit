@@ -1,6 +1,6 @@
 """Content-addressed topology edits and replay on explicit source material."""
 
-import json
+from morpheion_core import json_io as json
 import re
 
 from morpheion_core.core import check

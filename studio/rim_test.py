@@ -1,6 +1,5 @@
 """Clipping, counterexamples, pose invariance and true camera reconstruction."""
 
-import json
 import sys
 import unittest
 from pathlib import Path
@@ -8,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from cover_cli import square
 from morpheion_core.photo_profile import trace
 from morpheion_core.photo_recipe import lens, matrix

@@ -31,17 +31,17 @@
 
 ```json
 {
-  "对象": "弯片",
-  "配方": {
-    "名称": "暮色",
-    "调整": [
-      {"材质": ["弯片"], "修改": {
-        "不透明度": 0.36,
-        "透光": {"类型": "薄玻璃", "合成": "混合", "折射率": 1.4, "粗糙": 0.25, "玻璃量": 0.2, "雾面": 0.16, "梢透": 0.18}
+  "model_objects": "弯片",
+  "model_recipe": {
+    "display_name": "暮色",
+    "adjustments": [
+      {"model_material": ["弯片"], "model_changes": {
+        "opacity": 0.36,
+        "transmission": {"model_type": "薄玻璃", "composite": "混合", "refractive_index": 1.4, "model_roughness": 0.25, "glass_amount": 0.2, "matte": 0.16, "tip_transparency": 0.18}
       }},
-      {"材质": ["褶布"], "修改": {
-        "不透明度": 0.28,
-        "透光": {"类型": "纱", "加密轴": "静止高度", "加密": [0.48, 0.78, 0.96], "收边": [0.02, 0.165, 0.58], "丝量": 0.41, "绣线": 0.84, "镶边": 0.82, "起伏": 0.175}
+      {"model_material": ["褶布"], "model_changes": {
+        "opacity": 0.28,
+        "transmission": {"model_type": "纱", "refinement_axis": "静止高度", "refinement": [0.48, 0.78, 0.96], "edge_finish": [0.02, 0.165, 0.58], "fiber_amount": 0.41, "embroidery": 0.84, "model_border": 0.82, "relief": 0.175}
       }}
     ]
   }

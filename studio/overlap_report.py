@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import numpy as np
 from morpheion_core.core import check
-from storage import canonical, sha
+from storage import canonical, view_page, sha
 from joint_sections import run
 from overlap_section import cuts
 
@@ -60,10 +60,9 @@ def write(target, cfg, report, tracks):
                     ]
                 )
             paths.append(frames)
-        display = canonical(dict(report, 剖线=paths, 半径=radius, 内褶框=cfg.get("内褶框mm")))
-        payload = display.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
+        display = dict(report, 剖线=paths, 半径=radius, 内褶框=cfg.get("内褶框mm"))
         page = Path(__file__).with_name("overlap.html").read_text()
-        (out / "index.html").write_text(page.replace("<!--AUDIT_DATA-->", payload))
+        (out / "index.html").write_text(view_page(page, "<!--AUDIT_DATA-->", display))
         keys = [
             "index.html",
             "audit.json",

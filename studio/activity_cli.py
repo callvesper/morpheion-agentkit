@@ -3,7 +3,7 @@
 import collections
 import datetime
 import hashlib
-import json
+from morpheion_core import json_io as json
 import os
 import time
 import uuid

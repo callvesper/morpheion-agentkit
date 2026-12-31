@@ -1,6 +1,6 @@
 """Stand-alone numerical checks for material-pressure feedback. Uses explicit synthetic cases only."""
 
-import json
+from morpheion_core import json_io as json
 import numpy as np
 
 from morpheion_core.bend_pack import lengths

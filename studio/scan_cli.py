@@ -1,6 +1,6 @@
 """Cockpit frontend for body measurements, no scene or character defaults."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 import numpy as np
 from morpheion_core.body_scan import analyze, chain, compare, mesh_reader, normalized

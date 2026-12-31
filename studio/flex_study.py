@@ -1,6 +1,5 @@
 """Isolated Blender fixtures. The native add-on is loaded from the built zip twice."""
 
-import json
 import sys
 import time
 from pathlib import Path
@@ -8,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 
 from morpheion_core.core import check
 from paint_study import module

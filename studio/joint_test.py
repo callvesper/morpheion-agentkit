@@ -1,7 +1,7 @@
 """关节剖面的独立试片。两张内褶片交叉，外缘设一处凸起和一处凹处。"""
 
 from pathlib import Path
-import json
+from morpheion_core import json_io as json
 import tempfile
 from xml.etree import ElementTree
 import numpy as np

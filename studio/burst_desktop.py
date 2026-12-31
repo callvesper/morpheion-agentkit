@@ -1,6 +1,6 @@
 """Exercise export of a picked triangle from Blender's live studio panel."""
 
-import json
+from morpheion_core import json_io as json
 import tempfile
 from pathlib import Path
 

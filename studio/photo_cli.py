@@ -1,6 +1,6 @@
 """New blank-scene proof of camera calibration, light isolation and rollback."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import shutil
 import subprocess

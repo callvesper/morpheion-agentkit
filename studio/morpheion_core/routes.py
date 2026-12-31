@@ -1,5 +1,6 @@
 from math import isfinite
-import json,re
+import re
+from . import json_io as json
 from .core import check
 
 

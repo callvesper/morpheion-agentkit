@@ -1,6 +1,6 @@
 """Reversible secondary motion on one explicit Blender armature. No handlers at playback."""
 
-import json
+from . import json_io as json
 
 import bpy
 

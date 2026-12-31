@@ -35,7 +35,7 @@ class Discovery(unittest.TestCase):
         self.assertIn("mesh --lod", query("help", "--index", "减面")["工具"])
 
     def test_short_help(self):
-        import json
+        from morpheion_core import json_io as json
 
         for key in ["cloth", "ornaments", "transfer"]:
             short = query("help", key)

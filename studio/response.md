@@ -31,23 +31,23 @@
 
 ```json
 {
-  "名称": "单挡片",
-  "起帧": 1,
-  "帧率": 24,
-  "信号": [0, 22, 50, 60, 35, 10, 0, 0],
-  "响应": [
+  "display_name": "单挡片",
+  "start_frame": 1,
+  "frame_rate": 24,
+  "signal": [0, 22, 50, 60, 35, 10, 0, 0],
+  "model_response": [
     {
-      "骨名": "挡片",
-      "支点mm": [25, 0, 120],
-      "平移mm": [0, 8, 0],
-      "旋转": [[[0, 0, 1], 16]],
-      "门限": [5, 50],
-      "频率Hz": 4.2,
-      "阻尼比": 1,
-      "延迟帧": 0.5,
-      "收尾帧": 2,
-      "单步角限度": 15,
-      "单步移限mm": 7
+      "bone_name": "挡片",
+      "pivot_mm": [25, 0, 120],
+      "translation_mm": [0, 8, 0],
+      "model_rotation": [[[0, 0, 1], 16]],
+      "model_threshold": [5, 50],
+      "frequency_hz": 4.2,
+      "damping_ratio": 1,
+      "delay_frames": 0.5,
+      "end_frame": 2,
+      "step_angle_limit_deg": 15,
+      "step_displacement_limit_mm": 7
     }
   ]
 }

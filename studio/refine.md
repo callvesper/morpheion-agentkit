@@ -57,23 +57,23 @@ after="$(python3 -c 'import json,sys;print(json.load(sys.stdin)["配方"])' <<<"
 
 ```json
 {
-  "视向": "正",
-  "方向度": [0, 45, 90, 135],
-  "半跨格": [3, 6, 8, 12, 16],
-  "当前": {"名称":"sample","数据":"sample.npz","深度窗格":[-12,12]},
-  "参照": [
-    {"名称":"r0","数据":"r0.npz","深度窗格":[-12,12]},
-    {"名称":"r1","数据":"r1.npz","深度窗格":[-12,12]},
-    {"名称":"r2","数据":"r2.npz","深度窗格":[-12,12]}
+  "view_direction": "正",
+  "direction_deg": [0, 45, 90, 135],
+  "half_span_cells": [3, 6, 8, 12, 16],
+  "current": {"display_name":"sample","model_data":"sample.npz","depth_cells":[-12,12]},
+  "model_reference": [
+    {"display_name":"r0","model_data":"r0.npz","depth_cells":[-12,12]},
+    {"display_name":"r1","model_data":"r1.npz","depth_cells":[-12,12]},
+    {"display_name":"r2","model_data":"r2.npz","depth_cells":[-12,12]}
   ],
-  "测站": [[0,0,0],[0,6,0],[0,-6,0],[0,0,6]],
-  "最少组": 3,
-  "余量格": 0.0,
-  "试补": {
-    "作用区": [[0,0,0,18,18,18]],
-    "限移mm": 0.7,
-    "保护点": [],
-    "目标": [[0,90,8,"P90"],[0,0,12,"P90"]]
+  "stations": [[0,0,0],[0,6,0],[0,-6,0],[0,0,6]],
+  "min_groups": 3,
+  "margin_cells": 0.0,
+  "trial_patch": {
+    "active_region": [[0,0,0,18,18,18]],
+    "displacement_limit_mm": 0.7,
+    "protected_points": [],
+    "model_target": [[0,90,8,"P90"],[0,0,12,"P90"]]
   }
 }
 ```
@@ -92,7 +92,7 @@ after="$(python3 -c 'import json,sys;print(json.load(sys.stdin)["配方"])' <<<"
 `目标` 每项为 [测站序号,方向度,半跨格,目标弦高格]，最后一项可填数值或外部组的 P50、P90。工具按实际网格测量各作用区的响应，用非负有界最小二乘联合求取向视线外侧的前移量。总位移受 `限移mm` 约束，最高 3 mm。无须前移时保留原样。其他测站和方向也参与限制，避免新超出区间或从一侧越到另一侧。已有偏离不一定完全消除。若新出现缺测、翻面或额外折角超过 3°，逐步降低强度或拒绝。复算维持相同测站，使用者仍需检查未指定的邻区、自交、接缝、遮挡与实际动作。
 
 - `result.json` 含原面、试补、逐档测值和限制项。邻区限制下标依次为测站、方向、半跨在数组中的序号。`trial.npz` 的 v 和 f 是试补后的同点序网格。把 `v[ids]` 还原为 `base` 即可撤回。原输入从未被写入。`target.json` 是单姿的点对毫米数据。单姿返回 2 表示原面有缺测或出现新增超限，1 表示输入或试补被拒绝，0 仅表示完成。
-- `./cli detail --chord --motion poses.json --trial --output poses-out` 读取如 `{"逐姿":{"rest":"a.json","flex":"b.json"},"采用下限mm":0.02}` 的文件。按姿势独立试算，所有当前网格须保持点号、面序和朝向。未配置试补或峰移低于采用下限的姿势按原样约束。逐姿输出保留未采用的试算结果。联合导出要求无缺测、有非零目标。`target.json` 可用作 [rig --correction 的目标面](rig.md#动态目标面转点移)，按材料点并集补齐各姿势的零位移，坐标为蒙皮后世界毫米。实际绑定、驱动曲线及相邻帧需另行回放验证。
+- `./cli detail --chord --motion poses.json --trial --output poses-out` 读取如 `{"by_pose":{"rest":"a.json","flex":"b.json"},"acceptance_threshold_mm":0.02}` 的文件。按姿势独立试算，所有当前网格须保持点号、面序和朝向。未配置试补或峰移低于采用下限的姿势按原样约束。逐姿输出保留未采用的试算结果。联合导出要求无缺测、有非零目标。`target.json` 可用作 [rig --correction 的目标面](rig.md#动态目标面转点移)，按材料点并集补齐各姿势的零位移，坐标为蒙皮后世界毫米。实际绑定、驱动曲线及相邻帧需另行回放验证。
 - Python 批量预筛可调用 `morpheion_core.chord.scan(subject,peers,steps,direction,minimum,margin)`。输入是已经配准的二维深度表和一组等权参照表，缺口须为 NaN。沿 0°、45°、90°、135° 逐格检查。斜向一步长为格距的 √2 倍。返回内收、外鼓两张超额表及各自最大相邻档的后一档步数，0 表示未持续超出，NaN 表示无法比较。预筛只能识别深度表已记录的缺口，精确位置仍应回到三角网格核对。
 
 ## 参照曲面修整
@@ -106,19 +106,19 @@ after="$(python3 -c 'import json,sys;print(json.load(sys.stdin)["配方"])' <<<"
 
 ```json
 {
-  "当前": "surface.npz",
-  "参照": "guide.npz",
-  "视向": "正",
-  "横窗": [-14, -9, 9, 14],
-  "纵窗": [-14, -9, 9, 14],
-  "深度窗": [-10, -6, 6, 10],
-  "步距mm": 1,
-  "差分步数": 2,
-  "控点距mm": 4,
-  "限移mm": 0.6,
-  "保形": 0.12,
-  "参照权重": 0.9,
-  "保护点": []
+  "current": "surface.npz",
+  "model_reference": "guide.npz",
+  "view_direction": "正",
+  "horizontal_window": [-14, -9, 9, 14],
+  "vertical_window": [-14, -9, 9, 14],
+  "depth_window": [-10, -6, 6, 10],
+  "step_size_mm": 1,
+  "difference_steps": 2,
+  "control_spacing_mm": 4,
+  "displacement_limit_mm": 0.6,
+  "preserve_shape": 0.12,
+  "reference_weight": 0.9,
+  "protected_points": []
 }
 ```
 
@@ -133,7 +133,7 @@ after="$(python3 -c 'import json,sys;print(json.load(sys.stdin)["配方"])' <<<"
 
 ```json
 [
-  {"精修":"顺接","定位":3280,"半径":8,"强度":0.65,"限移":0.3,"保护":[3290],"保持体量":true}
+  {"fine_edit":"顺接","model_anchor":3280,"model_radius":8,"model_strength":0.65,"displacement_limit":0.3,"model_protection":[3290],"preserve_volume":true}
 ]
 ```
 
@@ -143,7 +143,7 @@ after="$(python3 -c 'import json,sys;print(json.load(sys.stdin)["配方"])' <<<"
 | 填沟、削峰 | 只取顺接目标指定符号的修正。中心方向不符会拒绝。选择保持体量时外圈另作补偿 |
 | 抚平、锐化 | 默认用两圈邻点拟合二次曲面，去除或增强法向残差，拟合时排除中心点自身 |
 | 捏合、松弛 | 分别沿横向收拢或在切面内重排。捏合可给 `横向`。切向移动仍会改变离散三角面的形状 |
-| 体量补偿 | 例如 `{"精修":"体量补偿","定位":3280,"半径":8,"补量mm3":2}`。补量有符号，不另设强度或保持体量 |
+| 体量补偿 | 例如 `{"fine_edit":"体量补偿","model_anchor":3280,"model_radius":8,"added_volume_mm3":2}`。补量有符号，不另设强度或保持体量 |
 
 自动选择顺接方向时，会另外检查 0.8 R 窗口。短折证据充分时，把局部高度分为平顺基面、折线和残余细节。在折线两侧各 0.42 R 内用偶四次多项式圆顺斜率突变。两端保留原高度、斜率和二阶导数。输出的 `短折顺接` 给出横向、偏置和拟合解释比。手设横向时采用普通两侧顺接。
 
@@ -157,7 +157,7 @@ after="$(python3 -c 'import json,sys;print(json.load(sys.stdin)["配方"])' <<<"
 
 ```json
 [
-  {"精修":"抚平","定位":3280,"半径":8,"横向":[1,0,0],"强度":0.6,"保护":[3290]}
+  {"fine_edit":"抚平","model_anchor":3280,"model_radius":8,"horizontal":[1,0,0],"model_strength":0.6,"model_protection":[3290]}
 ]
 ```
 

@@ -1,7 +1,7 @@
 """Regression tests for intent, ambiguous measurements and strict intersection ownership."""
 
 from copy import deepcopy
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 import tempfile
 import unittest

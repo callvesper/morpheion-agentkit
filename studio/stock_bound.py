@@ -1,6 +1,6 @@
 """Export a named animated subassembly only after a fresh process matches its source samples."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory

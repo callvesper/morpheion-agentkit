@@ -1,6 +1,6 @@
 """End-to-end projections on explicit anonymous soft pad and contact block."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 from morpheion_core.core import check
 from morpheion_core.pose import plan

@@ -131,7 +131,7 @@ def observe(doc, name, stack, quiet, verbose, out, program, rulers, windows, ste
 def concise(out):
     """Return a small reading list and a verified local copy of all details."""
     from storage import CACHE, atomic, digest, sha
-    import json
+    from morpheion_core import json_io as json
 
     folder = CACHE / "series"
     check(not CACHE.is_symlink() and not folder.is_symlink(), "拒绝链接目录")

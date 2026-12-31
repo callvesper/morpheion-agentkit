@@ -1,11 +1,11 @@
 """Synthetic hinged cap: cut a weighted patch, keep its driven insert, verify both after a reload."""
 
-import json
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 
 

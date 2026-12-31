@@ -22,21 +22,21 @@
 
 ```json
 {
-  "对象": "衣件 · 左风罩",
-  "配方": {
-    "名称": "斜口试件",
-    "组": [{
-      "目标": "衣件 · 左风罩",
-      "轴原点mm": [122, 0, 63], "轴向": [0, 0, -1], "正向": [0, -1, 0],
-      "镜向": 1, "扩口段mm": [23, 138], "扩长mm": 19, "扩径mm": 21,
-      "侧偏mm": [6, 4], "留背度": [22, 67], "内收": [25, 61, 0.22],
-      "褶形": {"波数": 6, "起相度": 15, "偏转度": 32, "振幅mm": 2.3},
-      "让位": {"方向度": -25, "半角度": [11, 42], "少放比例": 0.28,
-              "渐放段mm": [60, 103], "末端扩径比例": 0.72},
-      "屈曲": {"导向件": "随动灯珠甲", "转折mm": 157, "屈角度": [23, 85], "半角度": [27, 98]}
+  "model_objects": "衣件 · 左风罩",
+  "model_recipe": {
+    "display_name": "斜口试件",
+    "model_group": [{
+      "model_target": "衣件 · 左风罩",
+      "axis_origin_mm": [122, 0, 63], "model_axial": [0, 0, -1], "model_forward": [0, -1, 0],
+      "mirror_direction": 1, "flare_length_mm": [23, 138], "extension_mm": 19, "diameter_increase_mm": 21,
+      "lateral_offset_mm": [6, 4], "back_margin_deg": [22, 67], "inset": [25, 61, 0.22],
+      "fold_shape": {"wave_count": 6, "start_phase_deg": 15, "deflection_deg": 32, "oscillation_mm": 2.3},
+      "model_clearance": {"direction_deg": -25, "half_angle_deg": [11, 42], "under_release_ratio": 0.28,
+              "release_length_mm": [60, 103], "tip_expansion_ratio": 0.72},
+      "flexion": {"guide_part": "随动灯珠甲", "bend_mm": 157, "flexion_deg": [23, 85], "half_angle_deg": [27, 98]}
     }],
-    "时段": [[1, 17, 2], [6, 10, 4]], "邻件": ["中轴", "衣件 · 右风罩"],
-    "限移mm": 54, "主伸缩范围": [0.5, 2.9], "拟合容差mm": 0.22, "留键容差mm": 0.05
+    "time_range": [[1, 17, 2], [6, 10, 4]], "model_neighbors": ["中轴", "衣件 · 右风罩"],
+    "displacement_limit_mm": 54, "principal_stretch_range": [0.5, 2.9], "fit_tolerance_mm": 0.22, "key_tolerance_mm": 0.05
   }
 }
 ```

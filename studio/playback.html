@@ -168,7 +168,8 @@ footer{font-size:12px;gap:4px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const info=JSON.parse($('info').textContent), plan=info.表, [first,last,sub]=plan.时段;
+/*VIEW_FIELDS*/
+const info=restoreFields(JSON.parse($('info').textContent)), plan=info.表, [first,last,sub]=plan.时段;
 const [width,height]=info.尺寸, fps=info.帧率[0]/info.帧率[1], count=info.总数;
 const video=document.querySelector("video"), still=$("still"), stage=$("stage"), surface=$("surface");
 const time=i=>first+i/sub, clamp=i=>Math.max(0,Math.min(count-1,Math.round(i)));
@@ -327,7 +328,7 @@ $("clear").onclick=reset;
 $("save").onclick=()=>{
  if(!points.length||running||ready!==current)return;
  const [,view,light]=cut(current);
- const doc={对象:plan.对象,像素:points,机位:view,灯光:light,时刻:time(current),返回层数:4};
+ const doc={model_objects:plan.对象,pixels:points,model_camera:view,lighting:light,model_time:time(current),layer_count:4};
  const link=document.createElement("a"),file=new Blob([JSON.stringify(doc,null,2)+"\n"],{type:"application/json"});
  link.href=URL.createObjectURL(file);link.download="pick-"+time(current)+".json";
  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),4000);

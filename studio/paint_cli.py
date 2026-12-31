@@ -1,6 +1,6 @@
 """Explicit image samples and native, editable EEVEE colour studies."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import subprocess
 import tempfile
@@ -25,7 +25,7 @@ def guide():
         试片=example(),
         色站例=dict(色站=[dict(名称="底色", 中心px=[14, 17], 半径px=4, 分位=0.50)]),
         取色说明="色站文档可加 sha256。坐标在源图中从左上角零起，亮度排序保留一个真实三通道样本。",
-        对照说明='可加 "明暗对照":[["lit","shade"]]，按色站通道中位数做前减后，输出显示色通道差及明暗差。原画选风格用 ./cli plan render-style。',
+        对照说明='明暗对照可加 "lighting_comparison":[["lit","shade"]]，按色站通道中位数做前减后，输出显示色通道差及明暗差。原画选风格用 ./cli plan render-style。',
         细纹="材质 --示例 --细纹 --工程。可在发丝、花瓣、晶片和织物上控制相位、密度、辉点、浓度与扰动。",
         沿线="材质 --示例 --沿线 --工程。测量规则岛下、上、左、右缘或闭合截面中心轴，另加一层毫米纹路，可整批撤回。",
         空场景="独立试片使用试片坐标作为 UV 名，毫米半径 156。UV 映射、留样、往返形态与九帧验证一起提供。",

@@ -1,6 +1,6 @@
 """Verify the actual sidebar, including invalidating a stale preview and group rollback."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 

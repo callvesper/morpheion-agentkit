@@ -1,6 +1,6 @@
 """Which of a lock's leading ring samples are hidden by an explicit set of backing surfaces?"""
 
-import json
+from . import json_io as json
 from collections import Counter
 
 import numpy as np

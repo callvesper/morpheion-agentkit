@@ -2,7 +2,7 @@
 
 import atexit
 import functools
-import json
+from . import json_io as json
 import os
 import threading
 import time

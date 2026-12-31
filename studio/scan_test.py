@@ -1,6 +1,7 @@
 """Regression at the CLI entry, plus a cold load of the actual add-on zip."""
 
-import os, subprocess, tempfile, json
+import os, subprocess, tempfile
+from morpheion_core import json_io as json
 from pathlib import Path
 import numpy as np
 from morpheion_core.body_scan import mesh_reader, analyze, chain, compare, component, side

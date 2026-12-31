@@ -1,6 +1,7 @@
 """One empty Blender worker per workbench install. No model path in the protocol."""
 from contextlib import contextmanager
-import json,os,subprocess,sys,tempfile,time
+import os, subprocess, sys, tempfile, time
+from morpheion_core import json_io as json
 from file_lock import exclusive
 from pathlib import Path
 from storage import ROOT,CACHE,sha,digest

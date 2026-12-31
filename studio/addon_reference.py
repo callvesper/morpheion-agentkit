@@ -13,8 +13,12 @@ ENV = "MORPHEION_AGENTKIT_ADDON"
 SHA256 = "2f5031b1e74a9669ad98b4deaf004002f229e1dcbd80910abc54218f14459a32"
 
 
+# Locally verified source build with ASCII JSON support, separate from the published ZIP.
+SOURCE_SHA256 = "6fdb0c3cc95e09d0e33f9b0e6b4e8b43065f06f9888806a1ea8f50de1cfcc17f"
+
+
 def info():
-    return dict(插件仓库=REPO, 下载=RELEASE, 侧栏联测=f"设置 {ENV} 为主插件 ZIP 的绝对路径")
+    return dict(插件仓库=REPO, 下载=RELEASE, 侧栏联测=f"英文键联测请从插件仓库源码构建，设置 {ENV} 为主插件 ZIP 的绝对路径")
 
 
 def archive():
@@ -26,6 +30,7 @@ def archive():
 
 def verified():
     raw = archive().read_bytes()
-    check(hashlib.sha256(raw).hexdigest() == SHA256, f"请使用 {RELEASE} 的原版主插件 ZIP")
+    check(hashlib.sha256(raw).hexdigest() in (SHA256, SOURCE_SHA256),
+          f"请使用 {RELEASE} 原版或已核验的英文键源码构建包")
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         return {name: z.read(name) for name in z.namelist()}

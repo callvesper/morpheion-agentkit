@@ -61,30 +61,30 @@
 
 ```json
 {
-  "名称": "垂片",
-  "厚度mm": 0.42,
-  "间隙mm": 1.5,
-  "裁片": [
+  "display_name": "垂片",
+  "thickness_mm": 0.42,
+  "gap_mm": 1.5,
+  "panels": [
     {
-      "名称": "左幅", "固定行": 1, "加密": [6,8],
-      "引导": [
+      "display_name": "左幅", "fixed_rows": 1, "refinement": [6,8],
+      "guidance": [
         [[-12,0,48],[0,0,48]],
         [[-16,2,24],[0,0,24]],
         [[-24,4,0],[0,-2,0]]
       ],
-      "褶形": [{"波数": 2,"振幅mm": 1.2,"收边": true}]
+      "fold_shape": [{"wave_count": 2,"oscillation_mm": 1.2,"edge_finish": true}]
     },
     {
-      "名称": "右幅", "固定行": 1, "加密": [6,8],
-      "引导": [
+      "display_name": "右幅", "fixed_rows": 1, "refinement": [6,8],
+      "guidance": [
         [[0,0,48],[12,0,48]],
         [[0,0,24],[16,2,24]],
         [[0,-2,0],[24,4,0]]
       ],
-      "褶形": [{"波数": 2,"振幅mm": 1.2,"收边": true}]
+      "fold_shape": [{"wave_count": 2,"oscillation_mm": 1.2,"edge_finish": true}]
     }
   ],
-  "缝合": [{"甲": ["左幅","右"],"乙": ["右幅","左"],"允差mm": 0.02}]
+  "model_seam": [{"item_a": ["左幅","右"],"item_b": ["右幅","左"],"allowed_error_mm": 0.02}]
 }
 ```
 

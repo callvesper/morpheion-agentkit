@@ -68,7 +68,7 @@ async function dispatch(ctx, action, args, exec) {
   const result = batch.results[0]?.result
   if (!result || result.isError) throw Error(result?.error?.message || 'DSH 命令未执行')
   const v = result.value
-  if (v.kind !== 'foreground') return JSON.stringify({状态:'后台执行中，请用 job_output 回读', jobId:v.jobId})
+  if (v.kind !== 'foreground') return JSON.stringify({model_status:'后台执行中，请用 job_output 回读', jobId:v.jobId})
   if (v.stdout?.truncated) throw Error('DSH 输出被截断，请按单项查阅')
   if (v.exitCode !== 0) throw Error((v.stdout?.text || v.stderr?.text || '命令未完成').slice(-1000))
   const raw = v.stdout.text.trim()

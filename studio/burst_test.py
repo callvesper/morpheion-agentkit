@@ -1,6 +1,6 @@
 """Pure checks of time mapping, scene signatures and resume guards. No image synthesis."""
 
-import json
+from morpheion_core import json_io as json
 import tempfile
 import unittest
 from copy import deepcopy

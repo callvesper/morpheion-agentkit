@@ -20,15 +20,15 @@
 
 ```json
 {
-  "任务": [{
-    "名称": "局部复看",
-    "部位": "face",
-    "数据": "patch.npz",
-    "摘要": "填写这份数据的 SHA-256",
-    "中心点": [120],
-    "限移": 0.35,
-    "保护点": [],
-    "法线目标": {"原样上限度": 0.24, "最小降幅": 0.15, "邻圈余量度": 0.08}
+  "model_task": [{
+    "display_name": "局部复看",
+    "body_part": "face",
+    "model_data": "patch.npz",
+    "summary": "填写这份数据的 SHA-256",
+    "center_point": [120],
+    "displacement_limit": 0.35,
+    "protected_points": [],
+    "normal_target": {"original_limit_deg": 0.24, "min_reduction": 0.15, "adjacent_ring_margin_deg": 0.08}
   }]
 }
 ```
@@ -40,10 +40,10 @@
 
 ## 回装与权重
 
-每项增加以下 `回装` 对象并给出法线目标。网格必须能单独使用相对形态键。场景和属性列表可省略。若需要表情或滑杆状态，可在属性列表中给出 `{"对象":"control","属性":"value","值":0.5}`，仅允许现有浮点属性。
+每项增加以下 `回装` 对象并给出法线目标。网格必须能单独使用相对形态键。场景和属性列表可省略。若需要表情或滑杆状态，可在属性列表中给出 `{"model_objects":"control","attribute":"value","model_value":0.5}`，仅允许现有浮点属性。
 
 ```json
-{"装配":"sample.blend","装配摘要":"填写原档 SHA-256","网格":"Surface","时刻":1,"属性":[]}
+{"model_assembly":"sample.blend","assembly_digest":"填写原档 SHA-256","model_mesh":"Surface","model_time":1,"attribute":[]}
 ```
 
 核对坐标和实际三角面后，在内存添加一次性键，将世界增量变换到对象空间。重新求值检查目标、邻圈、同物体局部新增自交、区外位移及关闭键后的逐点还原。骨架与修改器可能使请求增量和回读不同，不能用请求值替代实测。只取队列中首个通过项。任一撤回失败立即中止。其他物体碰撞、连续动作、表情组合、材质与最终观感不在通过范围内。

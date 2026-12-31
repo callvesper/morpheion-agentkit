@@ -1,5 +1,5 @@
 """Exercise the unpacked distribution on native Windows or on the single-run backend."""
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 import subprocess

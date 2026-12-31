@@ -1,6 +1,6 @@
 """Cut, trial and individually undo a matched set of moving mouths in a Blender scene."""
 
-import json
+from . import json_io as json
 
 import numpy as np
 

@@ -1,6 +1,6 @@
 """Run from an unpacked installation with Blender's Python, without project data."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -435,7 +435,7 @@ class InterfaceTest(unittest.TestCase):
         self.assertTrue(report["对照外形"][0]["超限"])
         self.assertEqual(run(new, "--tolerance", "1")[1], 2)
         self.assertEqual(run(new, "--tolerance", "2")[1], 0)
-        self.assertEqual(run('{"截面":[[5,20,20],[30,25,25]]}')[1], 2)
+        self.assertEqual(run('{"cross_sections":[[5,20,20],[30,25,25]]}')[1], 2)
         for opts in (["--tolerance", "nan"], ["--rulers", "[]"], ["--target", new]):
             with self.assertRaises(ValueError):
                 run(ref, *opts)
@@ -513,11 +513,11 @@ class InterfaceTest(unittest.TestCase):
                     start("general" if mode else "character", "--manifest", str(manifest))
                 self.assertEqual(manifest.read_bytes(), before)
             legacy = root / "legacy.json"
-            legacy.write_text('{"已有":[],"说明":"使用座舱起稿列出的阶段名。头壳不含眼球、口腔。"}')
+            legacy.write_text('{"existing":[],"model_description":"使用座舱起稿列出的阶段名。头壳不含眼球、口腔。"}')
             self.assertEqual(start("--manifest", str(legacy))["stage"], "head")
-            legacy.write_text('{"已有":["头颈","眼球"]}')
+            legacy.write_text('{"existing":["头颈","眼球"]}')
             self.assertEqual(start("--manifest", str(legacy))["stage"], "mouth")
-            legacy.write_text('{"workflow":"other","已有":[]}')
+            legacy.write_text('{"workflow":"other","existing":[]}')
             with self.assertRaises(ValueError):
                 start("--manifest", str(legacy))
 

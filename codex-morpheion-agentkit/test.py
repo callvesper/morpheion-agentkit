@@ -115,18 +115,18 @@ def check_tools(argv,home,work,root,env):
             if not fail:
                 return json.loads(text)
         call("status",workspace=".",fail=True)
-        assert "mesh --lod" in call("search",query="减面")["工具"]
-        item=call("plan",query="旋钮放样")["本次"][0]["id"]
+        assert "mesh --lod" in call("search",query="减面")["model_tools"]
+        item=call("plan",query="旋钮放样")["current_items"][0]["id"]
         try:
             call("execute",argv=["example","knob"],output="knob.json")
             r=call("execute",item=item,argv=["loft","knob.json","--validate","--next"],output="mesh.json")
-            assert r["退出码"]==0 and r["结果"]["回位"]
-            assert call("diagnose",reports=["mesh.json"])["结果"]==r["结果"]["实测诊断"]
+            assert r["exit_code"]==0 and r["model_results"]["model_reset"]
+            assert call("diagnose",reports=["mesh.json"])["model_results"]==r["model_results"]["measurement_diagnosis"]
             call("review",item=item,state="已复测",note="旋钮样件求值与回位",evidence=["mesh.json"])
-            assert call("status")["项目"][0]["状态"]=="已复测"
+            assert call("status")["item_name"][0]["model_status"]=="已复测"
             other = root/"第二个工程"
             other.mkdir()
-            assert call("status",workspace=str(other))["已建清单"] is False
+            assert call("status",workspace=str(other))["task_exists"] is False
         finally:
             call("execute",argv=["stop"])
         proc.stdin.close()

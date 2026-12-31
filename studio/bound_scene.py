@@ -1,7 +1,6 @@
 """Operate only in an isolated Blender process. Preserve native ID links, actions and drivers."""
 
 import hashlib
-import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -11,6 +10,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from morpheion_core.live import array
 from morpheion_core.lock_guard import evaluated

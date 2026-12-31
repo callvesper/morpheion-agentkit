@@ -1,13 +1,13 @@
 """Shared recipe and evidence handling. No search path or character defaults."""
 
-import json
+from morpheion_core import json_io as json
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
 from morpheion_core.core import check
-from storage import canonical, sha
+from storage import canonical, view_page, sha
 
 JOINTS = "肩 肘 腕 髋 膝 踝 指尖 食指根 中指根 小指根"
 
@@ -75,8 +75,7 @@ def publish(dest, result, template, extra=None):
     html = file.read_text(encoding="utf-8")
     html = html.replace("/*STYLE*/", file.with_name("figure.css").read_text("utf-8"))
     check(html.count("<!--DATA-->") == 1, "缺少报告模板")
-    payload = canonical(result).replace("<", r"\u003c").replace("&", r"\u0026")
-    (dest / "index.html").write_text(html.replace("<!--DATA-->", payload), encoding="utf-8")
+    (dest / "index.html").write_text(view_page(html, "<!--DATA-->", result), encoding="utf-8")
     files = {x.name: sha(x) for x in dest.iterdir() if x.is_file()}
     save(
         dest / "STATIC_ACCEPTANCE_STATUS.json",

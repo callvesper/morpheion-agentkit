@@ -1,10 +1,10 @@
 """A pressure pulse moves through a welded seam. Verify actual protected material points."""
 
-import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 import numpy as np
 
 from morpheion_core.core import check

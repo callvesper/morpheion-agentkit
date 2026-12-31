@@ -1,6 +1,6 @@
 """Transactions shared by editable material layers on an unchanged explicit carrier."""
 
-import json
+from . import json_io as json
 
 from .core import check
 from .interpose_motion import seek

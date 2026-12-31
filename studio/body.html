@@ -52,7 +52,8 @@
 <script type="application/json" id="data"><!--DATA--></script>
 <script>
 'use strict'
-const $=id=>document.getElementById(id),D=JSON.parse($('data').textContent),R=D.样本,C=R[0],I=D.指标
+/*VIEW_FIELDS*/
+const $=id=>document.getElementById(id),D=restoreFields(JSON.parse($('data').textContent)),R=D.样本,C=R[0],I=D.指标
 function e(s){const t=document.createElement('span');t.textContent=String(s);return t.innerHTML}
 const num=(x,d=2)=>Number.isFinite(x)?x.toFixed(d):'—'
 const f=(x,k)=>num(x,k==='头身数'?2:4)

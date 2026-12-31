@@ -1,6 +1,6 @@
 """Independent add-on layer for one open, explicitly identified garment panel."""
 
-import json
+from . import json_io as json
 
 import numpy as np
 

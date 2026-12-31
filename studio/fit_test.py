@@ -1,7 +1,7 @@
 """Offline unit checks plus isolated Blender regression through the installed CLI."""
 
 import copy
-import json
+from morpheion_core import json_io as json
 import os
 import subprocess
 from runtime_paths import command as cli_command

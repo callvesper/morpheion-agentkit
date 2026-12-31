@@ -1,6 +1,6 @@
 """Independent evidence for the two-axis interval screen, including a missed interior peak."""
 
-import json
+from morpheion_core import json_io as json
 import tempfile
 import unittest
 from pathlib import Path

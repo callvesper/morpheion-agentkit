@@ -2,7 +2,7 @@
 
 import copy
 import hashlib
-import json
+from morpheion_core import json_io as json
 import os
 import struct
 import subprocess

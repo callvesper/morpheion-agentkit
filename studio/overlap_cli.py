@@ -1,6 +1,7 @@
 """Explicit-input, isolated contact-fold trials."""
 
-import json, os, subprocess, tempfile
+import os, subprocess, tempfile
+from morpheion_core import json_io as json
 from pathlib import Path
 import numpy as np
 from morpheion_core.core import check

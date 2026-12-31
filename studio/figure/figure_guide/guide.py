@@ -1,6 +1,7 @@
 """Passive, versioned figure references shared by the optional panel and CLI."""
 
-import hashlib, json, math
+import hashlib, math
+from morpheion_core import json_io as json
 from pathlib import Path
 
 DEFAULT = Path(__file__).with_name("catalog.json")

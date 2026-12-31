@@ -84,7 +84,7 @@ def command(args, detail=False):
 
     track = motion.load(a.轨迹)
     if op == "拟合":
-        import json
+        from morpheion_core import json_io as json
 
         mapping, result = motion.fit(track, motion.load(a.目标), p)
         raw = json.dumps(mapping, ensure_ascii=False, allow_nan=False).encode()

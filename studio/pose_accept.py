@@ -1,7 +1,7 @@
 """Live control, occlusion and rejection tests on two anonymous closed components."""
 
 import hashlib
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 import numpy as np
 from morpheion_core.cage import Cage

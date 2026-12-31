@@ -1,7 +1,7 @@
 """Keep big passive recipes off the socket. Requests never name a file on the host."""
 
 import hashlib
-import json
+from morpheion_core import json_io as json
 import os
 import re
 import tempfile

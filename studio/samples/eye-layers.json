@@ -1,9 +1,9 @@
-{"试片":{
-  "Globe":{"样式":"虹膜","基色":"#7044B7","暗色":"#271746","纹色":"#C993F7","高光色":"#FFF9FF","轮廓":0.012,"光泽":0.01,
-    "眼球":{"虹膜半径mm":93,"瞳孔比例":0.31,"瞳色":"#251238","眼白":"#F3E9FD",
-      "光点":[[-0.36,0.12,0.102,1.35],[-0.51,0.04,0.037,0.85],[0.43,-0.38,0.047,0.91]],
-      "睑影":{"张开":[0.52,0.08,-0.15],"闭合":[-0.34,0.08,0.05],"羽化":0.64,"深度":0.53}},
-    "虹彩":{"瓣数":12,"瓣纹":0.52,"外环":0.65,"上影":0,"光弧":0.45,"下光":0.62}},
-  "Lashes":{"样式":"细线","基色":"#492960","暗色":"#24112F","光泽":0.04},
-  "Crease":{"样式":"细线","基色":"#BD97BA","暗色":"#91628E","光泽":0.01}
+{"specimen":{
+  "Globe":{"appearance":"虹膜","base_color":"#7044B7","shadow_color":"#271746","pattern_color":"#C993F7","highlight_color":"#FFF9FF","silhouette":0.012,"model_gloss":0.01,
+    "eyeball":{"iris_radius_mm":93,"pupil_ratio":0.31,"iris_color":"#251238","sclera":"#F3E9FD",
+      "glint":[[-0.36,0.12,0.102,1.35],[-0.51,0.04,0.037,0.85],[0.43,-0.38,0.047,0.91]],
+      "lid_shadow":{"model_open":[0.52,0.08,-0.15],"model_closed":[-0.34,0.08,0.05],"feather":0.64,"model_depth":0.53}},
+    "iris":{"petal_count":12,"petal_pattern":0.52,"outer_ring":0.65,"upper_shadow":0,"light_arc":0.45,"lower_light":0.62}},
+  "Lashes":{"appearance":"细线","base_color":"#492960","shadow_color":"#24112F","model_gloss":0.04},
+  "Crease":{"appearance":"细线","base_color":"#BD97BA","shadow_color":"#91628E","model_gloss":0.01}
 }}

@@ -4,7 +4,6 @@ A disposable factory process keeps window settings out of the live worker.
 The user supplies an ID. The exporter never opens a user-specified file.
 """
 
-import json
 import os
 from pathlib import Path
 import re
@@ -16,6 +15,7 @@ ROOT = Path(__file__).resolve().parent
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from morpheion_core.routes import vec
 from storage import CACHE, sha, atomic, digest

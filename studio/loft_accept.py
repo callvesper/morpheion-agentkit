@@ -1,6 +1,6 @@
 """End-to-end checks on independent practice objects, using the public station commands."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 
 import numpy as np

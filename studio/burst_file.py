@@ -1,12 +1,12 @@
 """Read an explicit native studio with script auto-execution disabled."""
 
-import json
 import sys
 from pathlib import Path
 
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from burst_archive import Record
 from morpheion_core.core import check
 from paint_study import module

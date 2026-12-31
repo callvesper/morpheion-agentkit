@@ -1,7 +1,6 @@
 """Cold-read the installed add-on's one-key pressure correction and the original animation."""
 
 import importlib
-import json
 import sys
 import time
 from pathlib import Path
@@ -9,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from morpheion_core.hinge_case import Study
 from morpheion_core.relay_stroke import coefficients, timing

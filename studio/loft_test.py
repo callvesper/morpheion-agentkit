@@ -269,7 +269,7 @@ class SectionDeform(TestCase):
 
 class FromScratch(TestCase):
     def test_roundtrip_across_resolutions(self):
-        import json
+        from morpheion_core import json_io as json
         from morpheion_core.loft import anchor, material_point
         from morpheion_core.routes import canonical
 
@@ -391,7 +391,7 @@ class FromScratch(TestCase):
                 )
 
     def test_cli(self):
-        import json
+        from morpheion_core import json_io as json
         from pathlib import Path
 
         from cli import main as execute

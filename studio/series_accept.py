@@ -5,7 +5,7 @@ from morpheion_core.routes import canonical
 from pose_accept import paired_args
 from pose_cli import command as motion
 from series_cli import example, run
-import json
+from morpheion_core import json_io as json
 
 
 def profiles():

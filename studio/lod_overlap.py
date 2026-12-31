@@ -1,6 +1,6 @@
 """Standalone Blender geometry check, run in an empty scene by blend_job."""
 
-import json
+from morpheion_core import json_io as json
 import sys
 from pathlib import Path
 

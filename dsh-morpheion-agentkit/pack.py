@@ -126,7 +126,7 @@ def verify(path, *, root=HERE):
                 require(os.fsencode(str(HERE.parent)) not in data and not re.search(rb"/home" rb"/[^/\s]+/", data),
                         "发现本机绝对路径 " + rel)
         require(expected == seen, "缺少文件 " + str(sorted(expected-seen)[:4]))
-    return {"文件":str(path),"成员":len(expected),"字节":path.stat().st_size,"sha256":digest(path.read_bytes())}
+    return {"file":str(path),"members":len(expected),"bytes":path.stat().st_size,"sha256":digest(path.read_bytes())}
 
 
 def pack():
@@ -141,7 +141,7 @@ def pack():
         target = dist / NAME
         candidate.replace(target)
         (dist / (NAME+".sha256")).write_text(result["sha256"]+"  "+NAME+"\n")
-        print(json.dumps({**result,"文件":str(target)},ensure_ascii=False))
+        print(json.dumps({**result,"file":str(target)},ensure_ascii=False))
 
 
 if __name__ == "__main__":

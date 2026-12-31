@@ -25,7 +25,8 @@ th{background:#e8eeef}th:first-child,td:first-child{text-align:left}#proportions
 <div id="proportions"></div>
 <p><small>正交投影，所有候选共用首稿标尺。重心指前景像素的面积重心，按画幅自底量起。深度与法线差只统计共同可见像素。当前视角无法排除内层穿插。</small></p></main>
 <script>
-const doc=__PAYLOAD__,cam=doc.相机,$=id=>document.getElementById(id);
+/*VIEW_FIELDS*/
+const doc=restoreFields(__PAYLOAD__),cam=doc.相机,$=id=>document.getElementById(id);
 const add=(p,t,s)=>{const a=document.createElement(t);if(s!==undefined)a.textContent=s;p.append(a);return a};
 const num=(v,n=2)=>v==null?'—':v.toFixed(n),pct=(v)=>v==null?'—':num(v*100,1)+'%';
 let mode='clay',view=0;

@@ -32,7 +32,8 @@ figure{position:relative;background:var(--well);overflow:hidden;border:1px solid
 </main>
 <script>
 "use strict";
-const data=/*DATA*/;
+/*VIEW_FIELDS*/
+const data=restoreFields(/*DATA*/);
 const el=id=>document.getElementById(id), rows=data.rows, duo=data.labels.length===2, panels=[el("a"),el("b")], getImg=panel=>panel.querySelector("img");
 let pos=0,split=duo&&matchMedia("(max-width:740px)").matches,reference=false,zoom=false,point=null;
 const all=(k,group)=>rows.filter(o=>!group||o.section===group).map(o=>o[k]).filter((x,i,a)=>a.indexOf(x)===i);
@@ -96,7 +97,7 @@ panels.forEach(p=>p.onclick=e=>{
  if(x<0||y<0||x>=row().size[0]||y>=row().size[1])return;
  point=[x,y];locate()
 });
-function request(){let r=row();return {对象:data.objects,像素:[point],机位:r.view,灯光:r.lamp,时刻:r.frame}}
+function request(){let r=row();return {model_objects:data.objects,pixels:[point],model_camera:r.view,lighting:r.lamp,model_time:r.frame}}
 el("save").onclick=()=>{
  if(!point||!data.objects.length)return;
  const stream=new Blob([JSON.stringify(request(),null,2)+"\n"],{type:"application/json"});

@@ -1,6 +1,5 @@
 """Build a scene-local shelf from explicit passive stock and audit the installed plug-in."""
 
-import json
 import os
 import subprocess
 import sys
@@ -10,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from morpheion_core.stock import decode, flip, pack, unpack_library, uv_of
 from addon_reference import verified

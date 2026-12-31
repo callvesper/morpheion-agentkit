@@ -3,7 +3,7 @@
 import ctypes as ct
 import errno
 import hashlib
-import json
+from morpheion_core import json_io as json
 import math
 import os
 from pathlib import Path

@@ -1,6 +1,6 @@
 """Read only the paths supplied by the caller. Never follow paths embedded in a report."""
 
-import json
+from morpheion_core import json_io as json
 import sys
 from pathlib import Path
 

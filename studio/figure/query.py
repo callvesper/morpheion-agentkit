@@ -1,6 +1,7 @@
 """Standalone CLI for optional anatomy tables. Blender is never imported."""
 
-import argparse, json
+import argparse
+from morpheion_core import json_io as json
 from pathlib import Path
 from .figure_guide import guide as g, spindle, torso
 

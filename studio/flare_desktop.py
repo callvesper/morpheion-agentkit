@@ -1,6 +1,6 @@
 """Use the installed sidebar on an isolated viewport and a fresh cloth sample."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 

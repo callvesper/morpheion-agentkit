@@ -1,6 +1,6 @@
 """Local views of corresponding edges, projected from Blender-evaluated positions."""
 
-import json
+from storage import view_page
 
 import numpy as np
 
@@ -64,7 +64,8 @@ small{color:#526479}table{border-collapse:collapse;background:white;width:100%}t
 <table id="report"></table><p id="effects"></p>
 <small>同尺度世界轴投影，局部最多显示 4000 条边。形态判读还需核对实际机位、灯光和接触。各区独立比较。</small>
 <script>
-const data=__DATA__, choice=document.querySelector('#choice');
+/*VIEW_FIELDS*/
+const data=restoreFields(__DATA__), choice=document.querySelector('#choice');
 data.forEach((d,i)=>choice.add(new Option(d.title,i)));
 function show(){
  const d=data[choice.selectedIndex], v=d.view;
@@ -98,10 +99,7 @@ function step(x){choice.selectedIndex=(choice.selectedIndex+x+data.length)%data.
 document.querySelector('#prev').onclick=()=>step(-1);document.querySelector('#next').onclick=()=>step(1);
 choice.selectedIndex=Math.max(0,data.findIndex(d=>d.chosen));show()
 </script></html>"""
-    payload = json.dumps(items, ensure_ascii=False, allow_nan=False, separators=(",", ":")).replace(
-        "<", r"\u003c"
-    )
-    (folder / "index.html").write_text(template.replace("__DATA__", payload))
+    (folder / "index.html").write_text(view_page(template, "__DATA__", items))
     save(
         folder / "STATIC_ACCEPTANCE_STATUS.json",
         {"pixel_provenance": "FITTED", "文件": {p.name: sha(p) for p in folder.iterdir()}},

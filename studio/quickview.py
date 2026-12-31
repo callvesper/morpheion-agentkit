@@ -19,7 +19,7 @@ from dataset_measure import points
 from dataset_mesh import load
 from figure_io import keys, label, number, output, read, save
 from morpheion_core.core import check
-from storage import CACHE, ROOT, canonical, digest, sha
+from storage import view_page, CACHE, ROOT, canonical, digest, sha
 
 SOURCE = ROOT / "cpp/quickview.cpp"
 FLAGS = ["-O3", "-std=c++17", "-fPIC", "-shared"]
@@ -360,7 +360,7 @@ def run(src, dest):
         save(stage / "result.json", info)
         template = (ROOT / "quickview.html").read_text()
         (stage / "index.html").write_text(
-            template.replace("__PAYLOAD__", canonical(info).replace("<", r"\u003c"))
+            view_page(template, "__PAYLOAD__", info)
         )
         check(sha(src) == mark, "快渲中配方已变化")
         save(

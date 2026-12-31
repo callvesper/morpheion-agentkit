@@ -1,7 +1,7 @@
 """Portable region reports and edits. No model writes, no implicit C++ execution."""
 
 import base64
-import json
+from morpheion_core import json_io as json
 import re
 import shlex
 from pathlib import Path

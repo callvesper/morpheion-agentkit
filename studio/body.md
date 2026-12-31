@@ -26,13 +26,13 @@ d="$(mktemp -d)"
 
 ```json
 {
-  "名称": "试件",
-  "装配": "input.blend",
-  "网格": "网格",
-  "帧": 1,
-  "关节": {"左": {"肩":["控制","上臂"],"肘":["控制","前臂"],"腕":["控制","前臂","尾"]}},
-  "标高": {"足底":"最低","颅顶":"最高","颏底":117},
-  "锚高": [800,500,200]
+  "display_name": "试件",
+  "model_assembly": "input.blend",
+  "model_mesh": "网格",
+  "model_frame": 1,
+  "model_joint": {"model_left": {"shoulder":["控制","上臂"],"model_elbow":["控制","前臂"],"wrist":["控制","前臂","尾"]}},
+  "elevation": {"sole":"最低","model_crown":"最高","chin_base":117},
+  "anchor_height": [800,500,200]
 }
 ```
 
@@ -42,10 +42,10 @@ d="$(mktemp -d)"
 
 ```json
 {
-  "当前": "new-dir/sample.json",
-  "参照": [
-    {"名称":"甲","分组":"第一组","关节":{"左":{"肩":[0,0,9],"肘":[2,0,7],"腕":[4,0,5]}}},
-    {"名称":"乙","数据":"surface.npz","锚高":[8,5,2],"单位":"原生"}
+  "current": "new-dir/sample.json",
+  "model_reference": [
+    {"display_name":"甲","grouping":"第一组","model_joint":{"model_left":{"shoulder":[0,0,9],"model_elbow":[2,0,7],"wrist":[4,0,5]}}},
+    {"display_name":"乙","model_data":"surface.npz","anchor_height":[8,5,2],"model_unit":"原生"}
   ]
 }
 ```

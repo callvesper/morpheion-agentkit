@@ -81,7 +81,7 @@ def stats(folder):
     assert "胸围" not in v["尺寸"] and "腰围" not in v["尺寸"]
     assert "头身数" not in v["指标"]
     rejects(lambda: fingerprint((dict(标高=dict(足底=12, 颅顶=10)), src, dict(名称="x"))))
-    (src / "坏.json").write_text('{"参照": [], "参照": []}')
+    (src / "坏.json").write_text('{"model_reference": [], "model_reference": []}')
     rejects(lambda: read(src / "坏.json"))
 
     def fail():

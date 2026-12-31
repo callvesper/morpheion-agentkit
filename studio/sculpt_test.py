@@ -1,7 +1,7 @@
 """Offline operator regressions on non-character geometry. No Blender or external tokenizer."""
 
 import copy
-import json
+from morpheion_core import json_io as json
 import tempfile
 import unittest
 from pathlib import Path

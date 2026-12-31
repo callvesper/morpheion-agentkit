@@ -1,6 +1,6 @@
 """Exercise public plan routes and replay their independent trial commands."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory

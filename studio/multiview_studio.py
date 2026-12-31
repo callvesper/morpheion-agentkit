@@ -1,7 +1,6 @@
 """Render orthographic solid material and neutral views from an explicit recipe."""
 
 import hashlib
-import json
 from pathlib import Path
 import sys
 
@@ -10,6 +9,7 @@ from mathutils import Matrix
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.actuator import apply, install, reset
 from morpheion_core.core import check
 from morpheion_core.live import Frame

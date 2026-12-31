@@ -1,6 +1,6 @@
 """Anonymous specimens for paired density and action checks."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 
 import numpy as np

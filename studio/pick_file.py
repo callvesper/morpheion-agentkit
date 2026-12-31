@@ -1,12 +1,12 @@
 """Read a single, explicit .blend with auto-execution off, and read the requested mesh directly."""
 
-import json
 import sys
 from pathlib import Path
 
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 
 from morpheion_core.core import check
 from paint_study import module

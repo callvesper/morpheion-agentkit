@@ -1,6 +1,6 @@
 """Exercise the installed response panel through actual Blender clicks."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 

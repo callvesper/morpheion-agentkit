@@ -1,6 +1,6 @@
 """Real clicks on a three-member rig with a hidden guide."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 

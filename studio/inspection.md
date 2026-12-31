@@ -3,7 +3,7 @@
 先看 `./cli help diagnose`。以下命令在造型台目录运行，使用独立试样，不写入角色档。
 
 ```bash
-./cli generate samples/jaw.cpp --params '{"折角":5,"偏移":3}' | ./cli diagnose - --validate
+./cli generate samples/jaw.cpp --params '{"crease_angle":5,"model_offset":3}' | ./cli diagnose - --validate
 ./cli generate samples/crease.cpp | ./cli diagnose - --cross-check
 ./cli generate samples/crease.cpp | ./cli diagnose - --view -Y --guard-sphere 0 0 0 63 --verbose
 ```

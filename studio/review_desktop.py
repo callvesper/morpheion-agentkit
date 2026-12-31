@@ -1,6 +1,6 @@
 """Mouse and keyboard checks on a fresh display with the distributed add-on."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import importlib
 import numpy as np

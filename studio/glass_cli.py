@@ -1,6 +1,6 @@
 """Measure the same patch against two background values in an isolated native study."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import subprocess
 import tempfile

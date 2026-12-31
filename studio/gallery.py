@@ -11,7 +11,7 @@ from morpheion_core.core import check
 from morpheion_core.photo_recipe import lens
 from morpheion_core.routes import number
 from pick_cli import image_proof
-from storage import canonical, digest, sha
+from storage import canonical, view_page, digest, sha
 
 INDEX = "index.html"
 STATUS = "index.json"
@@ -194,11 +194,10 @@ def prepare(root, spec):
 
 
 def render(data):
-    payload = canonical(data).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     mark = "/*DATA*/"
     text = TEMPLATE.read_text(encoding="utf8")
     check(text.count(mark) == 1, "样册模板不符")
-    return text.replace(mark, payload).encode("utf-8")
+    return view_page(text, mark, data).encode("utf-8")
 
 
 def emit(root, html, state, write):

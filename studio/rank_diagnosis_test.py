@@ -1,6 +1,6 @@
 """Independent trial for the shipped CLI, numerical screening and native readback."""
 
-import json
+from morpheion_core import json_io as json
 import os
 import subprocess
 from runtime_paths import command as cli_command

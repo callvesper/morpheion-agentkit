@@ -82,5 +82,5 @@ if __name__ == "__main__":
                 sys.exit(subprocess.call(argv))
             os.execv(python, argv)
     except (OSError, ValueError, TypeError) as exc:
-        print(json.dumps({"错误": str(exc), "配置": "请设置 BLENDER 和 MORPHEION_AGENTKIT_PYTHON"}, ensure_ascii=False))
+        print(json.dumps({"error_message": str(exc), "model_settings": "请设置 BLENDER 和 MORPHEION_AGENTKIT_PYTHON"}, ensure_ascii=False))
         sys.exit(1)

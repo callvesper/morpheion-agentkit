@@ -2,7 +2,7 @@
 
 from hashlib import sha256
 from pathlib import Path
-import json
+from . import json_io as json
 import re
 
 import numpy as np

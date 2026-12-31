@@ -26,18 +26,18 @@
 
 ```json
 {
-  "名称": "双件补样",
-  "补样": [
-    {"对象":"转板", "承载":"铰轴", "方式":"随骨", "骨名":"FKO_转轴",
-     "时段":[[1,3,8]], "容差mm":0.18, "限移mm":35},
-    {"对象":"盖布", "承载":"托台", "方式":"随面", "保护组":"边排",
-     "时段":[[1,3,4]], "近距mm":6, "远距mm":22, "同移层数":2,
-     "面距mm":0.5, "扩散半径mm":14, "避让限移mm":2, "容差mm":0.2, "限移mm":9}
+  "display_name": "双件补样",
+  "resample": [
+    {"model_objects":"转板", "model_load":"铰轴", "model_method":"随骨", "bone_name":"FKO_转轴",
+     "time_range":[[1,3,8]], "tolerance_mm":0.18, "displacement_limit_mm":35},
+    {"model_objects":"盖布", "model_load":"托台", "model_method":"随面", "protected_groups":"边排",
+     "time_range":[[1,3,4]], "near_distance_mm":6, "far_distance_mm":22, "linked_layers":2,
+     "face_distance_mm":0.5, "spread_radius_mm":14, "avoidance_limit_mm":2, "tolerance_mm":0.2, "displacement_limit_mm":9}
   ]
 }
 ```
 
-表内名称直接对应当前视图层的物体。需要代号时使用 `{"对象":{"代号":"物体名"},"配方":完整补样表}`，列出所有目标与承载。
+表内名称直接对应当前视图层的物体。需要代号时使用 `{"model_objects":{"model_code":"物体名"},"model_recipe":完整补样表}`，列出所有目标与承载。
 
 - 每个时段给出起始和结束整数帧、每帧采样数（2、4、8 或 16）。支持多个窗口和局部加密。原时钟需要单调、线性且每个所查整数帧都有对应的绝对键。静止物体变换，无反射缩放、父级、修改器或驱动。目标是独立网格，承载可以带自己的动画。
 - 「随骨」将两端形态放到指定骨骼的静止坐标，插值后用中间时刻的实际骨骼变换送回。要求刚性姿态，不能有缩放、切变或反射。

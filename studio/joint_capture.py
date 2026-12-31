@@ -1,10 +1,11 @@
 """显式输入的 Blender 求值网格和骨头位置取样。只读源装配。"""
 
-import json, os, sys, tempfile, subprocess
+import os, sys, tempfile, subprocess
 from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from storage import sha, canonical
 from morpheion_core.core import check
 

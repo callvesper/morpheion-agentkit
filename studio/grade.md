@@ -26,18 +26,18 @@
 
 ```json
 {
-  "对象": "柔光",
-  "配方": {
-    "名称": "蓝紫",
-    "曝光EV": -0.1,
-    "调整": [
-      {"材质": ["发丝"], "修改": {
-        "基色": "#9671bd",
-        "光阶": {"反光": 0.27, "描边": 0.1, "边色": "#583579"},
-        "丝光": {"压纹": 0.54, "强度": 0.35}
+  "model_objects": "柔光",
+  "model_recipe": {
+    "display_name": "蓝紫",
+    "exposure_ev": -0.1,
+    "adjustments": [
+      {"model_material": ["发丝"], "model_changes": {
+        "base_color": "#9671bd",
+        "light_levels": {"reflection": 0.27, "model_outline": 0.1, "edge_color": "#583579"},
+        "silk_gloss": {"emboss": 0.54, "model_strength": 0.35}
       }},
-      {"材质": ["柔光"], "修改": {"色层": {"雾点": {"色号": "#bd7aa6"}}}},
-      {"材质": ["金属", "珠玉"], "修改": {"纹色": "#beebff"}}
+      {"model_material": ["柔光"], "model_changes": {"color_layer": {"haze_spots": {"color_id": "#bd7aa6"}}}},
+      {"model_material": ["金属", "珠玉"], "model_changes": {"pattern_color": "#beebff"}}
     ]
   }
 }
@@ -76,12 +76,12 @@
 
 ```json
 {
-  "对象": "虹膜",
-  "配方": {
-    "名称": "第二版",
-    "调整": [
-      {"材质": ["虹膜"], "修改": {"虹彩": {"瓣数": 12, "上影": 0.65, "下光": 0.8, "光弧": 0.45}}},
-      {"材质": ["发丝"], "修改": {"根梢": {"根色": "#a278b4", "根长": 0.3, "根染": 0.7, "梢透": 0.18}}}
+  "model_objects": "虹膜",
+  "model_recipe": {
+    "display_name": "第二版",
+    "adjustments": [
+      {"model_material": ["虹膜"], "model_changes": {"iris": {"petal_count": 12, "upper_shadow": 0.65, "lower_light": 0.8, "light_arc": 0.45}}},
+      {"model_material": ["发丝"], "model_changes": {"root_tip": {"root_color": "#a278b4", "root_length": 0.3, "root_tint": 0.7, "tip_transparency": 0.18}}}
     ]
   }
 }
@@ -108,19 +108,19 @@
 
 ```json
 {
-  "对象": "中珠",
-  "配方": {
-    "名称": "分色对照",
-    "调整": [
+  "model_objects": "中珠",
+  "model_recipe": {
+    "display_name": "分色对照",
+    "adjustments": [
       {
-        "材质": ["翠釉"],
-        "分槽": {"另名": "朱釉", "选件": ["中珠", "右珠"]},
-        "修改": {"基色": "#da7168", "暗色": "#632638", "纹色": "#ffeca3"}
+        "model_material": ["翠釉"],
+        "slot_split": {"model_alias": "朱釉", "selected_parts": ["中珠", "右珠"]},
+        "model_changes": {"base_color": "#da7168", "shadow_color": "#632638", "pattern_color": "#ffeca3"}
       },
       {
-        "材质": ["铜环"],
-        "分槽": {"另名": "银环", "槽位": [["右珠", 0]]},
-        "修改": {"基色": "#b2c2ef", "暗色": "#46517c", "纹色": "#dfedff", "高光色": "#f5fffe"}
+        "model_material": ["铜环"],
+        "slot_split": {"model_alias": "银环", "slot_index": [["右珠", 0]]},
+        "model_changes": {"base_color": "#b2c2ef", "shadow_color": "#46517c", "pattern_color": "#dfedff", "highlight_color": "#f5fffe"}
       }
     ]
   }

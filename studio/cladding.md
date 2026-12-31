@@ -23,13 +23,13 @@
 
 ```json
 {
-  "对象": "衣件 · 短帘",
-  "配方": {
-    "名称": "柔衬",
-    "方式": "内面",
-    "离面mm": 1.78,
-    "材料": {"样式": "织物", "基色": "#b67952", "暗色": "#602b35"},
-    "时段": [[1, 17, 2], [8, 9, 4]]
+  "model_objects": "衣件 · 短帘",
+  "model_recipe": {
+    "display_name": "柔衬",
+    "model_method": "内面",
+    "surface_offset_mm": 1.78,
+    "model_materials": {"appearance": "织物", "base_color": "#b67952", "shadow_color": "#602b35"},
+    "time_range": [[1, 17, 2], [8, 9, 4]]
   }
 }
 ```

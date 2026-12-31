@@ -63,7 +63,7 @@ def roots(c):
         src = bpy.data.scenes[rec["原场景"]]
         return [src, scene], rec
     # A linked photo copy must be entered through its active stage.
-    import json
+    from . import json_io as json
 
     for s in bpy.data.scenes:
         if studio.ATTR in s:

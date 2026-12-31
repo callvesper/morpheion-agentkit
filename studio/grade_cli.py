@@ -23,7 +23,7 @@ def guide():
 
 
 def draw(result, multi=False):
-    import json
+    from morpheion_core import json_io as json
     import os
     import subprocess
 

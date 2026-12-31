@@ -1,6 +1,6 @@
 """Native editable garment studies. Guard original geometry and commit changed coordinates atomically."""
 
-import json
+from . import json_io as json
 
 import bpy
 import numpy as np

@@ -1,6 +1,6 @@
 """Exercise the palette controls, the shared-source guard and a rollback via another member."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 

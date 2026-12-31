@@ -1,4 +1,4 @@
-import json
+from morpheion_core import json_io as json
 import tempfile
 from pathlib import Path
 

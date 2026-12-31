@@ -72,7 +72,7 @@ def native_example(name, details=False, source=False):
 
 def example(name, details):
     if name in STUDIES:
-        import json
+        from morpheion_core import json_io as json
         from pathlib import Path
 
         path = Path("samples") / (STUDIES[name] + ".json")
@@ -107,7 +107,7 @@ def region_help(key):
             择窗="--重建 A1 --择窗 邻区允许增角度。固定中心和方向，在同一范围比较 12 组半轴",
             对侧="--重建 A1 --对侧 [--择窗 1.2]。仅限 X 左右对应、U=0.5 为正中的球面头坯。参照对侧，保留原本偏侧。两侧均异常请先单独处理。",
             复验="--配方 输出新配方，--回装 用实际求值面查原峰和三圈。二者分开。管道续接修后复测码",
-            示例="""./cli 函数 samples/head.cpp --参数 '{"试验":1}' --倍率 2 | ./cli 区域 - --保护区 samples/head-guard.json""",
+            示例="""./cli 函数 samples/head.cpp --参数 '{"experiment":1}' --倍率 2 | ./cli 区域 - --保护区 samples/head-guard.json""",
             说明="README.md",
         )
     return dict(

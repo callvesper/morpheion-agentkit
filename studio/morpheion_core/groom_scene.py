@@ -1,6 +1,6 @@
 """Explicit 5.7 lock layers. Preview never edits source mesh, UV, guides, or existing lattice animation."""
 
-import json
+from . import json_io as json
 
 import numpy as np
 

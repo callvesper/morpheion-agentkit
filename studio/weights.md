@@ -56,8 +56,8 @@
 
 ```json
 {
-  "调权档": ["校准摆动"],
-  "补形": {"名称": "承压", "姿势": "反向", "同用": {"复合": 0.5}, "限移mm": 0.5}
+  "weight_level": ["校准摆动"],
+  "model_correction": {"display_name": "承压", "model_pose": "反向", "combine": {"compound": 0.5}, "displacement_limit_mm": 0.5}
 }
 ```
 
@@ -69,7 +69,7 @@
 ## 限制环线范围
 
 ```json
-[{"操作":"局部环切","边":[220,221],"两侧步数":[3,4],"比例":0.38,"止边":[],"止于组界":true,"止于UV缝":false,"保面":true}]
+[{"model_operation":"局部环切","model_edge":[220,221],"side_steps":[3,4],"model_ratio":0.38,"edge_stop":[],"stop_at_group_boundary":true,"stop_at_uv_seam":false,"preserve_faces":true}]
 ```
 
 - 沿起始有向边所在面的对边追踪，再走另一面。起始端点倒序会交换两侧。比例从第一端点算，范围 0.01 到 0.99。两侧各 0 到 4096 步，遇三角面、开口、指定边界或已接回的环即停止。止边用端点对数组。座舱按配方面组分界，插件按桌面网格标签分界。

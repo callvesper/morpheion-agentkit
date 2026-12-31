@@ -1,6 +1,6 @@
 """Exercise both optical material paths with the installed Blender add-on."""
 
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 

@@ -1,6 +1,6 @@
 """Analytic controls for signed fairing, openings and the public CLI."""
 
-import json
+from morpheion_core import json_io as json
 import tempfile
 import unittest
 from pathlib import Path

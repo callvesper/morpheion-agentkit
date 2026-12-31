@@ -2,7 +2,7 @@
 
 import ast
 import hashlib
-import json
+from morpheion_core import json_io as json
 from collections import defaultdict
 from release import inputs
 import re

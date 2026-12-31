@@ -1,10 +1,10 @@
 """Check a two-panel stack and revoke each in isolation after reopening."""
 
-import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from interpose_study import edit_guard, export_panel, panel_reset, reject, snapshot
 from paint_study import module

@@ -84,7 +84,7 @@ def panel(cfg, row, data):
 def viewer(report, raw):
     """全离线。只传二维剖线，不把模型或本机路径写进浏览页。"""
     from pathlib import Path
-    from storage import canonical
+    from storage import view_page
 
     data = dict(
         设置=report["设置"],
@@ -95,12 +95,5 @@ def viewer(report, raw):
             for frame in raw
         ],
     )
-    payload = (
-        canonical(data).replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
-    )
-    return (
-        Path(__file__)
-        .with_name("sections.html")
-        .read_text()
-        .replace("<!--SECTION_DATA-->", payload)
-    )
+    template = Path(__file__).with_name("sections.html").read_text()
+    return view_page(template, "<!--SECTION_DATA-->", data)

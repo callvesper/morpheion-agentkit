@@ -1,6 +1,6 @@
 """Replace only explicitly named recipes in a verified object-linked palette. Named, individually reversible revisions."""
 
-import json
+from . import json_io as json
 from copy import deepcopy
 
 import bpy

@@ -1,7 +1,7 @@
 """Start a neutral project explicitly. No scanning or selecting an existing model."""
 
 from pathlib import Path
-import json
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from morpheion_core.workflow import GROUPS, STAGES, guide
 from station import read_recipe

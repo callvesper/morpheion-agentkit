@@ -1,11 +1,12 @@
 """Build and cold-test a self-contained rigged trial, never opening a supplied file."""
 
-import json, os, subprocess, sys, tempfile
+import os, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
+from morpheion_core import json_io as json
 from morpheion_core.core import check
 from storage import CACHE, atomic, digest, sha
 from loft_payload import publish, read

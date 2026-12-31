@@ -1,6 +1,6 @@
 """End-to-end acceptance for standalone native surfaces, through the public CLI and Blender."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 
 import numpy as np
@@ -201,7 +201,7 @@ def verify(quiet, export=True):
     bracelet["混装芯轴采样间距mm"] = pair["双向顶点采样最小距离mm"]
 
     # Move just one link relative to its neighbours to force a crossing.
-    other = generate("回澜坠", "--参数", '{"瓣高":13.6}', "--误差", 0.015, "--配方")
+    other = generate("回澜坠", "--参数", '{"petal_height":13.6}', "--误差", 0.015, "--配方")
     collision = next(p for p in other["部件"] if p["名称"] == "月环")
     collision["名称"] = "交叉反例"
     bad = run("放样", recipe(first), "--合件", canonical(dict(部件=[collision])), "--样件", code=2)
@@ -209,7 +209,7 @@ def verify(quiet, export=True):
     check(hits and "未写样件" in bad and "样件" not in bad, "交叉反例未拦截")
 
     patch = "弧面试片"
-    base = generate(patch, "--参数", '{"抬高":0}', "--重算")
+    base = generate(patch, "--参数", '{"lift_height":0}', "--重算")
     control = dict(控点=[dict(定位={"UV": [0.5, 0.5]}, 法向=0.6)], 半径=5)
     brush = generate(patch, "--沿用", recipe(base), "--加笔", canonical(control))
     final = generate(patch)

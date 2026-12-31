@@ -1,6 +1,6 @@
 """Read-only fold acceptance on explicitly registered multi-pose tracks."""
 
-import json
+from morpheion_core import json_io as json
 from pathlib import Path
 import numpy as np
 from morpheion_core.core import check

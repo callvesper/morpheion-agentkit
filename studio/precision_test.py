@@ -62,7 +62,7 @@ class TestLandform(unittest.TestCase):
 
     def test_fixed_stations(self):
         from precision_cli import command
-        import json
+        from morpheion_core import json_io as json
 
         base, after = sample(), sample("平顺")
         ids = [3280, 3282, 3278, 3281]
@@ -453,7 +453,7 @@ class TestRoutes(unittest.TestCase):
 
     def test_example(self):
         from series_cli import command
-        import json
+        from morpheion_core import json_io as json
 
         out, rc = command(["--示例", "精修"], True, True)
         self.assertEqual(rc, 0)
@@ -465,7 +465,7 @@ class TestRoutes(unittest.TestCase):
     def test_concise(self):
         from series_cli import command
         from storage import sha
-        import json
+        from morpheion_core import json_io as json
         from pathlib import Path
 
         out, code = command(["--示例", "--简报"], False, True)

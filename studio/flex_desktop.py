@@ -1,5 +1,5 @@
 """Exercise the installed add-on through its Blender sidebar on a private display."""
-import json
+from morpheion_core import json_io as json
 import os
 from pathlib import Path
 import bpy

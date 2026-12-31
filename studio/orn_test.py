@@ -1,6 +1,6 @@
 """Geometry, material frames, rigid motion, safety and native round-trip fixtures."""
 
-import json
+from morpheion_core import json_io as json
 import unittest
 from copy import deepcopy
 
