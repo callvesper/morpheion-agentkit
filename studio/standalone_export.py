@@ -9,7 +9,7 @@ from morpheion_core import json_io as json
 from morpheion_core.core import check
 from storage import ROOT, sha
 
-USAGE = "export INPUT.json|INPUT.blend OUTPUT.blend [--verify]"
+USAGE = "export INPUT.json|INPUT.blend OUTPUT.blend [--verify] [--iterate]"
 
 
 def _native(work, src, phase):
@@ -42,37 +42,46 @@ def _native(work, src, phase):
 
 
 def command(args):
-    check(len(args) == 2 or (len(args) == 3 and args[2] == "--verify"), USAGE)
+    flags = args[2:]
+    check(len(args) >= 2 and set(flags) <= {"--verify", "--iterate"} and len(set(flags)) == len(flags), USAGE)
+    iterate = "--iterate" in flags
     src, target = map(Path, args[:2])
     for path in (src, target, target.parent):
         check_path(path)
     check(src.is_file() and src.suffix.lower() in (".json", ".blend"), USAGE)
     check(target.suffix.lower() == ".blend" and target.parent.is_dir(), USAGE)
-    check(not target.exists(), "目标已存在，请使用新的 .blend 文件名")
+    check(not target.exists() or (iterate and target.is_file()), "目标已存在。换用新文件名或加 --iterate 保留旧版")
+    check(not target.exists() or not target.samefile(src), "不能将源文件作为导出目标")
     src, target = src.resolve(), target.resolve()
     source_sha = sha(src)
     blend = src
+    phase = "save"
     worker_starts = 0
     environment = {}
     if src.suffix.lower() == ".json":
         from session_client import study
         from station import read_recipe
 
+        from starters import STARTERS, identify
         recipe = read_recipe(str(src))
-        result, meta = study(recipe, "样件", quiet=True)
-        if "runtime_environment" in meta:
-            environment["runtime_environment"] = meta["runtime_environment"]
-        if result.get("提示"):
-            return dict(**environment, verified=False, error_code="EXPORT_REVIEW_REQUIRED", issues_found=result["提示"]), 2
-        worker_starts = meta["启动次数"]
-        blend = Path(result["样件"])
-        record = json.loads(Path(result["记录"]).read_bytes())
-        check(record["配方"] == recipe and record["sha256"] == sha(blend), "样件或配方记录不匹配")
+        kind = identify(recipe)
+        if kind in STARTERS:
+            phase = kind
+        else:
+            result, meta = study(recipe, "样件", quiet=True)
+            if "runtime_environment" in meta:
+                environment["runtime_environment"] = meta["runtime_environment"]
+            if result.get("提示"):
+                return dict(**environment, verified=False, error_code="EXPORT_REVIEW_REQUIRED", issues_found=result["提示"]), 2
+            worker_starts = meta["启动次数"]
+            blend = Path(result["样件"])
+            record = json.loads(Path(result["记录"]).read_bytes())
+            check(record["配方"] == recipe and record["sha256"] == sha(blend), "样件或配方记录不匹配")
     # Both opens use the original unit system. Never remesh or multiply stored coordinates.
     with tempfile.TemporaryDirectory(prefix=".export-", dir=target.parent) as td:
         work = Path(td)
         staged = work / "project.blend"
-        before, devices = _native(work, blend, "save")
+        before, devices = _native(work, blend, phase)
         if not environment:
             from environment_probe import attach_environment
             attach_environment(environment, devices)
@@ -83,6 +92,17 @@ def command(args):
               ", ".join(k for k in before if before[k] != after.get(k)))
         check(sha(src) == source_sha and sha(staged) == output_sha, "输入或待交付工程发生变化")
         # Atomic create-if-absent. Never replace a concurrent writer's file.
-        os.link(staged, target)
+        for version in range(1, 10001):
+            candidate = target if version == 1 else target.with_name(f"{target.stem}-v{version:03d}.blend")
+            check_path(candidate)
+            try:
+                os.link(staged, candidate)
+                target = candidate
+                break
+            except FileExistsError:
+                if not iterate:
+                    raise
+        else:
+            raise ValueError("迭代编号已用尽，请换用新的目标名")
     return dict(**environment, project=str(target), source_sha256=source_sha, sha256=output_sha,
                 verified=True, worker_starts=worker_starts, cold_processes=2, 回读=after), 0

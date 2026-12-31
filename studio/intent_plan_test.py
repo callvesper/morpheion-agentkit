@@ -12,7 +12,7 @@ from morpheion_core import json_io
 def query(*args):
     data, code = dispatch(list(args), main)
     assert code == 0
-    return json.loads(json_io.dumps(data))
+    return json.loads(json_io.public_dumps(data))
 
 
 def plan(doc, *extra):

@@ -148,6 +148,9 @@ def dispatch(argv, run):
     if name == "plan":
         if not args:
             return dispatch(["help", "plan"], run)
+        if args[0] == "--recipe":
+            from stage_plan import from_file
+            return from_file(args), 0
         if args[0] in ("--intent", "--intent-schema"):
             from intent_plan import plan
             return plan(args), 0
@@ -165,6 +168,11 @@ def dispatch(argv, run):
         from figure.query import run as query
 
         return query(args if name == "figure" else []), 0
+    if name == "example" and args:
+        from starters import STARTERS, recipe
+        if args[0] in STARTERS:
+            check(len(args) == 1, "example locks | ornaments | material")
+            return recipe(args[0]), 0
     if name == "help":
         check(len(args) == 1, "help [command]")
         key = args[0]
@@ -174,7 +182,9 @@ def dispatch(argv, run):
         if key in ("test", "verify"):
             return {key: checks()[key]}, 0
         if key == "example":
-            return dict(examples=list(examples()), usage="example knob"), 0
+            from starters import STARTERS
+            return dict(examples=[*examples(), *STARTERS], usage="example knob",
+                        starters=list(STARTERS), 下一步="example locks > locks.json，随后 locks locks.json"), 0
         if key == "plan":
             from diagnosis_cli import guide as diagnosis_guide
 

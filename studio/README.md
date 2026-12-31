@@ -68,6 +68,10 @@ Windows 原生使用 `cli.cmd`，请读 [Windows 运行与验证](windows.md)。
 
 通用项目使用 `references/`、`models/`、`reviews/` 和 `records/`。在 `progress.json` 的「已有」数组填入已完成的阶段代号，再用 `./cli init --manifest knob-project/progress.json` 读取。也可以运行 `./cli init --done scale blockout` 临时查看下一步。进度声明不会写入验收结论。
 
+### 起步配方
+
+`./cli example locks --pretty > locks.json` 生成可直接编辑的单束引导线。也可选 `ornaments` 和 `material`。请用新文件名保存。执行 `./cli plan --recipe locks.json --stage refine` 看下一步，`./cli export locks.json locks.blend --iterate` 直接导出静态工程。完整运动与工程示例见 `./cli help locks --verbose` 和下方命令。
+
 ### 各工作台独立用例
 
 [局部环切与骨架权重](weights.md) · [曲面与定形](surface.md) · [邻向截面、多级补点与分段追峰](precision.md) · [沿面展开、局部补点与追峰](advanced.md) · [测站、回传与峰值姿势](review.md) · [局部布线与跨密度迁移](topology.md) · [细检、精修与逐笔复查](refine.md) · [连雕与动作扫段](series.md) · [批量修形、侧视与动作](batch.md) · [诊断读数与面板](inspection.md) · [座舱](cli) · [试样](samples/)

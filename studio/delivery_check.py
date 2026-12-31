@@ -100,8 +100,11 @@ def read_spec(raw):
             "a","b","min_gap_mm","max_gap_mm","max_intersections"
         }, "Each relation needs two objects and at least one limit")
         a, b = pair["a"], pair["b"]
-        check(all(type(x) is str and x in requested for x in (a,b)) and a != b,
-              "Relation endpoints must be different named objects in this specification")
+        check(all(type(x) is str and x.strip() for x in (a, b)) and a != b,
+              "Relation endpoints a and b must be different object names")
+        missing = [dict(object=x) for x in (a, b) if x not in requested]
+        check(not missing, f"relations[{len(seen)}] 缺少端点声明。请在 objects 中添加 "
+              + ", ".join(json.dumps(x, ensure_ascii=False) for x in missing))
         key = frozenset((a,b))
         check(key not in seen, "Duplicate relation")
         seen.add(key)

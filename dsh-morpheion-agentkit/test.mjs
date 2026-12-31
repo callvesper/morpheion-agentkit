@@ -155,6 +155,13 @@ try {
   assert.equal(listing.model_results.passed,undefined)
   assert.ok(listing.model_results.runtime_environment.cpp)
   assert.ok(listing.bindings.every(r=>!r.linked && !r.eligible))
+  const guided=await resume('morpheion_agentkit_plan',{preview:true,object_type:'hair',stage:'create'})
+  assert.equal(guided.entries[0].tool,'locks')
+  const starter=guided.entries[0].starter
+  await resume('morpheion_agentkit_execute',{argv:[...starter.example_argv,'--pretty'],output:starter.file_name})
+  assert.ok((await readFile(starter.file_name,'utf8')).includes('\n  '))
+  const next=await resume('morpheion_agentkit_execute',{argv:['plan','--recipe',starter.file_name,'--stage','refine']})
+  assert.deepEqual(next.model_results.entries[0].argv_template,starter.run_argv)
   const criteria=['inspect','--delivery','model.blend','--spec','spec.json','--next']
   const part=await resume('morpheion_agentkit_execute',{...qa,items,argv:criteria})
   assert.deepEqual(part.bindings.map(r=>r.eligible),[true,false,false])
@@ -167,6 +174,10 @@ try {
   const point=await resume('morpheion_agentkit_execute',{argv:['report',full.full_result,'--level','raw',
     '--pointer','/dimensions/height/target_mm']})
   assert.equal(point.model_results.data,14)
+  const legacy={__utf8_e794a8e98094:1,tool_purpose:2}
+  await writeFile('old.json',JSON.stringify(legacy))
+  const raw=await resume('morpheion_agentkit_execute',{argv:['report','old.json','--level','raw']})
+  assert.deepEqual(raw.model_results.data,legacy)
   for(const id of items){
     await call('morpheion_agentkit_review',{...qa,item:id,state:'已复测',note:'仅核对冷开规格',evidence:['proof.json']})
   }

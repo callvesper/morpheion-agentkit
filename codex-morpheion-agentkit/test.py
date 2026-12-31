@@ -136,6 +136,12 @@ def check_tools(argv,home,work,root,env):
                                             "--size", "128", "160"])
                 assert snap["model_results"]["preview_only"] and len(snap["model_results"]["images"]) == 3
                 assert (work/"qa-views/result.json").is_file()
+            guided = call("plan", preview=True, object_type="ornament", stage="create")["entries"][0]
+            assert guided["tool"] == "ornaments"
+            example = guided["starter"]
+            call("execute", argv=[*example["example_argv"], "--pretty"], output=example["file_name"])
+            follow = call("execute", argv=["plan", "--recipe", example["file_name"], "--stage", "refine"])
+            assert follow["model_results"]["entries"][0]["argv_template"] == example["run_argv"]
             menu = call("search", capabilities=True, category="topology", input="blend", verbose=True)
             assert menu["entries"][0]["tool"] == "inspect --delivery"
             call("plan", fail=True, checks=[{"category":"delivery", "extra":1}])

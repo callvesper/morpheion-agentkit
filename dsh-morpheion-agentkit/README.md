@@ -49,6 +49,10 @@ realpath dsh-morpheion-agentkit-0.0.1.tgz
 
 长输出通过「完整结果」路径回读。退出码 2 表示造型台拦截。工具试片、仅排序预筛、其它入口及单独复诊不能覆盖本项拦截。「已复测」只表示操作者按证据记录了复查，不能推断模型通过审美验收、整套动作安全或允许合回。命令和文件指纹无法自动辨认每一份外部输入是否来自试片。清单不会自动修改角色工程。
 
+### 从专项配方开始
+
+用 `morpheion_agentkit_plan` 预览 `{"object_type":"hair","stage":"create","preview":true}`。将首项 `starter.example_argv` 交给 `morpheion_agentkit_execute`，例如 `{"argv":["example","locks","--pretty"],"output":"locks.json"}`。选未占用的输出路径。再执行 `["plan","--recipe","locks.json","--stage","refine"]`。饰件和材质分别用 `ornament` 和 `material`。静态导出加 `--iterate` 可保留旧工程。
+
 ### 一次测量，分别复核
 
 用 `morpheion_agentkit_search` 传 `{"capabilities":true,"category":"topology","input":"blend"}` 找可用入口。用 `morpheion_agentkit_plan` 传 `{"task":"qa","checks":[{"category":"dimensional_accuracy"},{"category":"topology"}]}`。按返回的编号，在 `morpheion_agentkit_execute` 传同一 `task`、`items` 和 `argv`。Codex 调用还要逐次提供 `workspace`。

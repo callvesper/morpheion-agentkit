@@ -126,7 +126,7 @@ def overview(detail):
     result = dict(
         workbenches={k: list(g) for k, g in GROUPS.items()},
         session=list(SESSION),
-        usage=["init", "help geometry", "help --index", "help --capabilities", "help plan", "plan --schema", "plan local-fit", "help diagnostics", "status --log --days 2", "test", "verify"],
+        usage=["init", "help geometry", "help --index", "help --capabilities", "help example", "help locks --pretty", "help plan", "plan --schema", "plan local-fit", "help diagnostics", "status --log --days 2", "test", "verify"],
         范围="独立空场景 · 显式输入 · 毫米",
     )
     if detail:

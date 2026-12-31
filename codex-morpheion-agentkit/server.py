@@ -61,7 +61,7 @@ def validate_mode(action, args, schema):
         return
     plan = args.get("intent", args)
     checks = plan.get("checks", [])
-    if not checks and not (args.get("preview") and any(plan.get(k) for k in ("goal", "tool", "symptoms"))):
+    if not checks and not (args.get("preview") and any(plan.get(k) for k in ("goal", "tool", "symptoms", "object_type"))):
         raise ValueError("结构化建项需要 checks，单独查询目标、工具或症状请使用 preview")
     if "tool" in plan and (len(checks) > 1 or any("tool" in row for row in checks)):
         raise ValueError("多项检查请逐项指定工具，不要重复指定 tool")

@@ -289,8 +289,8 @@ def main(argv):
         return dict(用法="report FILE [--level summary|diagnostic|detail|visual|raw] [--pointer /PATH] [--offset N --limit N] [--compare BEFORE]",
                     说明="只读查阅已有报告，不重新求值。见 report_view.md。"), 0
     if args == ["帮助", "交付导出"]:
-        return dict(用法="export INPUT OUTPUT.blend [--verify]",
-                    说明="从放样配方 JSON 或 .blend 导出新工程，冷开复查。详见 standalone_export.md。",
+        return dict(用法="export INPUT OUTPUT.blend [--verify] [--iterate]",
+                    说明="放样、发束、饰件、材质试片配方或 .blend 导出新工程，冷开复查。--iterate 遇到同名时自动编号，保留旧稿。",
                     复查="inspect --delivery OUTPUT.blend --spec spec.json"), 0
     if args == ["帮助", "工程"]:
         from project_export import USAGE
@@ -731,14 +731,24 @@ def main(argv):
     return command(args[1:], verbose, quiet)
 
 
+def write_json(result, pretty):
+    if pretty:
+        from morpheion_core import json_io
+        return json_io.public_dumps(result, ensure_ascii=False, allow_nan=False, sort_keys=True, indent=2)
+    return canonical(result)
+
+
 if __name__ == "__main__":
+    pretty = sys.argv[1:2] == ["--pretty"] or sys.argv[-1:] == ["--pretty"]
+    if pretty:
+        sys.argv.pop(1 if sys.argv[1] == "--pretty" else -1)
     try:
         from interface import dispatch
         from activity_cli import execute
         from session_client import command_scope
         with command_scope():
             result, status = execute(sys.argv[1:], lambda: dispatch(sys.argv[1:], main))
-        print(result if isinstance(result, str) and "--source" in sys.argv else canonical(result))
+        print(result if isinstance(result, str) and "--source" in sys.argv else write_json(result, pretty))
         sys.exit(status)
     except Exception as e:
         from morpheion_core.bridge import WorkerError
@@ -750,13 +760,14 @@ if __name__ == "__main__":
             from environment_probe import cpp_failure
             issue = cpp_failure(e)
             if issue not in ("CPP_COMPILE_FAILED", "CPP_RUN_FAILED"):
+                reason = ("--disable-userns 无法设置嵌套命名空间限制。" if issue.startswith("BWRAP_DISABLE_USERNS_") else "")
                 error.update(error_code=issue, category="environment", auto_replayed=False,
-                             recovery="隔离生成不可用。用 example knob 查看 JSON 截面格式，按部件 loft recipe.json --validate，并独立组装。普通截面不能直接用于 sculpt。")
+                             recovery=reason + "隔离生成不可用。用 example knob 查看 JSON 截面格式，按部件 loft recipe.json --validate，并独立组装。普通截面不能直接用于 sculpt。")
         elif sys.argv[1:2] == ["export"]:
             error.update(error_code="EXPORT_FAILED", category="delivery", auto_replayed=False,
                          recovery="核对源文件、外部依赖及错误详情，使用未占用的目标文件名。")
         elif sys.argv[1:3] == ["inspect", "--delivery"]:
             error.update(error_code="DELIVERY_CHECK_FAILED", category="delivery", auto_replayed=False,
-                         recovery="核对工程与规格。运行 inspect --delivery --example 可查看规格格式。")
-        print(canonical(error))
+                         recovery="用 inspect --delivery MODEL.blend --list 核对名称，--example multi 查看多对象规格。")
+        print(write_json(error, pretty))
         sys.exit(1)

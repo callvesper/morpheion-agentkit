@@ -74,7 +74,8 @@ def inputs_for(key):
 
 def capability(key):
     spec = spec_for(key)
-    return dict(tool=key, group=GROUP.get(key.split()[0], "anatomy"), 作用=spec.use,
+    from starters import STARTERS, guide
+    return dict(**({"starter":guide(key)} if key in STARTERS else {}), tool=key, group=GROUP.get(key.split()[0], "anatomy"), 作用=spec.use,
                 命令模板=template(key), required_inputs=inputs_for(key),
                 outputs=OUTPUT_FILES.get(key, ["json"]), review_hint=spec.review,
                 **{"可加 --next": key in DIRECT}, categories=[k for k, g in GOALS.items() if key in g.routes])
@@ -115,10 +116,11 @@ def catalog(args, verbose=False):
 
 
 def schema():
-    return dict(categories=list(GOALS), symptoms=SYMPTOMS, 约束=GUARDS,
+    from stage_plan import ROUTES, STAGES
+    return dict(object_types=list(ROUTES), stages=list(STAGES), categories=list(GOALS), symptoms=SYMPTOMS, 约束=GUARDS,
                 example={"checks": [{"category": k} for k in GOALS]},
-                fields=["goal", "region", "tool", "checks", "symptoms", "constraints", "inputs", "poses"],
-                帮助="checks 每项含 category，可指定 tool 与 region。inputs 用能力目录中的输入角色名。不会打开输入或执行命令。")
+                fields=["object_type", "stage", "goal", "region", "tool", "checks", "symptoms", "constraints", "inputs", "poses"],
+                帮助="按 object_type 和 stage 查询专项。checks 每项含 category，可指定 tool 与 region。inputs 用能力目录中的输入角色名。不会打开输入或执行命令。")
 
 
 def _unique(pairs):
@@ -146,7 +148,8 @@ def _label(x):
 
 def intent(doc):
     check(type(doc) is dict and doc.keys() <= set(schema()["fields"]), "未知意图字段，请查 plan --intent-schema")
-    for name in ("goal", "region", "tool"):
+    check("stage" not in doc or "object_type" in doc, "stage 需要 object_type")
+    for name in ("goal", "region", "tool", "object_type", "stage"):
         check(name not in doc or _label(doc[name]), "请提供有效的 " + name)
     for name in ("inputs", "constraints", "poses", "symptoms"):
         value = doc.get(name, [])
@@ -194,11 +197,19 @@ def intent(doc):
     unknown = [s for s in symptoms if s not in SYMPTOMS]
     hints = [{"symptom": s, "tool": SYMPTOMS[s], "命令模板": template(SYMPTOMS[s])}
              for s in symptoms if s in SYMPTOMS]
-    check(entries or symptoms, "需要 checks、tool、症状或支持的 goal，请查 plan --intent-schema")
+    context = None
+    if "object_type" in doc:
+        from stage_plan import specialist
+        context = specialist(doc)
+        if not entries:
+            entries.append(context)
+    check(entries or symptoms, "需要 checks、object_type、tool、症状或支持的 goal，请查 plan --intent-schema")
     constraints = [dict(requirement=c, review_hint=GUARDS.get(c, "自定义保护项，需另定判据并复核。"))
                    for c in dict.fromkeys(doc.get("constraints", []))]
     result = dict(entries=entries, 约束=constraints, symptom_checks=hints,
                   unresolved_symptoms=unknown, 只诊断=True, 验收=0)
+    if context and (checks or top):
+        result["specialist"] = context
     if entries or hints:
         result["首选工具"] = (entries or hints)[0]["tool"].split()[0]
     for k in ("goal", "region", "poses", "inputs"):

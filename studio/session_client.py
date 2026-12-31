@@ -161,11 +161,17 @@ def wait_started(process, deadline, log):
 
 
 def _environment(info, worker=None):
-    from environment_probe import cached_environment
+    from environment_probe import cached_environment, userns_preflight
 
     recent = (worker or {}).get("runtime_environment") or cached_environment()
     if recent:
         info["runtime_environment"] = recent
+        info["probe_state"] = "active" if worker is not None else "cached"
+    else:
+        mount = userns_preflight()
+        risk = "--disable-userns 所需的 sysctl 为只读，隔离可能不可用。" if mount == "read_only" else ""
+        info.update(probe_state="not_probed", next_argv=["start"], disable_userns_mount=mount,
+                    probe_hint=risk + "尚未取得环境报告。首次求值自动检测，也可运行 start。")
     return info
 
 

@@ -14,7 +14,7 @@ def guide():
     from measurement_readers import READERS
 
     return {
-        "intent": ["plan --intent-schema", "plan --intent intent.json", "help --capabilities --category topology"],
+        "intent": ["plan --intent-schema", "plan --intent intent.json", "plan --recipe geometry.json --stage refine", "help --capabilities --category topology"],
         "实测入口": [
             "plan --report report.json [--report more.json] [--verbose]",
             "plan --report audit.json --sample NAME",

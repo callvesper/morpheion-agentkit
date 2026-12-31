@@ -93,7 +93,7 @@ def smoke(archive):
         if guide != json.loads(invoke(str(D / "cli"), "help", "plan")):
             raise ValueError("独立包诊断方式不符")
         invoke(python, "-B", "-m", "unittest", "-q", "discovery_test", "json_keys_test",
-               "intent_plan_test", "report_view_test", "audit_test", "devices_test", "fast_preview_test.PreviewOptions",
+               "intent_plan_test", "onboarding_test.Entry", "report_view_test", "audit_test", "devices_test", "fast_preview_test.PreviewOptions",
                "rank_diagnosis_test.Ranking.test_screen")
         return dict(命令数=len(commands), 专项数=sum(" " in k for k in keys), 诊断命令数=len(guide["按命令支持"]), 排序与复诊=True)
 

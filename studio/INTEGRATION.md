@@ -29,6 +29,9 @@ Linux 下，`help`、`plan`、`inspect --delivery --example` 不启动 Blender�
 
 空场景后台在接收首条任务前探测环境。通过 `start`、首次 `loft --validate` 或 `status` 查看 `runtime_environment`。只读冷开验收、工程导出和工程快览也返回环境信息。普通热复用不重复附加整份报告。
 
+- `status` 自身不启动 Blender。无报告时返回 `probe_state=not_probed`、`next_argv` 和 `disable_userns_mount`。有报告时 `active` 表示来自运行中的后台，`cached` 表示复用近期结果。
+- Linux 上只读查询 `/proc/sys/user/max_user_namespaces` 所在挂载点。`read_only` 只是预警。首次实测后查看 `runtime_environment.cpp.disable_userns` 和 `issues`。`BWRAP_DISABLE_USERNS_READ_ONLY` 表示该路径写入受只读限制，`BWRAP_DISABLE_USERNS_DENIED` 表示访问受限，`BWRAP_DISABLE_USERNS_UNSUPPORTED` 表示选项不支持。工具始终保留 `--disable-userns`，不写宿主机配置。
+
 - `cpp.ready` 表示固定小程序已在与 `generate` 相同的限制下编译并运行。结果最多缓存 15 分钟，`refresh` 在已有后台重新检测。编译阶段不挂载 `/proc`，保留命名空间、资源限制和求值时的系统调用过滤。实际源码仍要独立通过编译、运行和几何检查。
 - `devices` 记录实际枚举的 CUDA 和 CPU 设备。探测不渲染、不确认剩余显存。正式渲染仍逐次核实。快览的 `quick_preview.checked` 为 `prerequisites`，只查前置条件。
 - 如果容器禁止隔离，按 `issues` 处理或用 `example knob` 查看截面格式，分件执行 `loft recipe.json --validate` 和 `export recipe.json part.blend --verify`，再组装。普通截面配方不能直接传给 `sculpt`。

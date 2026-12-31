@@ -30,12 +30,23 @@ def _programs():
             for key, name in (("gpp", "g++"), ("bwrap", "bwrap"), ("prlimit", "prlimit"))}
 
 
+def userns_preflight():
+    """Inspect the actual sysctl mount without attempting a write or changing namespace policy."""
+    if sys.platform != "linux":
+        return "unsupported"
+    try:
+        mount = os.statvfs("/proc/sys/user/max_user_namespaces")
+        return "read_only" if mount.f_flag & os.ST_RDONLY else "unconfirmed"
+    except (OSError, AttributeError):
+        return "unknown"
+
+
 def _key():
     # Hash local identities, never publish paths, process IDs, or environment values.
     names = [ROOT / "environment_probe.py", ROOT / "cpp_runner.py", ROOT / "devices.py",
              *list(_programs().values()), shutil.which("g++"), os.getenv("BLENDER"),
              "/dev/nvidiactl"]
-    token = [sys.platform, sys.byteorder, platform.machine(), [_stamp(path) for path in names],
+    token = [sys.platform, sys.byteorder, platform.machine(), userns_preflight(), [_stamp(path) for path in names],
              os.getenv("CUDA_VISIBLE_DEVICES"), os.getenv("NVIDIA_VISIBLE_DEVICES")]
     if sys.platform == "linux":
         try:
@@ -92,6 +103,11 @@ def cpp_failure(exc, stage="compile"):
     if "libseccomp" in msg:
         return "SECCOMP_MISSING"
     if "bwrap:" in msg or "bubblewrap" in msg:
+        if "--disable-userns" in msg and any(w in msg for w in ("unknown option", "unrecognized", "unsupported")):
+            return "BWRAP_DISABLE_USERNS_UNSUPPORTED"
+        if "max_user_namespaces" in msg and ("cannot open" in msg or "sysctl" in msg):
+            return ("BWRAP_DISABLE_USERNS_READ_ONLY" if "read-only file system" in msg
+                    else "BWRAP_DISABLE_USERNS_DENIED")
         if "/proc" in msg and "mount" in msg:
             return "BWRAP_PROC_DENIED"
         return "BWRAP_UNAVAILABLE"
@@ -107,8 +123,9 @@ def cpp_probe(*, refresh=False):
     """Compile a fixed tiny static program and actually run it under the normal seccomp rules."""
     if not refresh:
         cached = _cache("cpp")
-        if cached and set(cached) == {"ready", "tools", "compiled", "ran", "issues", "routes", "cache_hit"}:
+        if cached and set(cached) == {"ready", "tools", "compiled", "ran", "issues", "routes", "cache_hit", "disable_userns"}:
             return dict(cached, cache_hit=True)
+    policy = dict(required=True, sysctl_mount=userns_preflight(), checked=False)
     tools, issues = {}, []
     compiled = ran = False
     try:
@@ -130,7 +147,8 @@ def cpp_probe(*, refresh=False):
                     issues.append("CPP_RUN_FAILED")
     except Exception as exc:
         issues.append(cpp_failure(exc, "run" if compiled else "compile"))
-    data = dict(ready=ran, tools=tools, compiled=compiled, ran=ran, issues=issues,
+    policy["checked"] = compiled or any(code.startswith("BWRAP_DISABLE_USERNS_") for code in issues)
+    data = dict(ready=ran, disable_userns=policy, tools=tools, compiled=compiled, ran=ran, issues=issues,
                 routes=[] if ran else list(JSON_ROUTES), cache_hit=False)
     _cache("cpp", data)
     return data
@@ -184,7 +202,9 @@ def probe(*, devices=None, refresh=False):
         report = dict(devices=device, cpp=cpp, quick_preview=dict(ready=quick, checked="prerequisites"),
                       issues=issues, routes=routes)
         if not cpp["ready"]:
-            report["routing_hint"] = "可用独立截面 JSON 配方放样。普通 loft 配方不能直接用于 sculpt。"
+            reason = ("--disable-userns 无法设置嵌套命名空间限制。"
+                      if any(code.startswith("BWRAP_DISABLE_USERNS_") for code in issues) else "")
+            report["routing_hint"] = reason + "可用独立截面 JSON 配方放样。普通 loft 配方不能直接用于 sculpt。"
         return report
     except Exception:
         return dict(issues=["ENVIRONMENT_PROBE_FAILED"], routes=[])

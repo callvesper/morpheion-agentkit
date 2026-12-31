@@ -321,7 +321,7 @@ DIRECT = frozenset(
 )
 SESSIONS = {
     "start": "启动本安装的空场景后台",
-    "status": "查询后台，status --log --days 2 查本机记录",
+    "status": "查询后台和环境，不主动启动。未探测时可用 start。status --log --days 2 查本机记录",
     "refresh": "在已运行的空场景中刷新工具",
     "stop": "关闭本安装的独立后台",
     "plugins": "查看独立 Blender 插件仓库、构建和联测说明",
@@ -400,13 +400,16 @@ def present(name, data, verbose):
     """Keep recipe objects intact when expanded. Never truncate a usable recipe."""
     if name not in TOOLS or not isinstance(data, dict):
         return data
+    from starters import STARTERS, guide
     result = data.copy()
+    if name in STARTERS:
+        result["starter"] = guide(name)
     if not verbose:
         # Keep small, previously copyable examples (including rim and flex).
         hidden = [
             k
             for k, v in data.items()
-            if isinstance(v, (dict, list)) and (name in ("cloth", "ornaments") or len(str(v)) > 1600)
+            if isinstance(v, (dict, list)) and (name == "cloth" or name in STARTERS or len(str(v)) > 1600)
         ]
         if hidden:
             for key in hidden:

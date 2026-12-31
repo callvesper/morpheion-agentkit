@@ -19,6 +19,8 @@ const category = {type:'string', enum:['surface_quality','dimensional_accuracy',
 const region = label('目标区域。')
 const tool = label('指定已登记的工具或专项，如 inspect --delivery。')
 const intent = {
+  object_type: {...label('当前对象类型，独立选工具时用 preview。'), enum:['hair','ornament','material','loft','function_surface','assembly','cloth','scene']},
+  stage: {...label('当前阶段，配合 object_type 使用。'), enum:['create','refine','motion','preview','delivery']},
   checks: {type:'array', minItems:1, maxItems:32,
     items:object({category, region, tool}, ['category']),
     description:'逐项指定检查类别、可选区域和工具。一次可建立 1–32 项。'},
@@ -120,7 +122,7 @@ function validateMode(action, args) {
     return
   }
   const plan = args.intent ?? args
-  if (!plan.checks && !(args.preview && (plan.goal || plan.tool || plan.symptoms?.length))) {
+  if (!plan.checks && !(args.preview && (plan.goal || plan.tool || plan.object_type || plan.symptoms?.length))) {
     throw Error('结构化建项需要 checks，单独查询目标、工具或症状请使用 preview')
   }
   if (plan.tool && (plan.checks?.length > 1 || plan.checks?.[0].tool)) {

@@ -1385,12 +1385,248 @@ FIELDS = {
     "wrist_point": "腕点",
     "written": "写入",
 }
+# The original vocabulary is part of the fingerprint of existing recipes,
+# strokes and review records. Extend the public names without invalidating it.
+_ORIGINAL = FIELDS
+FIELDS = {**_ORIGINAL,
+    "uv_maximum": "UV最大",
+    "uv_minimum": "UV最小",
+    "uv_degenerate_count": "UV退化数",
+    "uv_degenerate_examples": "UV退化样例",
+    "triangle_total": "三角数",
+    "surface_area_mm2": "体表面积mm2",
+    "retained_width_ratio": "保宽比",
+    "candidate_total": "候选数",
+    "light_axis": "光源轴",
+    "shared_mesh_protected": "共享保护",
+    "folded_edges": "共边折返数",
+    "internal_intersection_pairs": "内部相穿对",
+    "internal_sample_frames": "内部采样帧",
+    "restored_after_write": "写后恢复",
+    "cold_readback": "冷开",
+    "degenerate_count": "几何退化数",
+    "rigid_isolation_samples": "刚性与隔离采样数",
+    "max_rigid_edge_error_mm": "刚性边长峰差mm",
+    "motion_frames": "动作帧",
+    "motion_digest": "动态摘要",
+    "motion_file": "动态文件",
+    "envelope_clearance_mm": "包络余隙mm",
+    "original_restored": "原件复原",
+    "native_curves": "原生曲线",
+    "original_recipe": "原配方",
+    "extractable_layers": "可抽静态层",
+    "occupied_cells": "命中格数",
+    "readback_record": "回读记录",
+    "fixed_segment_error_mm": "固定段峰差mm",
+    "tile_samples": "图幅抽样",
+    "tile_area_sum": "图幅面积和",
+    "cache_reused": "复用",
+    "reused_cells": "复用格数",
+    "installation": "安装",
+    "install_seconds": "安装秒",
+    "object_total": "对象数",
+    "peak_height_mm": "尖峰mm",
+    "island_total": "岛数",
+    "peak_angle_frame": "峰角帧",
+    "guide_error_mm": "引导峰差mm",
+    "arch_height_mm": "弧高mm",
+    "objects_restored": "恢复对象数",
+    "slots_restored": "恢复槽数",
+    "manual_edits_kept": "手改保留",
+    "open_topology_edges": "拓扑开边数",
+    "topology_edge_count": "拓扑边数",
+    "seam_edge_count": "接缝边数",
+    "max_segment_error_mm": "控制段长峰差mm",
+    "swing_clearance": "摆件最小余量",
+    "undo_seconds": "撤回秒",
+    "pivot_error_mm": "支点峰差mm",
+    "slope_height_mm": "斜高mm",
+    "rotation_correction_peak": "旋转校正峰差",
+    "detail_rows": "明细",
+    "shadow_floor": "暗部下限",
+    "lowest_angle": "最低角度",
+    "largest_island_triangles": "最大岛三角数",
+    "min_free_margin": "最小留空余量",
+    "max_layer_count": "最高层数",
+    "highest_angle": "最高角度",
+    "highest_aspect_triangle": "最高轴比三角",
+    "missed_triangle_count": "未命中三角数",
+    "rod_length_error_mm": "杆长峰差mm",
+    "material_total": "材质数",
+    "tip_lag_mm": "束尖滞后mm",
+    "chain_edge_ratio": "柔链边长比",
+    "slot_total": "槽数",
+    "transverse_exponent": "横向指数",
+    "tiles_per_mm": "每毫米图幅",
+    "peak_angle_from_rest_deg": "相对静止峰角度",
+    "coupling_digest": "联动摘要",
+    "self_intersection_pairs": "自身相穿对",
+    "node_total": "节点数",
+    "negative_triangles": "负向三角数",
+    "out_of_bounds_triangles": "越界三角数",
+    "axis_ratio": "轴比",
+    "max_connection_gap_mm": "连接峰距mm",
+    "connection_count": "连接数",
+    "transparency_mode": "透明方式",
+    "frame_rows": "逐帧",
+    "frame_digest": "逐帧摘要",
+    "sample_digest": "逐样摘要",
+    "corner_digest": "逐角摘要",
+    "shading_occlusion": "遮蔽",
+    "repeat_install_consistent": "重复装配一致",
+    "measured_length_mm": "长度mm",
+    "isolated_layer_pairs": "隔离层对",
+    "isolated_layer_intersections": "隔离层相穿对",
+    "stationary_layer": "静止层",
+    "multi_neighbor_edges": "非流形多邻边数",
+    "first_part": "首件",
+    "start_end_peak_error_mm": "首尾峰差mm",
+    "bone_total": "骨数",
+    "tool_purpose": "用途",
+    "tube_radius": "管半径",
+    "circumference_segments": "周分",
+    "center_ridge": "中脊",
+    "edge_lift": "翘边",
+    "drop_shape": "水滴",
+    "tip_angle": "尖角",
+    "surface_array": "曲面排列",
+    "ornament_template": "模板",
+    "ring_divisions": "环分",
+    "support_surface": "承载面",
+    "triangle_table": "三角",
+    "mount_point": "挂点",
+    "barycenter": "重心",
+    "turn_degrees": "转角度",
+    "floating_group": "悬浮组",
+    "floating_motion": "悬浮动作",
+    "driven_layers": "带动层",
+    "parent_layer": "上级",
+    "floating_base": "悬浮基点",
+    "position_follow": "随位置",
+    "orientation_follow": "随朝向",
+    "swing_axis": "摆轴",
+    "layer_isolation": "隔离",
+    "connections": "连接",
+    "grid_pitch_mm": "格距mm",
+    "search_radius_mm": "搜索半径mm",
+    "start_cell": "起格",
+    "end_cell": "终格",
+    "clearance_margin_mm": "余量mm",
+    "desired_clearance_mm": "期望净空mm",
+    "sphere_group": "球组",
+    "line_shape": "线形",
+    "half_width_mm": "半宽mm",
+    "bead_radius_mm": "珠半径mm",
+    "bead_pitch_mm": "珠间距mm",
+    "radial_array": "环排",
+    "element_count": "数量",
+    "label_prefix": "前缀",
+    "chain_motion": "柔链动作",
+    "surface_motion": "随面动作",
+    "local_offset_mm": "局部偏移mm",
+    "triangle_track": "三角轨",
+    "original_group": "原组",
+    "along_axis": "沿向",
+    "layer_order": "层序",
+    "locked_state": "锁定",
+    "travel_mm": "行程mm",
+    "arched_surface": "弧面",
+    "transverse_stations": "横站",
+    "axial_station_count": "纵站",
+    "initial_depth": "原深度",
+    "desired_depth": "目标深度",
+    "thickness_ratio": "厚比",
+    "swing_length_mm": "摆长mm",
+    "swing_limit_degrees": "限摆度",
+    "lock_count": "发束数",
+    "ribbon_count": "发片数",
+    "control_point_count": "控制点数",
+    "min_lock_advance_mm": "最小推进mm",
+    "narrowed_rings": "收窄环数",
+    "min_width_ratio": "最窄比例",
+    "ornament_part_count": "零件数",
+    "guide_point_count": "引导点数",
+    "blade_piece": "翼片",
+    "round_wire": "圆线",
+    "bead_piece": "珠",
+    "crystal_piece": "晶石",
+    "ring_piece": "环",
+    "material_slots": "材质槽",
+    "min_retained_width_ratio": "最小保宽比",
+    "arched_piece_count": "弧面件数",
+    "uv_seam_edges": "UV缝边",
+    "lower_cheek_taper": "下颊收束",
+    "jaw_offset": "下颌",
+    "intersection_pair_count": "交叉对数",
+    "position_delta_mm": "位置差mm",
+    "sample_multiplier": "倍率",
+    "function_generation": "函数生成",
+    "sampled_vertex_gap_mm": "双向顶点采样最近mm",
+    "reinstalled": "回装",
+    "max_reinstall_error_mm": "回装点位最大误差mm",
+    "review_pair_count": "复查对数",
+    "compile_cache_hit": "复用编译",
+    "outer_check_points": "外面复测点",
+    "cranium_block": "头坯",
+    "open_edges": "开口边",
+    "seam_check": "接缝",
+    "control_dimensions_mm": "控制网格尺寸mm",
+    "curvature_vector_delta_per_mm": "曲率向量差每mm",
+    "max_outer_drift_mm": "求值外面最大漂移mm",
+    "evaluated_dimensions_mm": "求值尺寸mm",
+    "evaluation_seconds": "求值秒",
+    "sampling_error_mm": "生成采样偏差mm",
+    "assembly_check": "组装",
+    "compile_check_seconds": "编译或查验秒",
+    "self_crossings": "自交",
+    "requested_tolerance_mm": "误差要求mm",
+    "recipe_file": "配方文件",
+    "sculpt_id": "雕刻码",
+    "midface_support": "面中",
+    "neck_width_offset": "颈宽",
+    "cheek_turn": "颊面转向",
+    "chin_forward": "颏前",
+    "chin_width_offset": "颏宽",
+    "chin_arc": "颏弧",
+    "chin_length_offset": "颏长",
+    "temple_arc": "颞弧",
+    "cheek_offset": "颧颊",
+    "normalized_settings": "归一化",
+    "function_source_hash": "源摘要",
+    "initial_grid": "起始格数",
+    "indexed_face_count": "直建面数",
+    "compile_identity": "编译标识",
+}
+_ORIGINAL_NAMES = {v: k for k, v in _ORIGINAL.items()}
 _NAMES = {v: k for k, v in FIELDS.items()}
 if len(_NAMES) != len(FIELDS):
     raise ValueError("Duplicate field alias")
 
-# Dynamic keys (e.g. artist-provided mesh names) have no fixed vocabulary.
 _PREFIX = "__utf8_"
+_NAMED = "$named"
+
+
+def _legacy_field(key):
+    if not isinstance(key, str):
+        return key
+    if key in _ORIGINAL_NAMES:
+        return _ORIGINAL_NAMES[key]
+    if key.isascii() and key not in FIELDS and key != _NAMED and not key.startswith(_PREFIX):
+        return key
+    return _PREFIX + key.encode("utf-8").hex()
+
+
+def dumps(value, **options):
+    """Private protocol used for existing signed surfaces and Blender interoperability.
+    CLI reports, public files and task adapters use public_dumps instead.
+    """
+    def legacy(x):
+        if isinstance(x, dict):
+            return {_legacy_field(k): legacy(v) for k, v in x.items()}
+        if isinstance(x, (list, tuple)):
+            return [legacy(v) for v in x]
+        return x
+    return json.dumps(legacy(value), **options)
 
 
 def field(key):
@@ -1398,14 +1634,29 @@ def field(key):
         return key
     if key in _NAMES:
         return _NAMES[key]
-    if key.isascii() and key not in FIELDS and not key.startswith(_PREFIX):
+    if key.isascii() and key not in FIELDS and key != _NAMED and not key.startswith(_PREFIX):
         return key
-    return _PREFIX + key.encode("utf-8").hex()
+    return None
+
+
+class RawReport(dict):
+    """Exact ASCII-key report requested by the user. No field or label translation."""
 
 
 def external(value):
+    if isinstance(value, RawReport):
+        return dict(value)
     if isinstance(value, dict):
-        return {field(k): external(v) for k, v in value.items()}
+        result = {}
+        for k, v in value.items():
+            name = field(k)
+            if name is None and isinstance(k, str):
+                # Dynamic object names and literals which collide with syntax
+                # are data, not a second vocabulary of encoded property names.
+                result.setdefault(_NAMED, []).append([k, external(v)])
+            else:
+                result[name] = external(v)
+        return result
     if isinstance(value, (list, tuple)):
         return [external(v) for v in value]
     return value
@@ -1415,7 +1666,7 @@ def _internal(key):
     if key.startswith(_PREFIX):
         try:
             raw = bytes.fromhex(key[len(_PREFIX):]).decode("utf-8")
-            if field(raw) == key:
+            if _legacy_field(raw) == key:
                 return raw
         except ValueError:
             pass
@@ -1426,7 +1677,20 @@ def loads(text, **options):
     hook = options.pop("object_pairs_hook", None)
 
     def decode(pairs):
-        items = [(_internal(k), v) for k, v in pairs]
+        items = []
+        named = False
+        for key, val in pairs:
+            if key != _NAMED:
+                items.append((_internal(key), val))
+                continue
+            if named or not isinstance(val, list) or not val:
+                raise ValueError("Expected a non-empty $named array")
+            named = True
+            for pair in val:
+                if not (isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str)
+                        and field(pair[0]) is None):
+                    raise ValueError("Expected a dynamic [name, value] pair in $named")
+                items.append(tuple(pair))
         result = dict(items)
         if len(result) != len(items):
             raise ValueError("Duplicate JSON key or aliases / JSON 键重复")
@@ -1439,7 +1703,7 @@ def load(stream, **options):
     return loads(stream.read(), **options)
 
 
-def dumps(value, **options):
+def public_dumps(value, **options):
     return json.dumps(external(value), **options)
 
 

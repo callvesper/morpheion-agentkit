@@ -16,6 +16,10 @@
 
 MCP 进程使用本机用户权限，工作目录参数不提供文件隔离。只处理可信输入，留意命令读写路径。工具包不含任何角色、历史任务或 Blender 程序。启动时由 Codex 提供已启用插件的本地来源，校验文件摘要后加载。请保留解压目录。原仓库自带的 morpheion-agentkit-modeling 技能独立存在。
 
+### 从专项配方开始
+
+用 `morpheion_agentkit_plan` 预览 `{"object_type":"hair","stage":"create","preview":true}`。将首项 `starter.example_argv` 交给 `morpheion_agentkit_execute`，例如 `{"argv":["example","locks","--pretty"],"output":"locks.json"}`。选未占用的输出路径。再执行 `["plan","--recipe","locks.json","--stage","refine"]`。饰件和材质分别用 `ornament` 和 `material`。静态导出加 `--iterate` 可保留旧工程。
+
 ### 一次测量，分别复核
 
 用 `morpheion_agentkit_search` 传 `{"capabilities":true,"category":"topology","input":"blend"}` 找可用入口。用 `morpheion_agentkit_plan` 传 `{"task":"qa","checks":[{"category":"dimensional_accuracy"},{"category":"topology"}]}`。按返回的编号，在 `morpheion_agentkit_execute` 传同一 `task`、`items` 和 `argv`。Codex 调用还要逐次提供 `workspace`。

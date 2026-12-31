@@ -136,9 +136,22 @@ Muse 在四核虚拟机上使用 CPU 渲染，从第一版头坯做到带精灵�
 4. [`inspect --delivery`](studio/delivery_check.md) 按规格验收工程。示例要求高 34 mm、底径 20 mm，并检查拓扑和依赖。查看 `passed` 和 `issues`。换模型时应按设计修改规格。
 5. `stop` 关闭当前运行环境的放样后台。Linux 下首次求值才启动 Blender，后续命令可复用同一后台。不同 PID 命名空间独立运行。详见[运行与隔离](studio/INTEGRATION.md#后台生命周期)。
 
-首次启动 Blender 后，可用 `./studio/cli status` 查看 `runtime_environment`。工具会实际测试受隔离的 C++ 编译与运行。编译无需挂载 `/proc`。容器若禁止创建隔离环境，可用 JSON 截面分件放样再组装。详见[运行环境](studio/INTEGRATION.md#后台生命周期)。
+运行 `./studio/cli status --pretty` 可以查看环境，不会启动 Blender。尚未探测时会显示 `probe_state: not_probed`，并预判 bubblewrap 的 `--disable-userns` 所需路径是否只读。首次求值或 `start` 会实际测试隔离编译与运行。容器若禁止隔离，可用 JSON 截面分件放样再组装。详见[运行环境](studio/INTEGRATION.md#后台生命周期)。
 
 验收组合工程时，先用 `./studio/cli inspect --delivery model.blend --list` 查网格名，再按[多对象规格](studio/delivery_check.md#多对象与部件间距)一次核对尺寸、拓扑、间距和接触。
+
+### 从一束头发、一颗珠饰或一个材质球开始
+
+以发束为例。在仓库根目录选用新的配方文件名，生成后可以直接编辑引导线。
+
+```bash
+./studio/cli example locks --pretty > locks.json
+./studio/cli plan --recipe locks.json --stage refine
+./studio/cli locks locks.json
+./studio/cli export locks.json locks.blend --verify --iterate
+```
+
+换用 `example ornaments` 可生成珠饰配方，`example material` 可生成材质球配方。[规划工具](studio/intent_plan.md)根据配方结构推荐命令。静态导出无需侧栏插件，`--iterate` 遇到重名时保留旧工程，回执给出新路径，如 `locks-v002.blend`。运动与完整工程流程见 `help locks --verbose`。
 
 ### 在没有显卡的 Linux 环境看三视图
 
@@ -188,7 +201,7 @@ Muse 在四核虚拟机上使用 CPU 渲染，从第一版头坯做到带精灵�
 <details>
 <summary>JSON 配方与旧文件兼容</summary>
 
-新配方和报告统一使用 ASCII 键名。[旋钮示例](studio/samples/knob.json)用 `cross_sections` 表示截面，`ring_points` 表示每环点数，`segments` 表示分段数，`capped` 控制封口。对象名称等文本值保留原语言。当前源码兼容读取旧中文键，同一字段的新旧键并存时会报错。[字段表](studio/morpheion_core/json_io.py)列出固定键名。未收录的非 ASCII 动态键使用 `__utf8_` 前缀和 UTF-8 十六进制编码，可无损还原。
+新配方和报告统一使用 ASCII 键名。[旋钮示例](studio/samples/knob.json)用 `cross_sections` 表示截面，`ring_points` 表示每环点数，`segments` 表示分段数，`capped` 控制封口。对象名称等文本值保留原语言。当前源码兼容读取旧中文键，同一字段的新旧键并存时会报错。[字段表](studio/morpheion_core/json_io.py)列出固定键名。需要转义的动态名称放在值中，如 `"$named": [["帽子", 1]]`。仍可读取旧 `__utf8_` 字段。加 `--pretty` 可缩进输出。`report --level raw` 保留原报告的字段名。
 
 </details>
 

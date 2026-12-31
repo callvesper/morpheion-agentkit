@@ -31,7 +31,7 @@ def check(ok, reason):
 
 
 def dump(data):
-    return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    return json.public_dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
 
 def runtime():
@@ -85,7 +85,11 @@ def command(argv, stdin=None, *, worker=False):
     p = subprocess.run([sys.executable, "-I", "-X", "utf8", "-B", str(entry), *argv],
                        input=stdin or "", encoding="utf-8", capture_output=True, env=env)
     try:
-        data = json.loads(p.stdout)
+        if (argv[0] == "report" and p.returncode == 0
+                and any(a == "--level" and b == "raw" for a, b in zip(argv, argv[1:]))):
+            data = json.RawReport(wire.loads(p.stdout))
+        else:
+            data = json.loads(p.stdout)
     except ValueError:
         data = p.stdout or p.stderr[-600:]
     if p.returncode == 1 and isinstance(data, dict) and data.get("error_code") and "错误" in data:
@@ -237,7 +241,7 @@ def item_view(item, cache, stale=False):
 def plan(args, folder):
     query = args.get("query", "").strip()
     check(len(query) <= 2000 and not query.startswith(("-", "{")), "请使用短问题，诊断报告用 morpheion_agentkit_diagnose")
-    flat = {k: args[k] for k in ("checks", "goal", "symptoms", "约束", "poses", "inputs", "region", "tool")
+    flat = {k: args[k] for k in ("checks", "goal", "symptoms", "约束", "poses", "inputs", "region", "tool", "object_type", "stage")
             if k in args}
     structured = "intent" in args or bool(flat)
     if structured:
@@ -248,7 +252,7 @@ def plan(args, folder):
         if args.get("preview"):
             return data
         check(intent.get("checks"), "建项请在 checks 逐项提供 category。仅按工具或症状查询可用 preview")
-        scope = {k: intent[k] for k in ("goal", "symptoms", "约束", "poses", "inputs") if intent.get(k)}
+        scope = {k: intent[k] for k in ("goal", "symptoms", "约束", "poses", "inputs", "object_type", "stage") if intent.get(k)}
         steps = []
         for entry in data.get("entries", []):
             steps.append({"category": entry["category"], "scope": scope, "入口": entry["命令模板"],
@@ -505,7 +509,7 @@ def execute(folder, args, diagnose=False):
             if len({i.get("region") for i in items}) > 1:
                 raise CommandFailure({"错误": "不同区域请分别测量和关联，单一观测无法区分各区域。",
                                       "error_code": "MIXED_MEASUREMENT_REGIONS"})
-            measured = [v for v in argv if v not in ("--next", "--verbose")]
+            measured = [v for v in argv if v not in ("--next", "--verbose", "--pretty")]
             sources = task_evidence.inputs(measured, proof) if typed and kind == "执行" else []
         if "output" in args:
             check(not (ROOT / args["output"]).is_symlink(), "输出不可为链接")

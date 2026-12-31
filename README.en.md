@@ -134,9 +134,22 @@ Build an editable knob without installing any Blender add-ons. Run these command
 4. [`inspect --delivery`](studio/delivery_check.md) checks the saved file against a specification. This example requires a height of 34 mm and a base diameter of 20 mm, plus topology and dependency checks. Read `passed` and `issues`. Adapt the spec for your own design.
 5. `stop` shuts down the current environment’s loft worker. On Linux, the first evaluation starts Blender on demand. Subsequent commands can reuse it within the same runtime. Separate PID namespaces get independent workers. See [worker lifecycle](studio/INTEGRATION.md#后台生命周期).
 
-After Blender first starts, run `./studio/cli status` to see `runtime_environment`. The toolkit tests compilation and execution inside its C++ sandbox. The compiler no longer mounts `/proc`. If your container blocks sandbox creation, loft the parts from JSON cross sections and assemble them in Blender.
+Run `./studio/cli status --pretty` without starting Blender. Before the first probe, `probe_state: not_probed` includes a preliminary check of the mount used by bubblewrap’s `--disable-userns`. The first evaluation or `start` tests a C++ program inside the sandbox. If the container blocks it, build parts from JSON cross sections and assemble them in Blender.
 
 For assemblies, run `./studio/cli inspect --delivery model.blend --list` to find mesh names. Use `./studio/cli inspect --delivery --example multi` to get a [sample specification](studio/delivery_check.md) for dimensions, geometry, surface clearance and contact between selected parts.
+
+### Start with a hair lock, an ornament or a material
+
+Try editing the path in a single lock. Run these commands from the repository root using a new recipe filename.
+
+```bash
+./studio/cli example locks --pretty > locks.json
+./studio/cli plan --recipe locks.json --stage refine
+./studio/cli locks locks.json
+./studio/cli export locks.json locks.blend --verify --iterate
+```
+
+Use `example ornaments` for a bead or `example material` for a material swatch. [Planning](studio/intent_plan.md) reads the recipe structure and suggests a command. Static export works without the sidebar. With `--iterate`, existing projects stay untouched and the receipt lists the new path, such as `locks-v002.blend`. See `help locks --verbose` for the full motion and project workflow.
 
 ### Preview three views on Linux without a GPU
 
@@ -186,7 +199,7 @@ The first number identifies Blender and the second identifies the add-on. In Ble
 <details>
 <summary>JSON recipes and compatibility with older files</summary>
 
-Use ASCII keys in all new recipes and reports. The [knob example](studio/samples/knob.json) uses `cross_sections`, `ring_points`, `segments` and `capped`. Text values, including object names, keep their original language. Current source reads legacy Chinese keys and rejects duplicate aliases. The [field map](studio/morpheion_core/json_io.py) lists the external names. Unmapped dynamic keys use a reversible `__utf8_` prefix and hexadecimal UTF-8 bytes.
+Use ASCII keys in all new recipes and reports. The [knob example](studio/samples/knob.json) uses `cross_sections`, `ring_points`, `segments` and `capped`. Text values, including object names, keep their original language. Current source reads legacy Chinese keys and rejects duplicate aliases. The [field map](studio/morpheion_core/json_io.py) lists the external names. Dynamic names that need escaping appear as values in `"$named": [["帽子", 1]]`. Older `__utf8_` fields remain readable. Use `--pretty` for indentation. `report --level raw` preserves original report fields.
 
 </details>
 

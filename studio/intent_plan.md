@@ -1,5 +1,20 @@
 # 按任务和输入选择检查方法
 
+## 起稿和已有配方
+
+```bash
+./studio/cli plan --intent '{"object_type":"hair","stage":"create"}' --pretty
+./studio/cli example locks --pretty > locks.json
+./studio/cli plan --recipe locks.json --stage refine
+./studio/cli plan --recipe locks.json --stage preview
+```
+
+请给示例选一个未占用的文件名。`--recipe` 只读明确提供的文件，按 JSON 结构识别类型。`.blend` 只识别为场景，不打开工程。起步示例有 `locks`、`ornaments` 和 `material`。返回的 `starter` 提供生成、运行和静态导出参数，`argv_template` 保留带空格的输入路径。请先补齐 `missing_inputs`。预览时若需先导出，再把实际工程路径填入 `after_export`。
+
+也可以直接在 `--intent` 中指定 `object_type` 和 `stage`。支持发束、饰件、材质、服装、放样、函数曲面、组合件和工程，取值见 `plan --intent-schema`。阶段为 `create`、`refine`、`motion`、`preview` 或 `delivery`。指定 `inputs` 时用命令模板中的输入角色名。比如精修发束，已有引导线配方时可直接编辑后跑 `locks`，有工程和调节表时可选 `groom`。显式工具或检查类别优先，仍可在 `specialist` 看专项建议。规划不生成模型或验收证据。
+
+## 按观测和检查项规划
+
 有实际报告时先读报告。尚未测量时，按问题类型、已有输入和保护要求选第一项检查。以下命令从仓库根运行，不打开场景，不改动模型。
 
 ```bash

@@ -149,21 +149,50 @@ def snapshot():
     )
 
 
+def build_static(kind, src):
+    from morpheion_core import json_io
+    from starters import identify
+
+    raw = json_io.loads(src.read_bytes())
+    check(identify(raw) == kind, "配方类型已变化")
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    c = bpy.context
+    c.scene.unit_settings.system = "METRIC"
+    if kind == "locks":
+        from morpheion_core import lock_mesh, locks
+        lock_mesh.build(c, locks.describe(raw))
+    elif kind == "ornaments":
+        from morpheion_core import orn_mesh
+        check("零件" in raw, "复合饰组请先运行 ornaments，再导出其 model_recipe 指向的零件配方")
+        orn_mesh.build(c, raw)
+    else:
+        from morpheion_core import paint_case, paint_bind
+        brushes = paint_case.programs(raw)
+        paint_case.build(c, brushes)
+        paint_bind.apply(c, paint_case.plan(brushes))
+    c.scene["recipe_type"] = kind
+    c.scene["recipe_sha256"] = sha(src)
+
+
 def run(phase, src, receipt):
-    check(phase in ("save", "reopen") and bpy.app.background, "导出模式错误")
+    from starters import STARTERS
+    check(phase in ("save", "reopen", *STARTERS) and bpy.app.background, "导出模式错误")
     original = sha(src)
-    check(bpy.ops.wm.open_mainfile(filepath=str(src), load_ui=True, use_scripts=False) == {"FINISHED"}
-          and src.samefile(bpy.data.filepath), "输入工程打开失败")
+    if phase in STARTERS:
+        build_static(phase, src)
+    else:
+        check(bpy.ops.wm.open_mainfile(filepath=str(src), load_ui=True, use_scripts=False) == {"FINISHED"}
+              and src.samefile(bpy.data.filepath), "输入工程打开失败")
     check(not bpy.app.autoexec_fail, "工程依赖被禁用的自动执行脚本，拒绝导出")
     state = snapshot()
-    if phase == "save":
+    if phase != "reopen":
         dest = receipt.with_name("project.blend")
         check(not dest.exists() and bpy.ops.wm.save_as_mainfile(
             filepath=str(dest), copy=True, compress=True, relative_remap=False) == {"FINISHED"},
             "工程另存失败")
     from environment_probe import device_probe
     atomic(receipt, dict(phase_name=phase, native_pid=os.getpid(), input_sha256=original, snapshot=state,
-                         runtime_devices=device_probe() if phase == "save" else None))
+                         runtime_devices=device_probe() if phase != "reopen" else None))
 
 
 if __name__ == "__main__":

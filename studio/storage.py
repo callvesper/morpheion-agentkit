@@ -22,7 +22,7 @@ def view_page(template, marker, obj):
         if isinstance(x, dict):
             for key, value in x.items():
                 wire = json.field(key)
-                if wire != key:
+                if wire is not None and wire != key:
                     names[wire] = key
                 collect(value)
         elif isinstance(x, (tuple, list)):
@@ -39,7 +39,9 @@ def view_page(template, marker, obj):
 function restoreFields(x) {
     if (Array.isArray(x)) return x.map(restoreFields);
     if (x === null || typeof x !== 'object') return x;
-    return Object.fromEntries(Object.entries(x).map(([k,v]) => [viewNames.get(k) ?? k, restoreFields(v)]));
+    return Object.fromEntries(Object.entries(x).flatMap(([k,v]) => k === "$named"
+        ? v.map(([name, value]) => [name, restoreFields(value)])
+        : [[viewNames.get(k) ?? k, restoreFields(v)]]));
 }""" % mapping
     if template.count(marker) != 1 or template.count("/*VIEW_FIELDS*/") != 1:
         raise ValueError("Unexpected view template")
@@ -50,11 +52,12 @@ function restoreFields(x) {
 
 
 def canonical(obj):
-    return json.dumps(obj,ensure_ascii=False,sort_keys=True,allow_nan=False,separators=(',',':'))
+    return json.public_dumps(obj,ensure_ascii=False,sort_keys=True,allow_nan=False,separators=(',',':'))
 
 
 def digest(obj):
-    return hashlib.sha256(canonical(obj).encode()).hexdigest()
+    raw = json.dumps(obj, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":"))
+    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 def atomic(path,obj):
@@ -62,7 +65,7 @@ def atomic(path,obj):
     with tempfile.TemporaryDirectory(dir=path.parent) as d:
         tmp=Path(d)/path.name
         with tmp.open("w") as f:
-            f.write(json.dumps(obj,ensure_ascii=False,allow_nan=False,indent=2)+"\n")
+            f.write(json.public_dumps(obj,ensure_ascii=False,allow_nan=False,indent=2)+"\n")
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp,path)

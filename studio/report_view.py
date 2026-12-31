@@ -279,14 +279,15 @@ def command(args):
         result["summary"] = summarize(selected)
     elif level == "raw":
         result["data"] = selected
-        # Some legacy keys collide with CLI aliases or use a reserved UTF-8 prefix.
-        # In that case one ordinary JSON decode restores every original key exactly.
-        try:
-            decoded = json_io.loads(_encode(result))
-            if json_io.external(decoded) == result:
-                return decoded, 0
-        except ValueError:
-            pass
+        # Explicit raw retrieval retains even a legacy ASCII field name exactly.
+        # Other alphabets are quoted as JSON text to keep the outer keys ASCII.
+        def ascii_fields(value):
+            if isinstance(value, dict):
+                return all(k.isascii() and ascii_fields(v) for k, v in value.items())
+            return not isinstance(value, list) or all(map(ascii_fields, value))
+
+        if ascii_fields(selected):
+            return json_io.RawReport(result), 0
         result["data_encoding"] = "json-text"
         result["data"] = json.dumps(selected, ensure_ascii=True, separators=(",", ":"))
     elif level == "detail":
