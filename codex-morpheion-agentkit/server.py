@@ -12,20 +12,68 @@ SESSION = "codex-" + uuid.uuid4().hex[:20]
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 
 
+def validate(value, spec, path):
+    """Check the schema subset generated from the DSH registrations, including nested fields."""
+    kind = spec["type"]
+    expected = {"object": dict, "array": list, "integer": int, "boolean": bool, "string": str}
+    if type(value) is not expected.get(kind):
+        raise ValueError("参数类型错误 " + path)
+    if kind == "object":
+        missing = set(spec["required"]) - value.keys()
+        if missing:
+            raise ValueError("缺少必填参数 " + path + "." + ", ".join(sorted(missing)))
+        for key, child in value.items():
+            if key not in spec["properties"]:
+                raise ValueError("未知参数 " + path + "." + key)
+            validate(child, spec["properties"][key], path + "." + key)
+    elif kind == "array":
+        if not spec.get("minItems", 0) <= len(value) <= spec.get("maxItems", len(value)):
+            raise ValueError("列表长度无效 " + path)
+        for i, child in enumerate(value):
+            validate(child, spec["items"], f"{path}[{i}]")
+        if spec.get("uniqueItems") and len(set(value)) != len(value):
+            raise ValueError("列表不能有重复项 " + path)
+    elif kind == "integer":
+        limit = 2**53 - 1
+        if not spec.get("minimum", -limit) <= value <= spec.get("maximum", limit):
+            raise ValueError("整数越界 " + path)
+    elif kind == "string":
+        if "\0" in value or ("maxLength" in spec and (
+                not spec.get("minLength", 0) <= len(value) <= spec["maxLength"]
+                or not value.isprintable() or value != value.strip())):
+            raise ValueError("字符串无效 " + path)
+    if "enum" in spec and value not in spec["enum"]:
+        raise ValueError("参数值无效 " + path)
+
+
+def validate_mode(action, args, schema):
+    if action == "execute" and "items" in args and "item" in args:
+        raise ValueError("item 与 items 二选一")
+    if action != "plan":
+        return
+    fields = schema["properties"]["intent"]["properties"]
+    structured = not args.keys().isdisjoint(fields)
+    if "intent" in args and structured:
+        raise ValueError("intent 与顶层意图字段二选一")
+    if "intent" not in args and not structured:
+        if not args.get("query", "").strip():
+            raise ValueError("需要 query、checks 或 intent")
+        return
+    plan = args.get("intent", args)
+    checks = plan.get("checks", [])
+    if not checks and not (args.get("preview") and any(plan.get(k) for k in ("goal", "tool", "symptoms"))):
+        raise ValueError("结构化建项需要 checks，单独查询目标、工具或症状请使用 preview")
+    if "tool" in plan and (len(checks) > 1 or any("tool" in row for row in checks)):
+        raise ValueError("多项检查请逐项指定工具，不要重复指定 tool")
+
+
 def invoke(name, args):
-    if name not in TOOLS or not isinstance(args, dict):
+    if name not in TOOLS:
         raise ValueError("工具或参数无效")
     schema = TOOLS[name]["inputSchema"]
-    if not set(schema["required"]).issubset(args):
-        raise ValueError("缺少必填参数 " + ", ".join(sorted(set(schema["required"]) - args.keys())))
-    for key, value in args.items():
-        spec = schema["properties"].get(key)
-        if not spec or type(value) is not {"integer": int, "boolean": bool, "string": str, "array": list}[spec["type"]]:
-            raise ValueError("参数类型错误 " + key)
-        if isinstance(value, list) and not all(isinstance(v, str) for v in value):
-            raise ValueError("列表只接受字符串")
-        if "enum" in spec and value not in spec["enum"]:
-            raise ValueError("参数值无效 " + key)
+    validate(args, schema, name)
+    validate_mode(name.removeprefix("morpheion_agentkit_"), args, schema)
+    args = args.copy()
     work = Path(args.pop("workspace"))
     if not work.is_absolute() or not work.is_dir() or work.resolve() in (Path(work.resolve().anchor), Path.home().resolve()):
         raise ValueError("请给出当前可信项目的绝对目录，不能使用根目录或主目录")
@@ -74,11 +122,18 @@ def respond(req):
     return result
 
 
+def unique(pairs):
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError("重复的参数")
+    return value
+
+
 if __name__ == "__main__":
     VERSION = json.loads((ROOT / ".codex-plugin/plugin.json").read_bytes())["version"]
     for line in sys.stdin:
         try:
-            reply = respond(json.loads(line))
+            reply = respond(json.loads(line, object_pairs_hook=unique))
         except (ValueError, TypeError, AttributeError):
             reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid request"}}
         if reply is not None:

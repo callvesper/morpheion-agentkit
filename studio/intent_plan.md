@@ -1,0 +1,58 @@
+# 按任务和输入选择检查方法
+
+有实际报告时先读报告。尚未测量时，按问题类型、已有输入和保护要求选第一项检查。以下命令从仓库根运行，不打开场景，不改动模型。
+
+```bash
+./studio/cli help --capabilities --category topology --input blend --verbose
+./studio/cli help --capabilities --tool "detail --surface" --verbose
+./studio/cli plan --intent-schema
+```
+
+能力目录沿用命令索引。用 `--group` 查工作台，`--tool` 区分具体模式，`--input` 查输入占位名或扩展名。按返回的 `next_offset` 继续 `--offset N --limit 10`。详细结果给出命令模板、输入、输出、是否支持测后诊断和复查提示。模板里的文件名、数值和 ID 须由调用者替换。目录不会扫描项目或核实文件内容。
+
+## 让不同问题共用一次测量
+
+把下面的内容另存为 `intent.json`。
+
+```json
+{
+  "goal": "核对交付规格并保留已有表面",
+  "inputs": ["input.blend", "spec.json"],
+  "checks": [
+    {"category": "dimensional_accuracy"},
+    {"category": "topology"},
+    {"category": "delivery"},
+    {"category": "surface_quality", "region": "rim"}
+  ],
+  "constraints": ["preserve_silhouette", "preserve_uv"]
+}
+```
+
+```bash
+./studio/cli plan --intent intent.json
+./studio/cli plan --intent - < intent.json
+```
+
+前三项指向 `inspect --delivery`。确认对象、范围和[规格](delivery_check.md)相同后，可共用一次冷开。表面质量还需要同站参照和相邻区复查。尺寸合格不能证明 UV 未变。组件接入见[一次绑定多个检查项](task_evidence.md)。
+
+| category | 首测入口 | 判读范围 |
+| --- | --- | --- |
+| `surface_quality` | `detail --surface` | 按共同采样点比较表面，另看轮廓与保护区 |
+| `dimensional_accuracy` | `inspect --delivery` | 按场景单位、世界坐标和规格容差复算 |
+| `topology` | `inspect --delivery` | 检查明确给出上限的几何计数 |
+| `deformation` | `sections` | 同站比较多个姿势，查缺测、多层与相交 |
+| `delivery` | `inspect --delivery` | 冷开核对工程、依赖和规格来源 |
+
+- 每个检查可指定登记过的 `tool` 或 `region`。选择顺序为显式指定、模板所需输入齐备、类别默认。用 `selection_reason`、`missing_inputs` 和 `alternatives` 追溯。输入角色按模板精确匹配，`recipe.json` 只说明有对应配方，具体内容仍要通过该命令校验。
+- `goal` 可以描述设计方向。单独查询时支持类别 ID 和 `improve_joint_deformation`。关节问题可列 `poses`，用 `symptoms` 补充 `sharp_transition`、`penetration`、`rest_pose_drift` 等。未识别项保留在 `unresolved_symptoms`，自定义约束须另定判据。完整名单见 `plan --intent-schema`。
+- 输入文件上限 64 KiB，最多 32 个检查项。需要更多细节时仍可使用原始工具、全部参数与专项模式。自由文本用 `plan "袖口穿手，腋下黑线"`，文字推荐只用于找首测入口。
+
+## 根据读数决定下一步
+
+```bash
+./studio/cli inspect --delivery input.blend --spec spec.json --next > inspection.json
+./studio/cli plan --intent intent.json --report inspection.json
+./studio/cli report inspection.json --level detail --pointer /dimensions
+```
+
+已有报告时，`recommended_tool` 依据 `measurement_diagnosis` 的优先级生成。原有意图仍保留在 `entries`，超限不改变命令的退出码。只检查给定范围，`acceptance` 保持为 0。详情见[测量诊断](diagnosis.md)、[报告分页与比较](report_view.md)和[调用复盘](audit.md)。

@@ -15,6 +15,8 @@
 
 `--example` 只输出规格模板，不启动 Blender。导出核对源与成品是否一致，交付验收额外检查成品是否达到指定物理目标。检查已有工程只需第三条命令。
 
+可在实际检查末尾加 `--next`。命令保留原始读数、工程及规格摘要、独立交付要求和退出码。`measurement_diagnosis` 逐项复算尺寸误差与几何上限。也可用 `plan --report inspection.json` 复诊。缺少单位、对象或高度带需要先补测。DSH 和 Codex 支持[同份回执分项复核](task_evidence.md)。
+
 ## 编写检查规格
 
 ```json

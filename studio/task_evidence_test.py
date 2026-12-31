@@ -1,0 +1,228 @@
+"""Cross-process checks of the unpacked bridge and real, temporary CLI reports."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from release import inputs
+from runtime_paths import resolve
+
+STUDIO = Path(__file__).resolve().parent
+BRIDGE = STUDIO.parent / "dsh-morpheion-agentkit/bridge.py"
+CHECKS = [{"category": category} for category in
+          ("surface_quality", "dimensional_accuracy", "topology", "deformation", "delivery")]
+INSPECT = ["inspect", "--delivery", "model.blend", "--spec"]
+
+
+def ascii_keys(pairs):
+    if not all(k.isascii() for k, _ in pairs):
+        raise AssertionError("Non-ASCII JSON key")
+    return dict(pairs)
+
+
+@unittest.skipUnless(BRIDGE.is_file(), "Run in source tree with DSH adapter")
+class TaskEvidence(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory(prefix="evidence probe ")
+        cls.addClassCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        cls.work = base / "project"
+        cls.work.mkdir()
+        cls.bridge = base / "bridge.py"
+        shutil.copyfile(BRIDGE, cls.bridge)
+        runtime = base / "runtime"
+        files = {}
+        for name, payload in inputs().items():
+            dest = runtime / "studio" / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(payload)
+            files[name] = hashlib.sha256(payload).hexdigest()
+        (runtime / "manifest.json").write_text(json.dumps(dict(files=files, archive=files["cli"])))
+        blender, cls.python = resolve()
+        cls.env = dict(os.environ, BLENDER=str(blender), MORPHEION_AGENTKIT_ISOLATED="1",
+                       MORPHEION_AGENTKIT_LOG="0", OPENBLAS_NUM_THREADS="1",
+                       BLENDER_USER_CONFIG=tmp.name, BLENDER_USER_SCRIPTS=tmp.name,
+                       TMPDIR=tmp.name, HOME=tmp.name)
+        shutil.copyfile(STUDIO / "samples/knob.json", cls.work / "knob.json")
+        cls.call("execute", "fixture", argv=["export", "knob.json", "model.blend", "--verify"])
+        cls.call("execute", "fixture", argv=["inspect", "--delivery", "--example"], output="rules.json")
+        cls.rules = json.loads((cls.work / "rules.json").read_text())
+
+    @classmethod
+    def call(cls, op, task, code=0, **kwargs):
+        run = subprocess.run([sys.executable, "-I", "-X", "utf8", "-B", cls.bridge, op, task, "-"],
+                             input=json.dumps(kwargs), cwd=cls.work, env=cls.env, timeout=120,
+                             capture_output=True, encoding="utf-8")
+        if run.returncode != code:
+            raise AssertionError(run.stdout[:1600] + run.stderr[-400:])
+        return json.loads(run.stdout, object_pairs_hook=ascii_keys)
+
+    def approve(self, task, item, *files, code=0):
+        return self.call("review", task, code, item=item, state="已复测", note="核对数值", evidence=files)
+
+    def test_plan_identity(self):
+        intent = dict(checks=CHECKS, goal="复核成品", region="主体")
+        self.assertEqual(len(self.call("plan", "plan", intent=intent, preview=True)["entries"]), 5)
+        for free in (dict(tool="measure"), dict(symptoms=["dimension_error"])):
+            self.call("plan", "plan", 1, intent=free)
+            self.assertTrue(self.call("plan", "plan", preview=True, **free)["diagnosis_only"])
+        self.call("plan", "plan", 1, intent=intent, constraints=["preserve_uv"])
+        self.assertFalse(self.call("status", "plan")["task_exists"])
+        ids = ["F1", "F2", "F3", "F4", "F5"]
+        for kwargs in [dict(intent=intent), intent]:
+            plan = self.call("plan", "plan", **kwargs)
+            self.assertEqual(len(plan["model_plan"]["entries"]), 5)
+            rows = plan["current_items"]
+            self.assertEqual([r["id"] for r in rows], ids)
+            self.assertTrue(all(not r["eligible"] and r["missing_evidence"] for r in rows))
+        entry = self.call("plan", "plan", **{**intent, "checks": CHECKS[1:2]},
+                          constraints=["preserve_uv"])["current_items"][0]
+        self.assertEqual(entry["id"], "F6")
+        self.assertEqual(entry["unverified_constraints"], ["preserve_uv"])
+
+    def test_long_task(self):
+        task = "many"
+        checks = [dict(category="topology", region=f"piece-{n}") for n in range(32)]
+        args = dict(checks=checks, constraints=["guard-" + "x"*150 + str(n) for n in range(10)])
+        preview = self.call("plan", task, preview=True, **args)
+        self.assertNotIn("full_result", preview)
+        self.assertEqual(len(preview["entries"]), 32)
+        built = self.call("plan", task, **args)
+        self.assertEqual(len(built["current_items"]), 32)
+        status = self.call("status", task, page=2)
+        self.assertEqual(status["item_name"][0]["id"], "F7")
+        self.assertEqual(status["model_unresolved"][-1], "F32")
+        self.assertTrue((self.work / status["full_result"]).is_file())
+        self.assertEqual(self.call("execute", task, argv=status["report_argv"])["model_results"]["level"], "detail")
+
+    def test_multiple(self):
+        task = "multiple"
+        self.call("plan", task, checks=CHECKS)
+        self.call("execute", task, argv=["inspect", "--delivery", "--example"], item="F2")
+        error = self.approve(task, "F2", "rules.json", code=1)
+        self.assertEqual(error["error_code"], "INCOMPLETE_EVIDENCE")
+        self.assertIn("linked_measurement", error["missing_evidence"])
+        self.assertIn("readable_evidence_file", self.approve(task, "F2", "unknown.json", code=1)["missing_evidence"])
+        ids = ["F2", "F3", "F5"]
+        result = self.call("execute", task, items=ids, argv=INSPECT + ["rules.json", "--next"], output="checked.json")
+        self.assertEqual([r["id"] for r in result["bindings"] if r["eligible"]], ids, result)
+        copy = self.work / "copy.json"
+        shutil.copyfile(self.work / "checked.json", copy)
+        self.assertIn("linked_report_path", self.approve(task, "F2", "copy.json", code=1)["missing_evidence"])
+        # A valid receipt cannot be imported as evidence through a read-only viewer.
+        self.call("plan", "replay", checks=[CHECKS[1]])
+        replay = self.call("execute", "replay", item="F1", argv=["report", "checked.json"])
+        self.assertFalse(replay["bindings"][0]["linked"])
+        self.approve("replay", "F1", replay["full_result"], code=1)
+        self.approve(task, "F2", "checked.json")
+        self.approve(task, "F3", result["full_result"], "copy.json")
+        self.approve(task, "F5", result["full_result"])
+        status = self.call("status", task)
+        self.assertEqual(status["model_unresolved"], ["F1", "F4"])
+        self.assertEqual(status["item_name"][1]["full_result"], result["full_result"])
+        self.assertEqual(len(status["item_name"][1]["report_sha256"]), 64)
+        copy.write_text("{}")
+        self.assertEqual(self.call("status", task)["model_unresolved"], ["F1", "F3", "F4"])
+        self.approve(task, "F3", "checked.json", code=1)
+        for rel in ["model.blend", "rules.json", "checked.json", result["full_result"]]:
+            path = self.work / rel
+            backup = path.read_bytes()
+            try:
+                path.write_bytes(backup + b" ")
+                rows = self.call("status", task)["item_name"]
+                self.assertEqual([r["model_status"] for r in rows if r["id"] in ids], ["需复核"] * 3)
+                self.assertEqual(rows[1]["changed_files"], [rel])
+                self.approve(task, "F2", "checked.json", code=1)
+            finally:
+                path.write_bytes(backup)
+        self.call("review", task, item="F2", state="未覆盖", note="另有未测项")
+        self.assertIn("new_measurement", self.approve(task, "F2", "checked.json", code=1)["missing_evidence"])
+
+    def test_region_and_combined_failure(self):
+        task = "regions"
+        self.call("plan", task, checks=[dict(category="topology", region=r) for r in ("left", "right")])
+        error = self.call("execute", task, 1, items=["F1","F2"], argv=INSPECT + ["rules.json"])
+        self.assertEqual(error["error_code"], "MIXED_MEASUREMENT_REGIONS")
+        self.assertEqual(self.call("status", task)["item_name"][0]["unverified_region"], "left")
+        mixed = dict(self.rules, dimensions=dict(height=dict(target=35, tolerance=0.01)))
+        (self.work / "mixed.json").write_text(json.dumps(mixed))
+        task = "combined"
+        self.call("plan", task, checks=CHECKS)
+        result = self.call("execute", task, items=["F2","F3","F5"], argv=INSPECT + ["mixed.json","--next"])
+        self.assertEqual(result["exit_code"], 2)
+        self.assertEqual([b["criteria_met"] for b in result["bindings"]], [False, True, True])
+        for row in result["bindings"]:
+            self.assertFalse(row["eligible"])
+            self.assertIn("combined_check_failed", row["missing_evidence"])
+            self.assertNotIn("successful_cold_open", row["missing_evidence"])
+            self.approve(task, row["id"], result["full_result"], code=1)
+
+    def test_partial_and_failed(self):
+        task = "partial"
+        self.call("plan", task, checks=CHECKS)
+        rules = self.rules
+        for i, (spec, allowed) in enumerate([
+            (dict(unit="mm", dimensions=rules["dimensions"]), ["F2"]),
+            (dict(unit="mm", geometry=rules["geometry"]), ["F3"]),
+            (dict(unit="mm", dimensions=dict(height=dict(target=35, tolerance=0.01))), []),
+        ]):
+            specfile = f"partial-{i}.json"
+            (self.work / specfile).write_text(json.dumps(spec))
+            result = self.call("execute", task, items=["F2", "F3", "F5"], argv=INSPECT + [specfile])
+            self.assertEqual([r["id"] for r in result["bindings"] if r["eligible"]], allowed, result)
+            self.assertEqual(result["exit_code"], 0 if allowed else 2)
+            for item in ("F2", "F3", "F5"):
+                self.approve(task, item, result["full_result"], code=int(item not in allowed))
+
+    def test_surface_and_sections(self):
+        task = "surface"
+        self.call("plan", task, checks=[CHECKS[0], CHECKS[3]], poses=["missing_pose"])
+        subprocess.run([self.python, "-B", "-c", """
+from fair_test import sheet, np, json, Path
+a, f, b, spec = sheet()
+np.savez("a.npz", v=a, f=f)
+np.savez("b.npz", v=b, f=f)
+Path("patch.json").write_text(json.dumps(dict(spec, 当前="a.npz", 参照="b.npz")))
+"""], cwd=self.work, env=dict(self.env, PYTHONPATH=str(self.bridge.parent / "runtime/studio")),
+                       check=True, timeout=60)
+        result = self.call("execute", task, item="F1", argv=["detail", "--surface", "patch.json", "--trial", "--output", "trial"])
+        self.assertTrue(result["bindings"][0]["eligible"], result)
+        self.approve(task, "F1", result["full_result"])
+        (self.work / "a.npz").unlink()
+        self.assertEqual(self.call("status", task)["item_name"][0]["model_status"], "需复核")
+        self.call("execute", task, item="F2", argv=["sections", "--example", "sample"])
+        response = self.call("execute", task, item="F2", argv=["sections", "sample/recipe.json", "cuts"])
+        missing = response["bindings"][0]["missing_evidence"]
+        self.assertIn("unambiguous_section_coverage", missing)
+        self.assertIn("poses.missing_pose", missing)
+        self.approve(task, "F2", response["full_result"], code=1)
+        # Remove the overlapping sheet and keep only stations within the sampled span.
+        subprocess.run([self.python, "-B", "-c", """
+from fair_test import np, json, Path
+spec = json.loads(Path("sample/recipe.json").read_bytes())
+spec.update(样本=[dict(名="单层", 数据="clean.npz")], 站位mm=[-20, -10, 0, 10, 20])
+Path("clean.json").write_text(json.dumps(spec))
+with np.load("sample/fold.npz") as sample:
+    faces = sample["f"]
+    np.savez("clean.npz", v=sample["v"], f=np.vstack([faces[:2],faces[4:]]), j=sample["j"])
+with np.load("clean.npz") as sample:
+    frames = len(sample["v"])
+    np.savez("repeat.npz", **{k:np.repeat(sample[k][:1], frames, axis=0) for k in ("v","f","j")})
+spec["样本"][0]["数据"] = "repeat.npz"
+Path("repeat.json").write_text(json.dumps(spec))
+"""], cwd=self.work, env=dict(self.env, PYTHONPATH=str(self.bridge.parent / "runtime/studio")),
+                       check=True, timeout=60)
+        self.call("plan", task, checks=[CHECKS[3]], poses=["原位", "整体转动"])
+        repeat = self.call("execute", task, item="F3", argv=["sections", "repeat.json", "duplicates"])
+        self.assertIn("distinct_mesh_frames", repeat["bindings"][0]["missing_evidence"])
+        response = self.call("execute", task, items=["F2", "F3"], argv=["sections", "clean.json", "good"])
+        self.assertEqual([b["eligible"] for b in response["bindings"]], [False, True], response)
+        self.approve(task, "F3", response["full_result"])
+        (self.work / "good/sections.json").unlink()
+        self.assertEqual(self.call("status", task)["item_name"][2]["model_status"], "需复核")

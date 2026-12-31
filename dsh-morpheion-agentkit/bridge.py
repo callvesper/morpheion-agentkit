@@ -3,6 +3,7 @@
 import contextlib
 import runpy
 import hashlib
+import json as wire
 import os
 from pathlib import Path
 import re
@@ -17,6 +18,8 @@ RUNTIME = Path(__file__).resolve().parent / "runtime"
 CLI = RUNTIME / "studio/cli"
 sys.path.insert(0, str(CLI.parent))
 from morpheion_core import json_io as json
+import task_evidence
+from report_view import summarize
 exclusive = runpy.run_path(str(CLI.parent / "file_lock.py"))["exclusive"]
 HOME = ROOT / ".work/morpheion-agentkit-dsh"
 LIMIT = 5900
@@ -70,10 +73,12 @@ class CommandFailure(ValueError):
 def command(argv, stdin=None, *, worker=False):
     check(argv and all(isinstance(x, str) and "\0" not in x for x in argv), "请逐项给出命令与参数")
     env = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1"}
-    if not worker:
-        env["MORPHEION_AGENTKIT_LOG"] = "0"
-    else:
-        env.pop("MORPHEION_AGENTKIT_LOG_DIR", None)
+    # Share counts across runtime versions, never across workspaces.
+    log = HOME / ".activity"
+    env["MORPHEION_AGENTKIT_LOG_DIR"] = str(log)
+    if env.get("MORPHEION_AGENTKIT_LOG") != "0" and argv[0] != "audit" and "--log" not in argv:
+        create(HOME)
+    check(not log.is_symlink(), "日志目录异常")
     local_cli = runtime() if worker else CLI
     check(local_cli.is_file(), "缺少插件运行文件，请重新安装造型台组合包")
     entry = local_cli.with_name("runtime_paths.py")
@@ -91,7 +96,14 @@ def command(argv, stdin=None, *, worker=False):
 
 def search(args):
     word = args.get("query", "").strip()
-    if args.get("help"):
+    options = ("category", "tool", "group", "input", "offset", "limit")
+    if args.get("capabilities") or any(k in args for k in options):
+        check(not word and not args.get("help"), "能力目录筛选与 query/help 分开使用")
+        argv = ["help", "--capabilities"]
+        for k in options:
+            if k in args:
+                argv.extend(["--" + k, str(args[k])])
+    elif args.get("help"):
         check(re.fullmatch("[a-zA-Z][a-zA-Z0-9_-]*", word), "请给单个命令名")
         argv = ["help", word]
     else:
@@ -166,57 +178,134 @@ def fresh(doc):
     check(not doc["基线"] or not changed(doc["基线"]), "基线已变或不可读，请复核来源并另开任务")
 
 
+def measurement_state(item, cache, stale=False):
+    """Refresh report, inputs and optional human evidence once per distinct file."""
+    attempt = item.get("实测", {})
+    records = list(item.get("证据", []))
+    modified = []
+    if attempt:
+        records += [attempt["报告"], *attempt.get("input_files", []), *attempt.get("artifact_files", [])]
+        if "output_file" in attempt:
+            records.append(attempt["output_file"])
+    for record in records:
+        key = (record["文件"], record["sha256"])
+        if key not in cache:
+            cache[key] = changed(record)
+        if cache[key] and key[0] not in modified:
+            modified.append(key[0])
+    stale = stale or bool(modified)
+    patch = {"状态": "需复核" if stale else item["状态"]}
+    if modified:
+        patch["changed_files"] = modified[:6]
+    if "category" in item:
+        gaps = list(attempt.get("missing_evidence", []))
+        if not attempt:
+            gaps = ["linked_measurement", *item.get("required_evidence", [])]
+        elif attempt.get("退出码") != 0:
+            gaps.append("successful_execution")
+        if stale:
+            gaps.append("unchanged_inputs_and_report")
+        if item.get("review_reset"):
+            gaps.append("new_measurement")
+        if item.get("region"):
+            patch["unverified_region"] = item["region"]
+        if not stale and "criteria_met" in attempt:
+            patch["criteria_met"] = attempt["criteria_met"]
+        if item.get("scope", {}).get("约束"):
+            patch["unverified_constraints"] = item["scope"]["约束"]
+        if gaps:
+            patch.update(missing_evidence=gaps[:12], next_action=task_evidence.NEXT.get(item["category"], item["入口"]))
+        patch["eligible"] = not gaps
+    return patch
+
+
+def item_view(item, cache, stale=False):
+    """Recovery view. The task file keeps full hashes and all auxiliary attempts."""
+    if "category" in item:
+        row = {k: item[k] for k in ("id", "问题", "入口", "category", "region", "scope", "说明") if k in item}
+        if attempt := item.get("实测"):
+            row.update(完整结果=attempt["报告"]["文件"], report_sha256=attempt["报告"]["sha256"],
+                       退出码=attempt["退出码"], input_files=attempt.get("input_files", []))
+            if "output_file" in attempt:
+                row["输出"] = attempt["output_file"]["文件"]
+    else:
+        row = item.copy()
+    row.update(measurement_state(item, cache, stale))
+    return row
+
+
 def plan(args, folder):
-    query = args["query"].strip()
-    check(
-        query and len(query) <= 2000 and not query.startswith(("-", "{")),
-        "请提供简短的建模问题，诊断报告用 morpheion_agentkit_diagnose",
-    )
-    data = command(["plan", query])[1]
-    if args.get("preview"):
-        return data
-    steps = data.get("待查", []).copy()
-    for n in data.get("未识别子句", []):
-        steps.append({"入口": "待澄清", "复查": "确认范围或用 morpheion_agentkit_search 查询", "子句": [n]})
-    if not steps:
-        steps.append(
-            {
-                "入口": data.get("编辑入口", "待澄清"),
-                "复查": data.get("复查", data.get("缺少", "核对实际输入")),
-            }
-        )
+    query = args.get("query", "").strip()
+    check(len(query) <= 2000 and not query.startswith(("-", "{")), "请使用短问题，诊断报告用 morpheion_agentkit_diagnose")
+    flat = {k: args[k] for k in ("checks", "goal", "symptoms", "约束", "poses", "inputs", "region", "tool")
+            if k in args}
+    structured = "intent" in args or bool(flat)
+    if structured:
+        check(not ("intent" in args and flat), "请在 intent 内或顶层指定完整检查目标，不可混用")
+        intent = args.get("intent", flat)
+        check(type(intent) is dict, "intent 必须是对象")
+        data = command(["plan", "--intent", dump(intent)])[1]
+        if args.get("preview"):
+            return data
+        check(intent.get("checks"), "建项请在 checks 逐项提供 category。仅按工具或症状查询可用 preview")
+        scope = {k: intent[k] for k in ("goal", "symptoms", "约束", "poses", "inputs") if intent.get(k)}
+        steps = []
+        for entry in data.get("entries", []):
+            steps.append({"category": entry["category"], "scope": scope, "入口": entry["命令模板"],
+                          "复查": task_evidence.NEXT.get(entry["category"], entry["命令模板"]),
+                          "required_evidence": entry["required_evidence"],
+                          "region": entry.get("region") or intent.get("region")})
+        check(steps, "结构化规划未返回检查项，请核对 checks")
+    else:
+        check(query, "需要 query、checks 或 intent")
+        data = command(["plan", query])[1]
+        if args.get("preview"):
+            return data
+        steps = data.get("待查", []).copy()
+        for n in data.get("未识别子句", []):
+            steps.append({"入口": "待澄清", "复查": "确认范围或用 morpheion_agentkit_search 查询", "子句": [n]})
+        if not steps:
+            steps.append({"入口": data.get("编辑入口", "待澄清"),
+                          "复查": data.get("复查", data.get("缺少", "核对实际输入"))})
     with edit(folder, new=True) as doc:
         if "baseline" in args:
             baseline = proof(args["baseline"])
             check(not doc["项目"] or baseline == doc["基线"], "已建清单不可更换基线，请另开任务")
             doc["基线"] = baseline
         fresh(doc)
-        found = []
+        found, cache = [], {}
         for step in steps:
+            problem = query or step["scope"].get("goal") or step["category"]
             for clause in step.get("子句") or [None]:
                 item = next(
                     (
                         r
                         for r in doc["项目"]
-                        if r["问题"] == query and r["入口"] == step["入口"] and r["子句"] == clause
+                        if r["问题"] == problem and r["入口"] == step["入口"] and r["子句"] == clause
+                        and r.get("category") == step.get("category") and r.get("region") == step.get("region")
+                        and r.get("scope") == step.get("scope")
                     ),
                     None,
                 )
                 if item is None:
                     item = {
                         "id": f"F{len(doc['项目']) + 1}",
-                        "问题": query,
+                        "问题": problem,
                         "子句": clause,
                         "入口": step["入口"],
                         "复查": step["复查"],
                         "状态": "待查",
                     }
+                    if structured:
+                        item.update(category=step["category"], required_evidence=step["required_evidence"],
+                                    region=step["region"], scope=scope)
                     doc["项目"].append(item)
-                summary = {k: item[k] for k in ("id", "子句", "入口", "状态")}
-                if any(changed(rec) for rec in item.get("证据", [])):
-                    summary["状态"] = "需复核"
-                found.append(summary)
-        return {"任务": folder.name, "本次": found, "累计": len(doc["项目"]), "规划": data}
+                summary = {k: item[k] for k in ("id", "子句", "入口", "category", "region") if k in item}
+                summary.update(measurement_state(item, cache))
+                if summary not in found:
+                    found.append(summary)
+        return {"任务": folder.name, "本次": found, "累计": len(doc["项目"]),
+                "model_plan" if structured else "规划": data}
 
 
 def status(folder, args):
@@ -225,14 +314,13 @@ def status(folder, args):
     out = {"任务": folder.name, "已建清单": path.is_file(), "验收": 0}
     if path.exists():
         doc = json.loads(path.read_text("utf-8"))
+        check(doc["版本"] == 1 and doc["任务"] == folder.name, "任务清单不匹配")
         page = args.get("page", 1)
         check(1 <= page <= max(1, (len(doc["项目"]) + 5) // 6), "页码超出范围")
         stale = bool(doc["基线"] and changed(doc["基线"]))
-        rows = []
+        rows, cache = [], {}
         for item in doc["项目"]:
-            row = item.copy()
-            if stale or any(changed(rec) for rec in item.get("证据", [])):
-                row["状态"] = "需复核"
+            row = item_view(item, cache, stale)
             row["问题"] = row["问题"][:160]
             rows.append(row)
         out.update(
@@ -273,11 +361,30 @@ def review(folder, args):
         fresh(doc)
         item = find_item(doc, args["item"])
         refs = args.get("evidence", [])
-        check(len(refs) <= 6, "单项最多六份文件")
-        evidence = [proof(p) for p in refs]
+        check(type(refs) is list and len(refs) <= 6, "单项最多六份文件")
+        evidence, gaps = [], []
+        for path in refs:
+            try:
+                evidence.append(proof(path))
+            except (ValueError, OSError):
+                if state != "已复测" or "category" not in item:
+                    raise
+                gaps.append("readable_evidence_file")
+        cache = {}
         if state == "已复测":
-            check(evidence, "已复测需提供证据文件")
             attempt = item.get("实测")
+            current = measurement_state(item, cache)
+            if "category" in item:
+                gaps.extend(current.get("missing_evidence", []))
+                if not attempt or not any(p in (attempt["报告"], attempt.get("output_file")) for p in evidence):
+                    gaps.append("linked_report_path")
+                if gaps:
+                    next_action = current.get("next_action", "引用 status 中该项的 full_result，并核对附加证据")
+                    raise CommandFailure({"错误": "本项实测证据不足，请先补测并引用对应回执",
+                                          "error_code": "INCOMPLETE_EVIDENCE", "missing_evidence": list(dict.fromkeys(gaps)),
+                                          "next_action": next_action})
+            check(evidence, "已复测需提供证据文件")
+            check(current["状态"] != "需复核", "原有实测或证据已改变，请先重新测量")
             check(
                 attempt
                 and attempt["退出码"] == 0
@@ -288,16 +395,68 @@ def review(folder, args):
             check(item["入口"] != "待澄清", "先澄清未知问题")
             if attempt["报告"] not in evidence:
                 evidence.append(attempt["报告"])
+        if "category" in item and state != "已复测":
+            item["review_reset"] = True
         item.update(状态=state, 说明=note, 证据=evidence)
-        return {"任务": folder.name, "项目": item, "验收": 0}
+        return {"任务": folder.name, "项目": item_view(item, cache), "验收": 0}
 
 
 def save_result(folder, raw):
     create(folder)
     path = folder / f"report-{time.time_ns()}.json"
-    with path.open("x", encoding="utf-8") as f:
+    with path.open("x", encoding="utf-8", newline="") as f:
         f.write(raw)
     return str(path.relative_to(ROOT))
+
+
+def bind_checks(items, argv, data, record, sources):
+    """A single execution may have independent evidence gaps for each linked check."""
+    if sources:
+        check(not any(map(changed, sources)), "实测期间输入已变，未绑定结果")
+    observations = data
+    artifacts = []
+    if sources and argv[0] == "sections":
+        result = proof(str(Path(argv[2]) / "sections.json"))
+        observations = json.loads(local(result["文件"]).read_bytes())
+        artifacts.append(result)
+    if sources and argv[:2] == ["detail", "--surface"] and "--output" in argv:
+        folder = Path(argv[argv.index("--output") + 1])
+        trial = proof(str(folder / "trial.npz"))
+        check(trial["sha256"] == data.get("试形摘要"), "试形文件与工具回执不一致")
+        artifacts.extend([trial, proof(str(folder / "result.json"))])
+    coverage = task_evidence.assess(argv, observations, sources)
+    record["input_files"] = sources
+    if artifacts:
+        record["artifact_files"] = artifacts
+    cache = {(p["文件"], p["sha256"]): False for p in sources}
+    bindings = []
+    for row in items:
+        category = row["category"]
+        if category in coverage:
+            gaps = list(coverage[category])
+            if category == "deformation":
+                poses = observations.get("设置", {}).get("姿势", [])
+                gaps.extend("poses." + p for p in row["scope"].get("poses", []) if p not in poses)
+            details = {}
+            if argv[:2] == ["inspect", "--delivery"]:
+                # Record which individual criteria held even if a different
+                # part of this same check blocked the combined receipt.
+                details["criteria_met"] = not gaps
+                if record["退出码"] or data.get("通过") is not True or data.get("issues") != []:
+                    gaps.append("combined_check_failed")
+            if "实测诊断" in data and data["实测诊断"].get("阶段") != "复查":
+                gaps.append("resolve_diagnostic")
+            failed = record["退出码"] and not details.get("criteria_met")
+            row.update(实测=dict(record, missing_evidence=gaps, **details),
+                       状态="未通过" if failed else "待查", 证据=[])
+            row.pop("说明", None)
+            row.pop("review_reset", None)
+        else:
+            kind = record["类别"]
+            row["关联" if kind == "执行" else kind] = record
+        bindings.append(dict(id=row["id"], category=category, linked=category in coverage,
+                             **measurement_state(row, cache)))
+    return bindings
 
 
 def execute(folder, args, diagnose=False):
@@ -325,16 +484,28 @@ def execute(folder, args, diagnose=False):
         or argv[:2] in (["hip", "example"], ["dataset", "example"])
     )
     auxiliary = (
-        argv[0] in ("start", "stop", "refresh", "plugins", "help", "init", "status", "plan")
-        or "--help" in argv
+        argv[0] in ("start", "stop", "refresh", "plugins", "help", "init", "status", "plan", "audit", "report")
+        or any(flag in argv for flag in ("--help", "--report", "--status", "--stop"))
+        or argv[:3] == ["detail", "--surface", "--check"]
     )
     kind = "诊断" if diagnose else "工具试片" if example else "辅助" if auxiliary else "执行"
-    linked = "item" in args
+    check(not ("item" in args and "items" in args), "item 与 items 二选一")
+    ids = args.get("items", [args["item"]] if "item" in args else [])
+    linked = "item" in args or "items" in args
+    check(not linked or (type(ids) is list and 1 <= len(ids) <= 32 and
+                         all(isinstance(i, str) for i in ids) and len(set(ids)) == len(ids)), "请指定不同的待查项")
     context = edit(folder) if linked else contextlib.nullcontext()
     with context as doc:
         if linked:
             fresh(doc)
-            item = find_item(doc, args["item"])
+            items = [find_item(doc, i) for i in ids]
+            typed = "category" in items[0]
+            check("items" not in args or all("category" in i for i in items), "批量关联仅支持结构化检查项")
+            if len({i.get("region") for i in items}) > 1:
+                raise CommandFailure({"错误": "不同区域请分别测量和关联，单一观测无法区分各区域。",
+                                      "error_code": "MIXED_MEASUREMENT_REGIONS"})
+            measured = [v for v in argv if v not in ("--next", "--verbose")]
+            sources = task_evidence.inputs(measured, proof) if typed and kind == "执行" else []
         if "output" in args:
             check(not (ROOT / args["output"]).is_symlink(), "输出不可为链接")
         output = local(args["output"]) if "output" in args else None
@@ -349,22 +520,32 @@ def execute(folder, args, diagnose=False):
         code, data, raw = command(argv, args.get("stdin"), worker=not diagnose)
         out = {"退出码": code, "类别": kind, "拦截": code == 2, "结果": data, "验收": 0}
         if output:
-            with output.open("x", encoding="utf-8") as f:
+            with output.open("x", encoding="utf-8", newline="") as f:
                 f.write(raw)
             out["输出"] = str(output.relative_to(ROOT))
-        if linked or len(raw) > LIMIT:
+        compact = args.get("摘要") or len(raw) > LIMIT or len(dump(out)) > LIMIT
+        if linked or compact:
             out["完整结果"] = save_result(folder, raw)
         if linked:
             fresh(doc)
-            out.update(任务=folder.name, 项目=item["id"])
+            item = items[0]
+            out.update(任务=folder.name, 项目=ids if "items" in args else item["id"])
             record = {"退出码": code, "命令": argv[0], "类别": kind, "报告": proof(out["完整结果"])}
-            if kind == "执行":
+            check(record["报告"]["sha256"] == hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+                  "保存的回执与本次命令输出不一致")
+            if output:
+                record["output_file"] = proof(out["输出"])
+                check(record["output_file"]["sha256"] == record["报告"]["sha256"], "输出与实测回执不一致")
+            if typed:
+                out["bindings"] = bind_checks(items, measured, data, record, sources)
+            elif kind == "执行":
                 prefix = item["入口"].split()
                 # A command family alone does not identify the measurement.
                 modes = [word for word in prefix[1:] if word.startswith("--") and word != "--write"]
                 if prefix[0] in ("figure", "dataset", "stock") and len(prefix) > 1:
                     modes.append(prefix[1])
-                if argv[0] == prefix[0] and all(word in argv[1:] for word in modes):
+                same_mode = argv[0] != "inspect" or ("--delivery" in argv) == ("--delivery" in modes)
+                if same_mode and argv[0] == prefix[0] and all(word in argv[1:] for word in modes):
                     stats = data.get("排序统计", {}) if isinstance(data, dict) else {}
                     diagnosis = data.get("实测诊断") if isinstance(data, dict) else None
                     if "--rank" in argv and (
@@ -384,15 +565,66 @@ def execute(folder, args, diagnose=False):
                     item["关联"] = record
             else:
                 item[kind] = record
-        if len(raw) > LIMIT:
-            out["结果"] = {"摘要": raw[:1600], "长度": len(raw), "已截断": True}
+        if compact or (linked and len(dump(out)) > LIMIT):
+            out["结果"] = overview(data)
+            out["report_argv"] = ["report", out["完整结果"], "--level", "detail"]
             if type(data) is dict and "实测诊断" in data:
                 out["首选工具"] = data["实测诊断"].get("首选工具")
         return out
 
 
+def overview(data):
+    # Select actual fields only, after all evidence has been checked and saved.
+    view = summarize(json.external(data))
+    return {"摘要": json.loads(wire.dumps(view)), "已截断": True}
+
+
+def bounded(result, folder, preview=False):
+    raw = dump(result)
+    if len(raw) <= LIMIT:
+        return result
+    # Keep the original measurement address distinct from a large task envelope.
+    keep = ("任务", "累计", "退出码", "类别", "拦截", "验收", "完整结果", "输出", "首选工具",
+            "已建清单", "基线已变", "总项数", "页码", "count", "next_offset")
+    out = {k: result[k] for k in keep if k in result}
+    out["已截断"] = True
+    if preview:
+        out["提示"] = "请减少预览项目。预览未保存。"
+    else:
+        path = save_result(folder, raw)
+        out["envelope_file" if "完整结果" in out else "完整结果"] = path
+        out["report_argv"] = ["report", path, "--level", "detail"]
+    # Status pages have six rows. A plan may hold up to 32. Keep IDs and
+    # blockers before verbose descriptions, without ever slicing JSON text.
+    if "未结" in result and len(dump(result["未结"])) < 1200:
+        out["未结"] = result["未结"]
+    for field in ("本次", "项目", "bindings", "entries"):
+        rows = result.get(field)
+        if not isinstance(rows, list):
+            continue
+        if not rows or not isinstance(rows[0], dict):
+            if len(dump(rows)) < 400:
+                out[field] = rows
+            continue
+        keys = ("id", "状态", "category", "eligible", "linked", "tool", "missing_evidence",
+                "next_action", "完整结果", "入口", "region", "required_inputs")
+        for fields in (keys, keys[:7], keys[:6], ("id", "状态", "tool")):
+            reduced = [{k: r[k] for k in fields if k in r} for r in rows]
+            if any(not row for row in reduced):
+                continue
+            if len(dump({**out, field: reduced})) <= LIMIT:
+                out[field] = reduced
+                break
+    if not any(k in out for k in ("本次", "项目", "entries", "bindings")):
+        out.update(overview(result))
+    return out
+
+
 def main(action, default_task, args):
     folder = workspace(args.get("task", default_task))
+    os.environ["MORPHEION_AGENTKIT_SESSION"] = default_task
+    if args.get("preview"):
+        os.environ["MORPHEION_AGENTKIT_LOG"] = "0"
     if action == "search":
         result = search(args)
     elif action == "plan":
@@ -405,12 +637,7 @@ def main(action, default_task, args):
         result = execute(folder, args, action == "diagnose")
     else:
         raise ValueError("未识别的操作")
-    raw = dump(result)
-    if len(raw) > LIMIT:
-        if args.get("preview"):
-            return {"只读预览": raw[:3000], "已截断": True, "提示": "请分开查阅"}
-        return {"摘要": raw[:2600], "已截断": True, "完整结果": save_result(folder, raw)}
-    return result
+    return bounded(result, folder, args.get("preview"))
 
 
 if __name__ == "__main__":

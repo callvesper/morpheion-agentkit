@@ -8,6 +8,12 @@ from storage import canonical
 def main(argv):
     args = argv.copy()
 
+    if args[:1] == ["运行审计"]:
+        from audit_cli import command
+        return command(args[1:])
+    if args[:1] == ["报告查阅"]:
+        from report_view import command
+        return command(args[1:])
     if args[:1] == ["交付导出"]:
         from standalone_export import command
         return command(args[1:])
@@ -275,6 +281,13 @@ def main(argv):
         from pose_accept import run
 
         return run(verbose, quiet), 0
+    if args == ["帮助", "运行审计"]:
+        return dict(用法=["audit --sessions", "audit --session latest --bottlenecks",
+                          "audit --compare A B", "audit --dsh session.zip"],
+                    说明="只读本机工具活动或显式指定的 DSH 会话导出。见 audit.md。"), 0
+    if args == ["帮助", "报告查阅"]:
+        return dict(用法="report FILE [--level summary|diagnostic|detail|visual|raw] [--pointer /PATH] [--offset N --limit N] [--compare BEFORE]",
+                    说明="只读查阅已有报告，不重新求值。见 report_view.md。"), 0
     if args == ["帮助", "交付导出"]:
         return dict(用法="export INPUT OUTPUT.blend [--verify]",
                     说明="从放样配方 JSON 或 .blend 导出新工程，冷开复查。详见 standalone_export.md。",

@@ -222,6 +222,8 @@ TOOLS = {
         "快渲 深度图 法线图 偏好",
     ),
     "example": Tool("独立配方示范", "knob", "仅供演练，换用明确输入"),
+    "report": Tool("只读报告及比较变化", "report.json --level summary", "用 --pointer 取分区，--level raw 保留完整值"),
+    "audit": Tool("按会话复盘工具成本", "--session latest --bottlenecks", "区分本地活动与 --dsh 宿主记录"),
     "export": Tool("导出放样或现有工程并冷开复验", "input.json output.blend --verify", "inspect --delivery output.blend --spec spec.json", words="样件 交付 独立工程"),
     "project": Tool("从动作样件导出独立工程", "SAMPLE_ID", "从副本冷开检查依赖"),
     "sample": Tool("原图取色", "image.png palette.json", "核对色站和明暗差", "配色"),
@@ -273,6 +275,7 @@ MODES = {
     "figure foot": Tool("足踝测量", "--capture foot.json", "提踵、回落和前掌支撑"),
 }
 NEXT = {
+    "inspect": "--delivery 真实工程与规格",
     "loft": "--validate 或 --sample",
     "diagnose": "双尺度诊断",
     "sections": "剖面测量",
@@ -293,6 +296,7 @@ NEXT = {
 # command can have additional modes listed in NEXT but no usable default.
 DIRECT = frozenset(
     {
+        "inspect --delivery",
         "loft",
         "diagnose",
         "sections",
@@ -364,7 +368,14 @@ def lookup(words, verbose=False):
     if term in GROUPS:
         keys = list(GROUPS[term])
     elif term:
-        exact = [k for k in keys if term in (k, COMMANDS.get(k))]
+        from discovery import named_tool
+        from interface import TOPICS
+        named = named_tool(term)
+        if named and named in TOPICS and named not in TOOLS:
+            from discovery import primary_key
+            from planning import _single
+            named = primary_key(_single(TOPICS[named]))
+        exact = [named] if named else [k for k in keys if term in (k, COMMANDS.get(k))]
         keys = exact or [
             k
             for k in keys

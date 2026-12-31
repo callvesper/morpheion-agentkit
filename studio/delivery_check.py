@@ -102,5 +102,6 @@ def command(args):
         data = json.loads(response.read_bytes())
         check(type(data.get("passed")) is bool and data.get("cold_open") is True,
               "Incomplete delivery report")
-        data.update(model_sha256=model_hash, spec_sha256=spec_hash)
+        data.update(model_sha256=model_hash, spec_sha256=spec_hash,
+                    require_standalone=spec.get("require_standalone", False))
         return _wire(data), 0 if data["passed"] else 2

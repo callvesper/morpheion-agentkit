@@ -14,6 +14,7 @@ def guide():
     from measurement_readers import READERS
 
     return {
+        "intent": ["plan --intent-schema", "plan --intent intent.json", "help --capabilities --category topology"],
         "实测入口": [
             "plan --report report.json [--report more.json] [--verbose]",
             "plan --report audit.json --sample NAME",
@@ -78,6 +79,7 @@ def command(args):
 def with_next(name, args, run):
     check(
         name in NEXT
+        and (name != "inspect" or (args[:1] == ["--delivery"] and "--example" not in args))
         and args.count("--next") == 1,
         "此命令不支持 --next，请查 help plan",
     )

@@ -34,7 +34,7 @@ class Portable(unittest.TestCase):
             pass
 
     def test_index(self):
-        self.assertEqual(len(self.cli("help","--index")["工具"]),97)
+        self.assertEqual(len(self.cli("help","--index")["工具"]),99)
         self.assertEqual(len(self.cli("plan","袖口穿手，皮肤出现黑线")["待查"]),2)
         self.assertIsNone(self.cli("status")["后台"])
         if os.name=="nt":

@@ -9,12 +9,21 @@ import time
 import uuid
 
 from command_catalog import COMMANDS, GROUPS, SESSION
-from morpheion_core.activity import directory, emit
+from morpheion_core.activity import directory, emit, session_id
 from morpheion_core.core import check
 from storage import digest
 
 
 def reason(error):
+    from morpheion_core.bridge import WorkerError
+    if isinstance(error, WorkerError):
+        return "worker"
+    if isinstance(error, PermissionError):
+        return "permissions"
+    if isinstance(error, FileNotFoundError):
+        return "input"
+    if isinstance(error, TimeoutError):
+        return "timeout"
     msg = str(error).lower()
     for pattern, label in (
         ("插件与源码", "plugin"),
@@ -34,10 +43,42 @@ def reason(error):
     return type(error).__name__
 
 
+def _measurements(op, data):
+    """Keep counts only. User-selected dimension names and object IDs never enter the log."""
+    metrics = {}
+    if op == "plan":
+        if "entries" in data:
+            metrics["planned_checks"] = len(data["entries"])
+        if "unresolved_symptoms" in data:
+            metrics["unresolved_symptoms"] = len(data["unresolved_symptoms"])
+        if "未识别子句" in data:
+            metrics["unresolved_clauses"] = len(data["未识别子句"])
+    if type(data.get("启动次数")) is int and "进程" in data and "请求秒" in data:
+        metrics["worker_starts"] = data["启动次数"]
+        metrics["worker_reuse"] = int(not data["启动次数"])
+    if type(data.get("worker_starts")) is int:
+        metrics["worker_starts"] = data["worker_starts"]
+    if type(data.get("cold_processes")) is int:
+        metrics["cold_processes"] = data["cold_processes"]
+    if data.get("cold_open") is True:
+        metrics["cold_processes"] = 1
+        metrics["checks_failed"] = int(data.get("passed") is False)
+        metrics["dimension_checks"] = len(data.get("dimensions", data.get("宽高", {})))
+        metrics["geometry_checks"] = len(data.get("geometry_maxima", {}))
+    parts = data.get("部件")
+    if type(parts) is dict:
+        for key, field in (("求值点", "vertices"), ("三角面", "triangles"), ("自交对", "intersections")):
+            counts = [part[key] for part in parts.values() if type(part) is dict and type(part.get(key)) is int]
+            if counts:
+                metrics[field] = sum(counts)
+    return metrics
+
+
 def execute(args, command):
     from interface import FLAGS, TOPICS
 
-    if os.environ.get("MORPHEION_AGENTKIT_LOG") == "0" or args[:2] == ["status", "--log"]:
+    if (os.environ.get("MORPHEION_AGENTKIT_LOG") == "0"
+            or args[:2] == ["status", "--log"] or args[:1] == ["audit"]):
         return command()
     raw = args[0] if args else "help"
     op = (
@@ -47,10 +88,11 @@ def execute(args, command):
     )
     if args[1:] == ["--help"] or raw in ("--help", "-h"):
         op = "help"
-    mode = "query" if op in ("plan", "help") else "check" if op in ("verify", "test") else "operation"
+    mode = "query" if op in ("plan", "help", "report") else "check" if op in ("verify", "test") else "operation"
     flags = sorted({a[2:] for a in args if a.startswith("--") and a[2:] in FLAGS})
-    if op == "plan" and any(
-        a in ("--report", "--input", "-") or a.lstrip().startswith("{") for a in args[1:]
+    if op == "plan" and (
+        "--report" in args or "--input" in args or
+        ("--intent" not in args and any(a == "-" or a.lstrip().startswith("{") for a in args[1:]))
     ):
         mode = "diagnosis"
     if "check" in flags:
@@ -58,6 +100,12 @@ def execute(args, command):
     if "example" in flags or op == "example":
         mode = "example"
     meta = {"id": uuid.uuid4().hex, "op": op, "mode": mode, "flags": flags}
+    meta["session_id"] = session_id()
+    # Hash argv as a tuple, including argument boundaries. stdin and file
+    # contents are deliberately not read. Equal hashes are only retry clues.
+    meta["request_digest"] = hashlib.sha256(
+        b"\0".join(os.fsencode(a) for a in [meta["session_id"], *args])
+    ).hexdigest()[:24]
     if op == "plan":
         topic = " ".join(args[1:]).lower()
         meta["topic"] = (
@@ -73,8 +121,12 @@ def execute(args, command):
         end["code"] = code
         try:
             if isinstance(data, dict):
+                counters = _measurements(op, data)
+                if counters:
+                    end["metrics"] = counters
                 if op == "plan":
-                    end["matched"] = data.get("匹配") is not False
+                    end["matched"] = (bool(data["entries"] or data.get("symptom_checks"))
+                                      if "entries" in data else data.get("匹配") is not False)
                     route = (
                         str(data.get("建议") or data.get("编辑入口") or "").replace("./cli ", "").split()
                     )
@@ -82,7 +134,9 @@ def execute(args, command):
                         route = route[1:]
                     if route and route[0] in COMMANDS.keys() | GROUPS.keys() | {"figure"}:
                         end["route"] = route[0]
-                diagnosis = data if op == "plan" else data.get("实测诊断", {})
+                    elif data.get("首选工具") in COMMANDS:
+                        end["route"] = data["首选工具"]
+                diagnosis = data.get("实测诊断", data if op == "plan" else {})
                 if diagnosis.get("模式") == "实测诊断":
                     end["decision"] = diagnosis["步骤"][0]["规则"]
                     end["route"] = diagnosis["首选工具"]

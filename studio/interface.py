@@ -138,12 +138,18 @@ def dispatch(argv, run):
     verbose_help = name == "help" and len(args) > 1 and args[-1] == "--verbose"
     if verbose_help:
         args.pop()
+    if name == "help" and args[:1] == ["--capabilities"]:
+        from intent_plan import catalog
+        return catalog(args[1:], verbose_help), 0
     if name == "help" and args[:1] == ["--index"]:
         from tool_index import lookup
         return lookup(args[1:], verbose_help), 0
     if name == "plan":
         if not args:
             return dispatch(["help", "plan"], run)
+        if args[0] in ("--intent", "--intent-schema"):
+            from intent_plan import plan
+            return plan(args), 0
         # Reports take precedence over optional descriptive text.
         for i, arg in enumerate(args):
             if arg in ("--report", "--input") and i and not any(v.startswith("-") for v in args[:i]):
@@ -204,7 +210,7 @@ def dispatch(argv, run):
 
         return with_next(name, args, lambda argv: dispatch(argv, run))
     # Delivery uses its own ASCII flags. Pass paths through unchanged.
-    if name == "export" or (name == "inspect" and args[:1] == ["--delivery"]):
+    if name in ("export", "audit", "report") or (name == "inspect" and args[:1] == ["--delivery"]):
         return run([op, *args])
     if name == "example" and args:
         check(args[0] in examples() or args[0] in COMMANDS, "Use ./cli help example")

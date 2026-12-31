@@ -11,7 +11,32 @@ PHASES = ("rest", "pose", "axis_a", "axis_b", "combined", "return", "holdout")
 MOTIONS = ("unknown", "rigid", "gap", "fold")
 # Priority is a dependency order, never a probability or an aesthetic score.
 # The first token of each template names an actual public command.
+DELIVERY = "inspect --delivery model.blend --spec checks.json"
 ACTIONS = {
+    "delivery_dependency": (
+        0, "保护", DELIVERY,
+        "独立交付要求未满足。核对外链文件和链接库，在副本中消除外部依赖后冷开复测。",
+    ),
+    "delivery_execution": (
+        0, "保护", "help inspect",
+        "冷开时拦截了自动执行。保持禁用脚本，核对交付副本是否依赖脚本驱动。",
+    ),
+    "delivery_topology": (
+        0, "保护", DELIVERY,
+        "求值网格计数超过规格上限。按超限项检查网格、开口和修改器，在副本修正后用原规格复测。",
+    ),
+    "delivery_missing": (
+        2, "补测", DELIVERY,
+        "核对缺项对应的对象、场景单位、表面、测量高度带或规格限值，冷开补测。缺测不能推断尺寸偏差。",
+    ),
+    "delivery_dimension": (
+        3, "定位", DELIVERY,
+        "对照目标值与带符号偏差，核对世界坐标缩放和测量区间。直径需同时满足 X、Y 跨度和径向直径。修改副本后按原规格复测。",
+    ),
+    "delivery_review": (
+        6, "复查", "help inspect",
+        "已给读数未见超限。核对工程与规格摘要、外部依赖要求及未覆盖的验收项，保留原件。",
+    ),
     "rank_target": (2, "补测", "help preview", "排序没有足够的法线目标数据。先给原样上限、最小降幅和邻圈余量。"),
     "rank_check": (5, "专项", "preview --rank job.json checked --validate",
                    "初筛保留了候选。给出装配、摘要与姿势，独立回读实际形变和归零。"),
@@ -347,7 +372,9 @@ class Evidence:
         if not groups:
             check(self.info, "没有可判读的测量")
             kinds = {x["类型"] for x in self.sources}
-            if kinds <= {"protect", "contact", "balance", "loft"}:
+            if kinds == {"delivery"}:
+                groups["delivery_review"] = []
+            elif kinds <= {"protect", "contact", "balance", "loft"}:
                 groups["shape_check"] = []
             elif kinds.intersection({"preview","rank"}) and "contact" not in kinds:
                 groups["installation"] = []

@@ -128,6 +128,37 @@ def check_tools(argv,home,work,root,env):
             saved=call("execute",argv=["export","knob.json","knob.blend","--verify"])["model_results"]
             inspected=call("execute",argv=["inspect","--delivery","knob.blend","--spec","checks.json"])["model_results"]
             assert saved["verified"] and inspected["passed"] and inspected["model_sha256"]==saved["sha256"]
+            menu = call("search", capabilities=True, category="topology", input="blend", verbose=True)
+            assert menu["entries"][0]["tool"] == "inspect --delivery"
+            call("plan", fail=True, checks=[{"category":"delivery", "extra":1}])
+            call("plan", fail=True, checks=[{"category":"topology", "region":False}])
+            categories = ["surface_quality","dimensional_accuracy","topology","deformation","delivery"]
+            intent = {"checks":[{"category":k} for k in categories], "inputs":["input.blend","spec.json"]}
+            assert len(call("plan", preview=True, intent=intent)["entries"]) == 5
+            planned = call("plan", task="qa", **intent)
+            assert [r["category"] for r in planned["current_items"]] == categories
+            selection = ["F2","F3","F5"]
+            receipt = call("execute", task="qa", items=selection, summary=True, output="proof.json",
+                           argv=["inspect","--delivery","knob.blend","--spec","checks.json","--next"])
+            assert receipt["exit_code"] == 0 and receipt["model_results"]["summary"]["items"]
+            assert all(r["eligible"] for r in receipt["bindings"]), receipt["bindings"]
+            assert call("execute", argv=receipt["report_argv"])["model_results"]["level"] == "detail"
+            point = call("execute", argv=["report",receipt["full_result"],"--level","raw",
+                                         "--pointer","/dimensions/height/target_mm"])
+            assert point["model_results"]["data"] == 34
+            call("review", task="qa", item="F1", state="已复测", note="无独立曲面报告", evidence=["proof.json"], fail=True)
+            for fid in selection:
+                call("review", task="qa", item=fid, state="已复测", note="仅限冷开规格", evidence=["proof.json"])
+            rows = call("status", task="qa")["item_name"]
+            assert {r["id"] for r in rows if r["model_status"]=="已复测"} == set(selection)
+            (work/"checks.json").write_text("{}", encoding="utf-8")
+            rows = call("status", task="qa")["item_name"]
+            assert {r["id"] for r in rows if r["model_status"]=="需复核"} == set(selection)
+            large = call("execute", argv=["help","--capabilities","--limit","100","--verbose"])
+            assert large["model_results"]["truncated"] and (work / large["full_result"]).is_file()
+            assert len(json.loads((work / large["full_result"]).read_bytes())["entries"]) >= 90
+            if env.get("MORPHEION_AGENTKIT_LOG") != "0":
+                assert call("execute", argv=["audit","--sessions"])["model_results"]["sessions"]
             other = root/"第二个工程"
             other.mkdir()
             assert call("status",workspace=str(other))["task_exists"] is False

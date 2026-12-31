@@ -6,9 +6,21 @@ from command_catalog import COMMANDS
 from tool_index import MODES, TOOLS, spec_for, template
 
 LABELS = {label: op for op, label in COMMANDS.items()}
+# The same labels and templates serve search, free-text planning and structured checks.
+USES = {spec_for(k).use: k for k in (*TOOLS, *MODES)}
+CATEGORY_LABELS = dict(曲面质量="surface_quality", 尺寸精度="dimensional_accuracy",
+                       拓扑完整性="topology", 运动变形="deformation", 交付检查="delivery")
+PROTECTION = (("轮廓", "preserve_silhouette"), ("UV", "preserve_uv"), ("权重", "preserve_weights"))
+
 # Specific modes have different input contracts even within the same command.
 RANKING = r"候选.{0,16}(?:排序|排名|预筛|排队)|(?:排序|预筛).{0,8}候选"
 SIGNALS = (
+    ("sections", r"(?:肩部|肩峰|关节|肘部|膝部).{0,5}(?:尖角|台阶|突折)"),
+    ("protect", r"未回位|未复位|不能回位|归零残差|恢复.{0,8}残留"),
+    ("outline", r"轮廓.{0,6}(?:偏差|误差|偏离)"),
+    ("inspect --delivery", r"尺寸(?:精度|偏差|误差|验收)|冷开.{0,12}(?:依赖|工程|尺寸)|交付.{0,10}(?:检查|冷开|验收)"),
+    ("detail", r"曲面.{0,4}(?:起皱|凹凸|折痕)"),
+    ("ratios", r"截面.{0,5}比例|比例.{0,5}标高"),
     ("preview --rank", RANKING),
     ("detail --chord", r"径向弦高|多方向弦高|弦高试修"),
     ("detail --surface", r"曲面试形|参考面试修|按参考面修"),
@@ -82,7 +94,27 @@ def exact(term):
     name = term.strip().lower()
     if name in MODES or name in TOOLS:
         return name
-    return LABELS.get(name)
+    return LABELS.get(name) or USES.get(term.strip())
+
+
+def named_tool(term):
+    """Recognize an explicit, whitespace-delimited catalog ID within a description."""
+    from interface import TOPICS
+    lower = " ".join(term.lower().split())
+    if NEGATED.search(lower) or re.search(r"\b(?:not|avoid|skip|without|never|no)\b", lower):
+        return None
+    if lower in TOOLS or lower in MODES:
+        return lower
+    # Do not lift a verb from a path or a free-form English sentence.
+    if not re.search(r"[一-鿿]", lower):
+        return None
+    padded = f" {lower} "
+    modes = [k for k in MODES if f" {k} " in padded]
+    ids = {k for k in lower.split() if k in TOOLS or k in TOPICS}
+    if modes:
+        longest = max(modes, key=len)
+        return longest if all(k in longest.split() for k in ids) else None
+    return next(iter(ids)) if len(ids) == 1 else None
 
 
 def indexed(key):
@@ -131,6 +163,22 @@ def expand(text, single):
         initial = single(clean)
     candidates = {}
     unknown = []
+    guards = []
+    explicit = {}
+    from intent_plan import GOALS, GUARDS
+    for num, part in active:
+        if re.search("保护|保持|保留|锁定", part):
+            for label, code in PROTECTION:
+                if label in part.upper() and code not in guards:
+                    guards.append(code)
+        hint = named_tool(part)
+        if hint and hint != part.lower():
+            topic = single(TOPICS[hint]) if hint in TOPICS and hint not in TOOLS else None
+            key = primary_key(topic) if topic else hint
+            if key:
+                explicit[num] = (key, topic or indexed(key))
+    if len(active) == 1 and explicit:
+        initial = next(iter(explicit.values()))[1]
 
     def add(key, detail=None, origin=None):
         if key:
@@ -147,11 +195,22 @@ def expand(text, single):
             return None
         return key
 
+    # The single-topic parser may have picked an unrelated fallback across
+    # categories. Keep only the requested clauses on a typed checklist.
+    if all(part in CATEGORY_LABELS and not exact(part) for _, part in active):
+        base = None
     base = relevant(base)
     add(base, initial)
     if ranking:
         add("preview --rank")
     for num, part in active:
+        if num in explicit:
+            name, detail = explicit[num]
+            add(name, detail, num)
+            continue
+        if part in CATEGORY_LABELS and not exact(part):
+            add(GOALS[CATEGORY_LABELS[part]].routes[0], origin=num)
+            continue
         row = initial if len(active) == 1 else single(TOPICS.get(part.lower(), part))
         key = relevant(primary_key(row))
         named = exact(part)
@@ -160,6 +219,8 @@ def expand(text, single):
             signals.append("preview --rank")
         if "画线" in part or "绘制" in part:
             signals = [k for k in signals if k != "protect"]
+        if guards and re.search("保护|保持|保留|锁定", part) and any(t in part.upper() for t,_ in PROTECTION):
+            signals.append("protect")
         if named and (not key or part in LABELS and key != named):
             add(named, origin=num)
         if key:
@@ -199,6 +260,12 @@ def expand(text, single):
             task["子句"] = candidates[key][1]
         tasks.append(task)
     result.update(首选工具=first.split()[0], 待查=tasks)
+    if guards:
+        result["约束"] = [{"requirement": code, "review_hint": GUARDS[code]} for code in guards]
+    if len(active) == 1 and explicit:
+        result["selection_reason"] = "explicit"
+        if first == "project":
+            result["alternatives"] = ["export", "inspect --delivery"]
     if unknown:
         result["未识别子句"] = unknown
     if len(tasks) > 1:

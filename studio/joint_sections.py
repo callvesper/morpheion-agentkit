@@ -286,6 +286,9 @@ def read(cfg, folder):
                 名=s["名"],
                 摘要=source,
                 时刻=time,
+                # Reject duplicated geometry under two pose names. A rigid
+                # transform may still be distinct, so this is only coverage.
+                has_distinct_frames=any(not np.array_equal(frame, v[0]) for frame in v[1:]),
                 原首段mm=length,
                 倍率=scale,
                 点数=v.shape[1],

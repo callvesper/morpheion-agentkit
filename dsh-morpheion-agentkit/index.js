@@ -12,18 +12,43 @@ const array = description => ({ type: 'array', items: { type: 'string' }, descri
 const task = string('本工作区任务 ID。默认按会话隔离，跨会话可传回原 ID。')
 const item = string('待查项 ID，如 F1。提供时绑定到已有任务。')
 const verbose = flag('展开配方或证据。长结果会返回完整文件路径。')
+const object = (properties, required = []) => ({type:'object', properties, required, additionalProperties:false})
+const label = description => ({type:'string', minLength:1, maxLength:160, description})
+const labels = description => ({type:'array', maxItems:64, items:label('单个名称或 ID'), description})
+const category = {type:'string', enum:['surface_quality','dimensional_accuracy','topology','deformation','delivery']}
+const region = label('目标区域。')
+const tool = label('指定已登记的工具或专项，如 inspect --delivery。')
+const intent = {
+  checks: {type:'array', minItems:1, maxItems:32,
+    items:object({category, region, tool}, ['category']),
+    description:'逐项指定检查类别、可选区域和工具。一次可建立 1–32 项。'},
+  goal: label('目标类别或描述。'), region, tool,
+  constraints: labels('保护约束，如 preserve_uv、preserve_weights。'),
+  symptoms: labels('症状，如 sharp_transition、volume_loss。'),
+  poses: labels('需要检查的姿势。'),
+  inputs: labels('已有输入角色名，具体值见能力目录。'),
+}
+
 const tools = {
   plan: ['按一个或多个造型问题生成待查清单。相同任务追加去重，不会重置旧结论。', {
-    query: string('用逗号分开的部位、姿态、症状或主题。'),
+    query: string('用逗号分开的部位、姿态、症状或主题。提供 checks 或 intent 时可省略。'),
+    ...intent,
+    intent: {...object(intent), description:'完整结构化意图，与顶层同名字段二选一。建项须给 checks，单独指定工具或症状可用 preview。'},
     task, baseline: string('可选，工作区内显式基线文件。变更基线请另起任务。'),
     preview: flag('只看方案，不写清单。'),
-  }, ['query']],
+  }],
   search: ['查询造型台命令、输入模板、侧栏或验证方法。留空取短目录。', {
     query: string('中文症状、英文命令、工作台或子模式。'),
     help: flag('对单个命令取详细用法，例 mesh、preview、plan。'), verbose,
+    capabilities: flag('列出能力目录，按检查类别、工具、工作台、输入筛选。'),
+    category, tool, group: label('工作台 ID。'), input: label('输入角色名或扩展名。'),
+    limit: {type:'integer', minimum:1, maximum:100, description:'每页条数，1–100。'},
+    offset: {type:'integer', minimum:0, description:'结果偏移，第一页从 0 开始。'},
   }],
   execute: ['在会话工作目录运行造型台 CLI，含 Blender 求值。遵循授权，优先副本。返回码 2 表示拦截。', {
     argv: array('CLI 参数，首项为英文命令，如 ["loft","knob.json","--validate","--next"]。不含 shell 或 cli 前缀。'),
+    items: {...array('关联多项结构化检查，填写不同的待查项 ID。与 item 二选一。'), minItems:1, maxItems:32, uniqueItems:true},
+    summary: flag('只返回摘要，保留完整报告供后续查阅。'),
     task, item, stdin: string('仅在参数使用 - 时提供的标准输入文本。'),
     output: string('将 stdout 原样保存在工作区内的新文件，如 knob.json。已有文件拒写。'),
   }, ['argv']],
@@ -42,6 +67,65 @@ const tools = {
     logs: flag('附加本工作区近两日工具使用汇总。'),
     page: {type:'integer',description:'清单页码，从 1 开始。'},
   }],
+}
+
+// Validate the same nested contract exported to Codex before invoking bash.
+// Copy only JSON values that passed validation, including each array element.
+function validate(value, spec, path) {
+  const invalid = () => { throw Error('参数无效 ' + path) }
+  if (spec.type === 'object') {
+    if (!value || typeof value !== 'object' || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) invalid()
+    for (const key of spec.required) if (!Object.hasOwn(value, key)) throw Error('缺少 ' + path + '.' + key)
+    const out = Object.create(null)
+    for (const key of Reflect.ownKeys(value)) {
+      const field = Object.getOwnPropertyDescriptor(value, key)
+      if (typeof key !== 'string' || !field?.enumerable || !Object.hasOwn(field, 'value') ||
+          !Object.hasOwn(spec.properties, key)) invalid()
+      out[key] = validate(field.value, spec.properties[key], path + '.' + key)
+    }
+    return out
+  }
+  if (spec.type === 'array') {
+    if (!Array.isArray(value) || value.length < spec.minItems || value.length > spec.maxItems ||
+        Reflect.ownKeys(value).length !== value.length + 1) invalid()
+    const out = []
+    for (let i = 0; i < value.length; ++i) {
+      const field = Object.getOwnPropertyDescriptor(value, i)
+      if (!field?.enumerable || !Object.hasOwn(field, 'value')) invalid()
+      out.push(validate(field.value, spec.items, path + '[' + i + ']'))
+    }
+    if (spec.uniqueItems && new Set(out).size !== out.length) invalid()
+    return out
+  }
+  if (spec.type === 'integer') {
+    if (!Number.isSafeInteger(value) || value < spec.minimum || value > spec.maximum) invalid()
+  } else if (spec.type === 'string') {
+    if (typeof value !== 'string' || value.includes('\0')) invalid()
+    if (spec.maxLength && (value !== value.trim() || !value || [...value].length > spec.maxLength ||
+        /[\p{C}\p{Z}]/u.test(value.replaceAll(' ', '')))) invalid()
+  } else if (spec.type !== 'boolean' || typeof value !== 'boolean') invalid()
+  if (spec.enum && !spec.enum.includes(value)) invalid()
+  return value
+}
+
+function validateMode(action, args) {
+  if (action === 'execute' && args.item !== undefined && args.items !== undefined) {
+    throw Error('item 与 items 二选一')
+  }
+  if (action !== 'plan') return
+  const structured = Object.keys(intent).some(key => Object.hasOwn(args, key))
+  if (args.intent && structured) throw Error('intent 与顶层意图字段二选一')
+  if (!args.intent && !structured) {
+    if (!args.query?.trim()) throw Error('需要 query、checks 或 intent')
+    return
+  }
+  const plan = args.intent ?? args
+  if (!plan.checks && !(args.preview && (plan.goal || plan.tool || plan.symptoms?.length))) {
+    throw Error('结构化建项需要 checks，单独查询目标、工具或症状请使用 preview')
+  }
+  if (plan.tool && (plan.checks?.length > 1 || plan.checks?.[0].tool)) {
+    throw Error('多项检查请逐项指定工具，不要重复指定 tool')
+  }
 }
 
 function quote(s) {
@@ -78,20 +162,15 @@ async function dispatch(ctx, action, args, exec) {
 
 export function apply(ctx) {
   for (const [action, [description, properties, required = []]] of Object.entries(tools)) {
+    const parameters = object(properties, required)
     ctx.tools.register({
       name: 'morpheion_agentkit_' + action, description,
-      parameters: {type:'object', properties, required, additionalProperties:false},
+      parameters,
       output: {schema:{type:'string'}, render: (_, text) => [{type:'text', text}]},
       async execute(args, exec) {
-        if (!args || Array.isArray(args) || typeof args !== 'object') throw Error('需要参数对象')
-        for (const key of required) if (!Object.hasOwn(args, key)) throw Error('缺少 ' + key)
-        for (const [k,v] of Object.entries(args)) {
-          const s = Object.hasOwn(properties,k) && properties[k]
-          if (!s || !(s.type === 'array' ? Array.isArray(v) && v.every(x=>typeof x==='string') :
-            s.type === 'integer' ? Number.isSafeInteger(v) : typeof v === s.type)
-            || (s.enum && !s.enum.includes(v))) throw Error('参数无效 ' + k)
-        }
-        return dispatch(ctx, action, args, exec)
+        const validated = validate(args, parameters, action)
+        validateMode(action, validated)
+        return dispatch(ctx, action, validated, exec)
       },
     })
   }

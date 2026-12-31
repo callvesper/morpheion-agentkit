@@ -57,6 +57,8 @@ flowchart TD
 
 只有问题描述时，可以用 `plan` 查找首轮检查方法。已有测量报告时，用 `plan --report` [根据实测结果选择下一步](studio/diagnosis.md)。支持 `--next` 的命令也可以在测量后直接给出建议。建议不会自动执行。
 
+尺寸、拓扑和外部依赖可以共用一次工程冷开。用[结构化规划](studio/intent_plan.md)列出检查项，再按[实测证据](studio/task_evidence.md)分别复核。需要追查某项读数时，直接[展开或比较原报告](studio/report_view.md)。[调用日志](studio/audit.md)可用于核对重复请求、后台复用和等待时间。
+
 ## 案例展示
 
 ### 绑骨后的膝关节 · 多姿势形变检查

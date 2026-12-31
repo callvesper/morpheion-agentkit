@@ -16,6 +16,14 @@
 
 MCP 进程使用本机用户权限，工作目录参数不提供文件隔离。只处理可信输入，留意命令读写路径。工具包不含任何角色、历史任务或 Blender 程序。启动时由 Codex 提供已启用插件的本地来源，校验文件摘要后加载。请保留解压目录。原仓库自带的 morpheion-agentkit-modeling 技能独立存在。
 
+### 一次测量，分别复核
+
+用 `morpheion_agentkit_search` 传 `{"capabilities":true,"category":"topology","input":"blend"}` 找可用入口。用 `morpheion_agentkit_plan` 传 `{"task":"qa","checks":[{"category":"dimensional_accuracy"},{"category":"topology"}]}`。按返回的编号，在 `morpheion_agentkit_execute` 传同一 `task`、`items` 和 `argv`。Codex 调用还要逐次提供 `workspace`。
+
+工程检查可用 `["inspect","--delivery","model.blend","--spec","checks.json","--next"]`。逐项核对 `bindings` 中的 `eligible` 和 `missing_evidence`，确认后逐项 `review`。规格只写高度时，拓扑仍缺证据。用 `summary: true` 取摘要，按 `full_result` 取完整回执或把 `report_argv` 传回执行工具分页。超长清单可从 `envelope_file` 或 `full_result` 取回。
+
+执行 `["audit","--sessions"]` 查看工作区内的命令记录，`["audit","--session","latest","--bottlenecks"]` 查最近一组。记录在 `.work/morpheion-agentkit-dsh/.activity/`，默认按宿主会话分组，跨会话恢复同一任务也会单独计数。可设 `MORPHEION_AGENTKIT_LOG=0` 关闭。预览不写清单或日志。
+
 ## 移动或升级
 
 先关闭相关会话，已安装时执行 `codex plugin remove morpheion-agentkit@morpheion-agentkit-local`，再用 `codex plugin marketplace remove morpheion-agentkit-local` 取消原登记。移到任意新目录后重新运行包内 register.py，再按需安装。旧版快捷方式若带项目路径，请先移走旧快捷方式。工作区任务与插件目录相互独立。

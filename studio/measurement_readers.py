@@ -1,6 +1,9 @@
 """Translate tool reports into typed observations. Ignore narrative advice and object labels."""
 
+import re
+
 from diagnosis import numeric
+from morpheion_core import json_io
 from morpheion_core.core import check
 
 
@@ -26,6 +29,123 @@ def selected(rows, key, sample):
     chosen = [r for r in available if r[key] == sample]
     check(len(chosen) == 1, "样本名不存在或不唯一")
     return chosen
+
+
+def _delivery_dimension(key, row, e):
+    from delivery_check import AXES
+
+    band = bool(re.fullmatch(r"[a-z][a-z0-9_]{0,60}_diameter", key))
+    check(key in AXES or band, "未知交付尺寸")
+    row = {} if row is None else row
+    check(type(row) is dict, "交付尺寸应为读数对象")
+    # The native diameter's actual_mm is an alias of the radial value, not a
+    # substitute for the two independent spans. Recompute from the three samples.
+    fields = ("span_x_mm", "span_y_mm", "radial_diameter_mm") if band else ("actual_mm",)
+    required = ("target_mm", "tolerance_mm", *fields) + (("z_mm",) if band else ())
+    absent = [name for name in required if row.get(name) is None]
+    if absent:
+        e.add("delivery_missing", 指标=key, missing_fields=absent)
+        return
+    target, tolerance = value(row["target_mm"]), value(row["tolerance_mm"])
+    check(0 <= tolerance < target <= 1e12, "交付目标或容差无效")
+    samples = {name: value(row[name]) for name in fields}
+    check(min(samples.values()) >= 0, "交付尺寸应为非负读数")
+    fact = dict(指标=key, target_mm=target, 容差mm=tolerance, **samples)
+    if band:
+        z = row["z_mm"]
+        check(type(z) is list and len(z) == 2 and 0 <= value(z[0]) <= value(z[1]) <= 1e12,
+              "直径测量高度带无效")
+        fact["z_mm"] = z
+    worst = max(fields, key=lambda name: abs(samples[name] - target))
+    delta = samples[worst] - target
+    fact.update(reading=worst, delta_mm=delta, max_error_mm=abs(delta))
+    e.note(**fact)
+    if abs(delta) > tolerance:
+        e.add("delivery_dimension", excess=abs(delta) - tolerance, **fact)
+
+
+def delivery(d, e):
+    """Use only the cold-open report. Never open an embedded path or trust a pass flag."""
+    from delivery_check import COUNTS
+
+    # Both the CLI and plan --report decode wire aliases before diagnosis.
+    if "宽高" in d or "通过" in d:
+        d = json_io.external(d)
+    if d.get("cold_open") is not True:
+        e.add("delivery_missing", 指标="cold_open")
+        return
+    issues = d["issues"]
+    check(type(issues) is list and all(type(s) is str for s in issues), "交付问题列表无效")
+    dims = d.get("dimensions", {})
+    limits, counts = d.get("geometry_maxima"), d.get("geometry")
+    check(type(dims) is dict and len(dims) <= 64, "交付尺寸列表无效")
+    check(all(v is None or type(v) is dict for v in (limits, counts)), "交付拓扑数据无效")
+    missing = set()
+    unavailable = {"MESH_NOT_FOUND", "AMBIGUOUS_OBJECT", "EMPTY_SURFACE",
+                   "PHYSICAL_UNITS_UNDEFINED", "DIMENSIONS_REQUIRE_SURFACE_VERTICES"}
+    for code in issues:
+        reason, _, key = code.partition(":")
+        if code == "AUTOEXEC_BLOCKED":
+            e.add("delivery_execution", 指标=code)
+        elif code == "EXTERNAL_DEPENDENCY":
+            continue
+        elif reason == "GEOMETRY_LIMIT" and key in (limits or {}):
+            continue  # Recompute flagged and unflagged criteria below.
+        elif reason == "DIMENSION_OUT_OF_TOLERANCE" and key in dims:
+            continue
+        elif code in unavailable:
+            missing.add(code)
+        elif reason != "MISSING_BAND" or key not in dims:
+            missing.add("unconfirmed_issue")
+
+    # Older receipts only recorded the standalone requirement on failure.
+    standalone = d.get("require_standalone", True if "EXTERNAL_DEPENDENCY" in issues else None)
+    check(standalone is None or type(standalone) is bool, "独立交付要求无效")
+    deps = {k: d.get(k) for k in ("external_paths", "linked_libraries")}
+    e.note(require_standalone=standalone, **deps)
+    for key, n in deps.items():
+        if n is None:
+            missing.add(key)
+        elif count(n) and standalone:
+            e.add("delivery_dependency", 指标=key, 实测=n, 限值=0)
+    if "EXTERNAL_DEPENDENCY" in issues and not (standalone and any(deps.values())):
+        missing.add("EXTERNAL_DEPENDENCY")
+
+    if (counts is None or limits is None) and not missing.intersection(unavailable):
+        missing.add("geometry" if counts is None else "geometry_maxima")
+    for key, limit in sorted((limits or {}).items()):
+        check(key in COUNTS, "未知交付拓扑限值")
+        actual = (counts or {}).get(key)
+        if actual is None or limit is None:
+            missing.add(key)
+            continue
+        fact = dict(指标=key, 实测=count(actual), 限值=count(limit))
+        e.note(**fact)
+        if actual > limit:
+            e.add("delivery_topology", excess=actual - limit, **fact)
+
+    if dims:
+        scale = d.get("mm_per_blender_unit")
+        if d.get("unit_system") not in ("METRIC", "IMPERIAL") or scale is None or value(scale) <= 0:
+            missing.add("PHYSICAL_UNITS_UNDEFINED")
+        loose = (counts or {}).get("loose_vertices")
+        if loose is None or count(loose):
+            missing.add("DIMENSIONS_REQUIRE_SURFACE_VERTICES")
+        if not missing.intersection(unavailable):
+            for key, row in sorted(dims.items()):
+                if "MISSING_BAND:" + key in issues:
+                    e.add("delivery_missing", 指标=key, 原因="MISSING_BAND")
+                else:
+                    _delivery_dimension(key, row, e)
+    elif ("dimensions" not in d and d.get("unit_system") in ("METRIC", "IMPERIAL")
+          and (counts or {}).get("loose_vertices") == 0 and not missing.intersection(unavailable)):
+        # A native report with usable units and surface vertices always includes
+        # this container, even for a geometry-only specification.
+        missing.add("dimensions")
+    elif not limits and not missing:
+        missing.add("criteria")
+    for name in sorted(missing):
+        e.add("delivery_missing", 指标=name)
 
 
 def outline(d, e):
@@ -536,6 +656,7 @@ def rank(d, e, sample):
 
 # Exact schema signatures, not substring matches on the user's text. Reject ambiguity.
 READERS = [
+    ("delivery", {"cold_open", "issues"}, delivery),
     ("loft", {"部件", "部件间", "提示", "回位", "装饰对象"}, loft),
     ("rank", {"配方摘要", "预筛", "任务", "统计"}, rank),
     ("protect-capture", {"复原最大误差", "目标点数", "姿势数"}, capture),

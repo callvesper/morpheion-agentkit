@@ -40,14 +40,22 @@ realpath dsh-morpheion-agentkit-0.0.1.tgz
 
 | 工具 | 用法 |
 |---|---|
-| `morpheion_agentkit_plan` | 给 `query`，可给 `task`、`baseline`。多个症状用逗号分开。重复同一句时按入口和子句去重，换说法会追加。仅讨论用 `preview: true` |
+| `morpheion_agentkit_plan` | 给 `query` 或结构化 `checks`，可给 `task`、`baseline`。多个症状用逗号分开。重复同一句时按入口和子句去重，换说法会追加。仅讨论用 `preview: true` |
 | `morpheion_agentkit_search` | 留空取索引，`query` 查关键词或专项。单个命令可加 `help: true`，大配方加 `verbose: true` |
-| `morpheion_agentkit_execute` | `argv` 逐项给座舱命令和参数，路径相对于会话当前目录。可用 `stdin` 配合 `-`，`output` 保存原始标准输出到新文件。关联复测须带 `item`，命名任务同时给 `task` |
+| `morpheion_agentkit_execute` | `argv` 逐项给座舱命令和参数，路径相对于会话当前目录。可用 `stdin` 配合 `-`，`output` 保存原始标准输出到新文件。关联复测带 `item` 或结构化清单的 `items`，命名任务同时给 `task` |
 | `morpheion_agentkit_diagnose` | `reports` 给工作区内的一份或多份报告文件，或 `measurements` 给通用量测 JSON 字符串。选样用 `sample` |
 | `morpheion_agentkit_review` | 给 `item`、`note`、`state`。状态可选待查、已复测、未通过、未覆盖、不适用。已复测还需关联执行成功和 `evidence` 文件列表。记录仍需人工判断是否足够 |
 | `morpheion_agentkit_status` | 指定 `task` 恢复，`recent: true` 列最近十项任务，`page` 每页六项，`logs: true` 附工作区工具活动。核对登记的基线和证据文件摘要 |
 
 长输出通过「完整结果」路径回读。退出码 2 表示造型台拦截。工具试片、仅排序预筛、其它入口及单独复诊不能覆盖本项拦截。「已复测」只表示操作者按证据记录了复查，不能推断模型通过审美验收、整套动作安全或允许合回。命令和文件指纹无法自动辨认每一份外部输入是否来自试片。清单不会自动修改角色工程。
+
+### 一次测量，分别复核
+
+用 `morpheion_agentkit_search` 传 `{"capabilities":true,"category":"topology","input":"blend"}` 找可用入口。用 `morpheion_agentkit_plan` 传 `{"task":"qa","checks":[{"category":"dimensional_accuracy"},{"category":"topology"}]}`。按返回的编号，在 `morpheion_agentkit_execute` 传同一 `task`、`items` 和 `argv`。Codex 调用还要逐次提供 `workspace`。
+
+工程检查可用 `["inspect","--delivery","model.blend","--spec","checks.json","--next"]`。逐项核对 `bindings` 中的 `eligible` 和 `missing_evidence`，确认后逐项 `review`。规格只写高度时，拓扑仍缺证据。用 `summary: true` 取摘要，按 `full_result` 取完整回执或把 `report_argv` 传回执行工具分页。超长清单可从 `envelope_file` 或 `full_result` 取回。
+
+执行 `["audit","--sessions"]` 查看工作区内的命令记录，`["audit","--session","latest","--bottlenecks"]` 查最近一组。记录在 `.work/morpheion-agentkit-dsh/.activity/`，默认按宿主会话分组，跨会话恢复同一任务也会单独计数。可设 `MORPHEION_AGENTKIT_LOG=0` 关闭。预览不写清单或日志。
 
 ## 从源码制作发行包
 

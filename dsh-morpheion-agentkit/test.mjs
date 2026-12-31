@@ -134,6 +134,38 @@ try {
   const checked=await resume('morpheion_agentkit_execute',{argv:['inspect','--delivery','model.blend','--spec','spec.json']})
   assert.equal(checked.model_results.model_sha256,saved.model_results.sha256)
   assert.equal(checked.model_results.passed,true)
+  const checks=['surface_quality','dimensional_accuracy','topology','deformation','delivery'].map(category=>({category}))
+  const qa={task:'qa'}
+  const menu=await resume('morpheion_agentkit_search',{capabilities:true,category:'delivery',input:'blend',limit:1})
+  assert.equal(menu.entries[0].tool,'inspect --delivery')
+  await assert.rejects(resume('morpheion_agentkit_plan',{checks:[{category:'delivery',extra:true}]}))
+  await assert.rejects(resume('morpheion_agentkit_plan',{checks:[{category:'topology',region:false}]}))
+  const fresh=await call('morpheion_agentkit_plan',{...qa,intent:{checks,inputs:['input.blend','spec.json']}})
+  assert.deepEqual(fresh.current_items.map(r=>r.category),checks.map(r=>r.category))
+  const items=['F2','F3','F5']
+  const criteria=['inspect','--delivery','model.blend','--spec','spec.json','--next']
+  const part=await resume('morpheion_agentkit_execute',{...qa,items,argv:criteria})
+  assert.deepEqual(part.bindings.map(r=>r.eligible),[true,false,false])
+  await assert.rejects(resume('morpheion_agentkit_review',{...qa,item:'F3',state:'已复测',
+    evidence:[part.full_result],note:'没有拓扑限值'}),/证据/)
+  await writeFile('spec.json',JSON.stringify({unit:'mm',dimensions:{height:{target:14,tolerance:.01}},
+    geometry:{boundary_edges:0,non_manifold_edges:0,self_intersections:0,loose_vertices:0},require_standalone:true}))
+  const full=await resume('morpheion_agentkit_execute',{...qa,items,argv:criteria,summary:true,output:'proof.json'})
+  assert.ok(full.model_results.summary.items.length>0 && full.bindings.every(r=>r.eligible))
+  const point=await resume('morpheion_agentkit_execute',{argv:['report',full.full_result,'--level','raw',
+    '--pointer','/dimensions/height/target_mm']})
+  assert.equal(point.model_results.data,14)
+  for(const id of items){
+    await call('morpheion_agentkit_review',{...qa,item:id,state:'已复测',note:'仅核对冷开规格',evidence:['proof.json']})
+  }
+  const states=async state=>(await resume('morpheion_agentkit_status',qa)).item_name.filter(r=>r.model_status===state).map(r=>r.id)
+  assert.deepEqual(await states('已复测'),items)
+  await writeFile('spec.json','{}')
+  assert.deepEqual(await states('需复核'),items)
+  if(process.env.MORPHEION_AGENTKIT_LOG!=='0'){
+    const audits=await resume('morpheion_agentkit_execute',{argv:['audit','--sessions']})
+    assert.ok(audits.model_results.sessions.length>=2)
+  }
   await resume('morpheion_agentkit_execute',{argv:['stop']})
   await writeFile('mesh.json','{}')
   assert.equal((await resume('morpheion_agentkit_status',{task})).item_name[2].model_status,'需复核')

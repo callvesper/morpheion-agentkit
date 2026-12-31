@@ -6,6 +6,8 @@
 
 先用 `./cli help --index` 找工具。按症状查 `./cli plan "袖口穿手，皮肤有黑线"`，分别核对「待查」和「未识别子句」。从「实模入口」换入自己的数据。详见[分流、复查和六个侧栏标签](discovery.md)。
 
+检查目标明确时，用 [plan --intent](intent_plan.md) 按类别和已有输入找首测入口。DSH 与 Codex 支持[一次测量关联多项](task_evidence.md)。读已有结果用 [report](report_view.md)，按会话复盘用 [audit](audit.md)。
+
 已有测量先看[按实测结果选工具](diagnosis.md)。`./cli plan --report report.json` 复用现有证据，按命令帮助列出的测量模式加 `--next` 直接返回诊断。文字查询用于选择首测方法。
 
 用 `./cli plan local-fit` 查看[实模试修、代理回传、按区续测和自动日志](local_fit.md)。`./cli status --log --days 2` 汇总近两天调用和试修结果。

@@ -40,6 +40,8 @@ Linux 下，`help`、`plan`、`inspect --delivery --example` 不启动 Blender�
 
 [结构化诊断](diagnosis.md) 优先读取已有的测量报告。用 `./cli plan --report report.json`，也可在测量命令末尾加 `--next`。其它系统用 `./cli plan --schema` 查通用量尺和数据单位。缺测与越界分列。未取样时用文字查询首测方法，取得数据后重新诊断。
 
+无实测时可按[检查类别与已有输入](intent_plan.md)筛选能力。DSH 和 Codex 的[逐项复核](task_evidence.md)共用实测回执，已保存结果可[分层读取](report_view.md)。[按会话复盘](audit.md)将宿主等待与命令执行分开统计。
+
 ## 实模试修
 
 给定三角网格和局部中心时，用 [preview --rank](rank.md) 在原网做保护和目标预筛。可选数值权重调整复验次序。加 `--validate` 用临时形态键验证当前姿势，加 `--visual` 分别查看提案和回读结果。用 `./cli plan surface-rank` 查看步骤。
@@ -89,4 +91,4 @@ python3 -B interface_test.py
 ./cli stop
 ```
 
-Python 需带 NumPy。上述命令只用独立试片。目录共 80 项，46 个自测名含 1 个共享用例，58 个复验名。独立检查不代表全部桌面交互、连续碰撞或人物观感通过。
+Python 需带 NumPy。上述命令只用独立试片。目录共 82 项，46 个自测名含 1 个共享用例，58 个复验名。独立检查不代表全部桌面交互、连续碰撞或人物观感通过。

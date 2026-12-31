@@ -15,11 +15,13 @@ description: 在本仓库用造型台 morpheion-agentkit 和 Blender 从参考�
 
 ## 实模修形与复盘
 
+- 已知类别时先用 `help --capabilities --category topology` 等查输入，按[结构化意图](../../../studio/intent_plan.md)规划。DSH 和 Codex 可直接向规划工具传 `checks`，同一工程、同一规格用 `items` [一次关联多项](../../../studio/task_evidence.md)。检查 `missing_evidence`，只补缺项，复核时逐项引用回执。
+- 已有长报告先用 [report](../../../studio/report_view.md) 读摘要和关键指针，需要明细再分页。保留原始回执，摘要不能代替证据。
 - 多个问题放在一起查 `plan`，用逗号分开部位与症状。先看「实模入口」「待查」和「未识别子句」，逐项核对用户目标，关联工具按需选。用 `help --index 关键词` 找输入模板、实件复查和侧栏位置。单项配方用 `help 命令 --verbose`。见[工具索引与侧栏](../../../studio/discovery.md)。
 - 有读数时先做[结构化诊断](../../../studio/diagnosis.md)。按帮助中列出的测量模式加 `--next`，已有报告用 `plan --report report.json`，自定义测站按 `plan --schema` 给出数值、单位、阶段和限值。不同测站或基线分组，修前反例与当前稿分样本复诊。
 - 先解决保护、运动方式与缺测，复看最高优先级依据，再选专项工具。修后同站重新判读。只有描述时按部位、姿势、症状查 `plan` 找首测方法，未匹配时查 `help --index`。自测与试片只验证工具。
 - 已有同拓扑网格和位移锚点时，用 `plan local-fit` 和 [实模试修](../../../studio/local_fit.md) 按同姿取样、分层归因、代理试形、原网保护与撤回。默认按局部规模和 `误差预算mm` 自动选代理密度。连续调整沿用输出目录加 `--resume` 做数值复验，需要三向对照页时加 `--visual`，需要工程副本时加 `--project` 独立冷开复验。用专用入口处理双轴联合应变（`plan coupled`）、布量与垂褶（`plan cloth`）、独立外壳（`plan shell`）和关节搭盖（`plan joint`）。黑线先分解光照、材质和法线。
-- 复盘先查 `./studio/cli status --log --days 2`，区分试片、实模、模块调用与重复复测。用实测读数和同机位对照判断效果。
+- 按会话[复盘](../../../studio/audit.md)用 `./studio/cli audit --session latest --bottlenecks`，按日查 `./studio/cli status --log --days 2`，区分试片、实模、模块调用与重复复测。用实测读数和同机位对照判断效果。
 
 ## 把目标拆成能编辑的形体
 

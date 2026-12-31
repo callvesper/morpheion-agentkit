@@ -33,7 +33,7 @@ GROUPS = {
         measure:量体 scan:扫截 ratios:比例 profile:侧线 benchmark:对标 body:全身对标 curves:曲线对标 hip:胯部
     """),
     "engineering": pairs("""
-        init:起稿 plan:计划 dataset:样本集 example:示例 export:交付导出 project:工程 sample:取色 material:材质 grade:调色
+        init:起稿 plan:计划 report:报告查阅 audit:运行审计 dataset:样本集 example:示例 export:交付导出 project:工程 sample:取色 material:材质 grade:调色
         edition:复调 slot:分槽 glass:透光 camera:摄影 pick:取面 rim:轮廓边 cover:遮挡 gallery:样册 burst:连拍
     """),
 }
@@ -126,7 +126,7 @@ def overview(detail):
     result = dict(
         workbenches={k: list(g) for k, g in GROUPS.items()},
         session=list(SESSION),
-        usage=["init", "help geometry", "help --index", "help plan", "plan --schema", "plan local-fit", "help diagnostics", "status --log --days 2", "test", "verify"],
+        usage=["init", "help geometry", "help --index", "help --capabilities", "help plan", "plan --schema", "plan local-fit", "help diagnostics", "status --log --days 2", "test", "verify"],
         范围="独立空场景 · 显式输入 · 毫米",
     )
     if detail:

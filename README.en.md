@@ -57,6 +57,8 @@ flowchart TD
 
 Start with `plan` to find an initial check. If you already have measurements, use `plan --report` to [choose the next tool](studio/diagnosis.md). Commands that support `--next` can return a recommendation alongside the measurements. Recommendations do not run automatically.
 
+A single cold open can check dimensions, topology and external dependencies. [Plan the checks](studio/intent_plan.md) and [review the evidence](studio/task_evidence.md) for each one separately. You can [inspect or compare saved reports](studio/report_view.md) without running Blender again, and [audit sessions](studio/audit.md) for repeated calls, worker reuse and wait times.
+
 ## Examples
 
 ### Rigged knee · Deformation across poses
