@@ -124,6 +124,10 @@ def check_tools(argv,home,work,root,env):
             assert call("diagnose",reports=["mesh.json"])["model_results"]==r["model_results"]["measurement_diagnosis"]
             call("review",item=item,state="已复测",note="旋钮样件求值与回位",evidence=["mesh.json"])
             assert call("status")["item_name"][0]["model_status"]=="已复测"
+            call("execute",argv=["inspect","--delivery","--example"],output="checks.json")
+            saved=call("execute",argv=["export","knob.json","knob.blend","--verify"])["model_results"]
+            inspected=call("execute",argv=["inspect","--delivery","knob.blend","--spec","checks.json"])["model_results"]
+            assert saved["verified"] and inspected["passed"] and inspected["model_sha256"]==saved["sha256"]
             other = root/"第二个工程"
             other.mkdir()
             assert call("status",workspace=str(other))["task_exists"] is False

@@ -1,0 +1,82 @@
+"""Publish a verified editable .blend without opening user files in the reusable worker."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+from file_lock import check_path
+from morpheion_core import json_io as json
+from morpheion_core.core import check
+from storage import ROOT, sha
+
+USAGE = "export INPUT.json|INPUT.blend OUTPUT.blend [--verify]"
+
+
+def _native(work, src, phase):
+    """Use a fresh process for each observation. Do not trust exit status alone."""
+    receipt = work / (phase + ".json")
+    env = dict(os.environ, HOME=str(work), XDG_CONFIG_HOME=str(work), TMPDIR=str(work),
+               XDG_CACHE_HOME=str(work), BLENDER_USER_CONFIG=str(work / "config"),
+               BLENDER_USER_SCRIPTS=str(work / "scripts"), PYTHONDONTWRITEBYTECODE="1")
+    argv = [env["BLENDER"], "--factory-startup", "-b", "--disable-autoexec", "-t", "4",
+            "--python-exit-code", "1", "-P", str(ROOT / "standalone_export_native.py"),
+            "--", phase, str(src), str(receipt)]
+    log = work / (phase + ".log")
+    with log.open("xb") as stream, subprocess.Popen(
+        argv, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT
+    ) as proc:
+        try:
+            proc.wait(timeout=900)
+        except subprocess.TimeoutExpired as exc:
+            proc.kill()
+            raise ValueError(f"export {phase}: Blender 超时，未发布工程") from exc
+    if proc.returncode or not receipt.is_file():
+        with log.open("rb") as stream:
+            stream.seek(max(0, log.stat().st_size - 1200))
+            tail = stream.read().decode("utf-8", errors="replace")
+        raise ValueError(f"export {phase}: Blender 未完成，退出码 {proc.returncode}。{tail}")
+    data = json.loads(receipt.read_bytes())
+    check(data["phase_name"] == phase and data["native_pid"] == proc.pid
+          and data["input_sha256"] == sha(src), "工程输入或独立进程记录不匹配")
+    return data["snapshot"]
+
+
+def command(args):
+    check(len(args) == 2 or (len(args) == 3 and args[2] == "--verify"), USAGE)
+    src, target = map(Path, args[:2])
+    for path in (src, target, target.parent):
+        check_path(path)
+    check(src.is_file() and src.suffix.lower() in (".json", ".blend"), USAGE)
+    check(target.suffix.lower() == ".blend" and target.parent.is_dir(), USAGE)
+    check(not target.exists(), "目标已存在，请使用新的 .blend 文件名")
+    src, target = src.resolve(), target.resolve()
+    source_sha = sha(src)
+    blend = src
+    worker_starts = 0
+    if src.suffix.lower() == ".json":
+        from session_client import study
+        from station import read_recipe
+
+        recipe = read_recipe(str(src))
+        result, meta = study(recipe, "样件", quiet=True)
+        if result.get("提示"):
+            return dict(verified=False, error_code="EXPORT_REVIEW_REQUIRED", issues_found=result["提示"]), 2
+        worker_starts = meta["启动次数"]
+        blend = Path(result["样件"])
+        record = json.loads(Path(result["记录"]).read_bytes())
+        check(record["配方"] == recipe and record["sha256"] == sha(blend), "样件或配方记录不匹配")
+    # Both opens use the original unit system. Never remesh or multiply stored coordinates.
+    with tempfile.TemporaryDirectory(prefix=".export-", dir=target.parent) as td:
+        work = Path(td)
+        staged = work / "project.blend"
+        before = _native(work, blend, "save")
+        check(staged.is_file() and not staged.is_symlink(), "未写入独立工程")
+        output_sha = sha(staged)
+        after = _native(work, staged, "reopen")
+        check(before == after, "冷开复验不一致，未发布工程 " +
+              ", ".join(k for k in before if before[k] != after.get(k)))
+        check(sha(src) == source_sha and sha(staged) == output_sha, "输入或待交付工程发生变化")
+        # Atomic create-if-absent. Never replace a concurrent writer's file.
+        os.link(staged, target)
+    return dict(project=str(target), source_sha256=source_sha, sha256=output_sha,
+                verified=True, worker_starts=worker_starts, cold_processes=2, 回读=after), 0

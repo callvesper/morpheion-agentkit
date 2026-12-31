@@ -24,7 +24,7 @@ USAGE = "工程 样件编号 [--特写 X Y Z 高度mm] [--明细]"
 
 
 def receipt(key):
-    check(type(key) is str and re.fullmatch(r"[0-9a-f]{14}", key), "请给动作 --样件返回的14位样件编号")
+    check(type(key) is str and re.fullmatch(r"[0-9a-f]{14}", key), "请给 motion --sample 返回的14位样件编号。放样配方或已有工程请用 export")
     folder = CACHE / "loft" / key
     status = folder / "sample.json"
     check(
@@ -38,7 +38,7 @@ def receipt(key):
         and type(record["回读"]) is list
         and 2 <= len(record["回读"]) <= 49
         and all(not p["自交"] and not p["交叉"] for p in record["回读"]),
-        "只导出已核对且无穿插的动作样件",
+        "只导出已核对且无穿插的动作样件。放样配方或已有工程请用 export",
     )
     return record
 

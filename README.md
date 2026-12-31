@@ -105,19 +105,22 @@ flowchart TD
 
 准备 Python 3.11+、NumPy 和 Blender 4.5。将 Blender 加入 PATH，或把环境变量 `BLENDER` 设为可执行文件路径。工具优先使用 Blender 随附的 Python，也可以用 `MORPHEION_AGENTKIT_PYTHON` 指定带 NumPy 的解释器。
 
-先用自带的旋钮配方生成一个可编辑的 Blender 工程。这个流程无需安装 Blender 侧栏插件。在仓库根目录运行以下命令。Windows 使用 `studio\cli.cmd`，详见 [Windows 指南](studio/windows.md)。
+先用自带的旋钮配方生成一个可编辑的 Blender 工程。这个流程无需安装 Blender 侧栏插件。在仓库根目录运行以下命令。请先确认 `knob.blend` 和 `knob-checks.json` 两个文件名未被占用。Windows 使用 `studio\cli.cmd`，详见 [Windows 指南](studio/windows.md)。
 
 ```bash
 ./studio/cli plan loft
 ./studio/cli loft studio/samples/knob.json --validate --next
-./studio/cli loft studio/samples/knob.json --sample
+./studio/cli export studio/samples/knob.json knob.blend --verify
+./studio/cli inspect --delivery --example > knob-checks.json
+./studio/cli inspect --delivery knob.blend --spec knob-checks.json
 ./studio/cli stop
 ```
 
 1. `plan loft` 列出放样前后需要检查的内容。放样是沿一组截面生成曲面。
 2. `--validate --next` 返回实际网格读数和下一步建议。对照上表，查看 `model_parts.model_loft` 下的 `model_triangles`、`evaluated_boundary_edges` 和 `self_intersections`。
-3. `--sample` 保存独立工程并重新打开检查。用 Blender 打开返回结果中 `sample_id` 指向的 `.blend` 文件。若要继续编辑，先另存到自己的项目目录。
-4. `stop` 关闭本次后台。
+3. [`export`](studio/standalone_export.md) 生成可编辑工程，另存前后分别冷开，比较网格、UV 和配方等数据。`verified` 表示导出复核通过。
+4. [`inspect --delivery`](studio/delivery_check.md) 按规格验收工程。示例要求高 34 mm、底径 20 mm，并检查拓扑和依赖。查看 `passed` 和 `issues`。换模型时应按设计修改规格。
+5. `stop` 关闭当前运行环境的放样后台。Linux 下首次求值才启动 Blender，后续命令可复用同一后台。不同 PID 命名空间独立运行。详见[运行与隔离](studio/INTEGRATION.md#后台生命周期)。
 
 <details>
 <summary>在 Linux 上复现手镯与吊坠的参数对照</summary>

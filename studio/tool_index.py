@@ -222,7 +222,8 @@ TOOLS = {
         "快渲 深度图 法线图 偏好",
     ),
     "example": Tool("独立配方示范", "knob", "仅供演练，换用明确输入"),
-    "project": Tool("导出独立工程", "SAMPLE_ID", "从副本冷开检查依赖"),
+    "export": Tool("导出放样或现有工程并冷开复验", "input.json output.blend --verify", "inspect --delivery output.blend --spec spec.json", words="样件 交付 独立工程"),
+    "project": Tool("从动作样件导出独立工程", "SAMPLE_ID", "从副本冷开检查依赖"),
     "sample": Tool("原图取色", "image.png palette.json", "核对色站和明暗差", "配色"),
     "material": Tool("材质与细纹", "recipe.json", "核对 UV、接缝和多光照", "配色"),
     "grade": Tool("材质换色", "--trial scene.blend table.json", "核对共享指派和撤回", "调色"),
@@ -242,6 +243,7 @@ TOOLS = {
 
 # Specialized inputs that cannot be substituted for the default template.
 MODES = {
+    "inspect --delivery": Tool("冷开验收工程尺寸与拓扑", "input.blend --spec spec.json", "核对实际场景单位、世界坐标、量测范围和偏差", words="交付 单位 尺寸精度"),
     "preview --fit": Tool("原网锚点试修", "job.json output-dir", "同站复测邻环、反例和归零，另查装配"),
     "preview --rank": Tool(
         "三角网格局部候选排序", "job.json output-dir", "另给法线目标和装配做 --validate，检查邻圈和归零"

@@ -203,6 +203,9 @@ def dispatch(argv, run):
         from diagnosis_cli import with_next
 
         return with_next(name, args, lambda argv: dispatch(argv, run))
+    # Delivery uses its own ASCII flags. Pass paths through unchanged.
+    if name == "export" or (name == "inspect" and args[:1] == ["--delivery"]):
+        return run([op, *args])
     if name == "example" and args:
         check(args[0] in examples() or args[0] in COMMANDS, "Use ./cli help example")
         args[0] = examples().get(args[0]) or COMMANDS.get(args[0], args[0])

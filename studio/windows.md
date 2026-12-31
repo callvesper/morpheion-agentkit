@@ -14,7 +14,7 @@
 
 ## 行为差异
 
-- Windows 使用独立 Blender 进程，每次从空场景启动。start 自检后退出，status 和 stop 不保留常驻后台。Linux 默认使用同用户本地套接字，可设置 MORPHEION_AGENTKIT_ISOLATED=1 测试按次启动。局部试修的 --resume 仍可复用合格的文件证据。
+- Windows 在每条命令首次求值时启动独立的空场景 Blender 进程。同一复合命令内复用，结束后退出。start 自检后退出，status 和 stop 不保留常驻后台。Linux 默认使用同用户本地套接字，可设置 MORPHEION_AGENTKIT_ISOLATED=1 测试按次启动。局部试修的 --resume 仍可复用合格的文件证据。
 - 使用支持文件锁和硬链接的本地文件系统，建议 NTFS。目录内的 .morpheion_core.lock 是同步标记，进程退出即释放锁，无需删除。
 - 用户提供的 C++ 编译求值仍要求 Linux 的隔离设施。dataset render 快渲和 --desktop 自动点击复验也限 Linux。verify init 仅验证 Blender 插件注册、卸载、重装和页面结构。无需 WSL 即可执行常规放样、量测、诊断、数值试修和 Blender 回读。
 - Codex 插件需运行其解压目录里的 register.py 来选择 Windows Python 命令并生成开始菜单快捷方式。DSH 宿主仍需提供 Bash 工具。请分别验证宿主能从 PATH 调用 python。插件默认不启用。

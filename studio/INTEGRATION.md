@@ -23,6 +23,19 @@
 
 关节动作先用 `./cli plan joint` 与 `./cli plan joint-cases` 查对应结构，再用 [分区验收](overlap.md) 读取同姿轨迹。用 `./cli verify overlap` 复验正例和弯管、塌陷、过平三个反例。
 
+## 后台生命周期
+
+Linux 下，`help`、`plan`、`inspect --delivery --example` 不启动 Blender。`status` 只探测当前环境。默认在首次需要场景求值时启动空场景后台，也可用 `start` 显式预热。相同安装目录、用户、运行目录、PID 与用户命名空间中的后续命令复用后台。不同沙箱若换了命名空间，会各自按需启动。跨进程的本地样件缓存仍加锁串行写入。
+
+- `status` 返回 `model_worker`。两次执行 `loft samples/knob.json --validate` 可比较 `process_id`、`launch_count` 和 `request_count`。正常冷启动后首次为 1，复用时为 0。不同沙箱的 PID 数字可能相同。
+- `stop` 仅停止当前环境可核验的后台，操作前复核对端 PID。身份不符时不发送停止或写入请求，已发出的操作不会自动重放。升级前请在旧环境先执行旧版 `stop`。新版不接管旧版的套接字。
+- 默认等待连接空闲 1800 秒后退出。启动前可用 `MORPHEION_AGENTKIT_IDLE_SECONDS` 设置秒数，0 表示不按空闲时间退出。不会中断正在求值的请求。已有会话需停止再启动以应用新设置。
+- 套接字优先放在 `XDG_RUNTIME_DIR` 的用户私有子目录。路径过长、目录缺失或只读时尝试短路径 `/tmp`，继续核验所有者和权限。若收到 `WORKER_*` 错误，检查 `error_code` 和 `recovery`。避免对其他环境的进程执行手动清理。
+- `MORPHEION_AGENTKIT_ISOLATED=1` 适用于无常驻后台的环境。每条命令首次求值时才启动私有进程，复合操作内部复用，命令结束后退出。跨命令不保留套接字。Windows 默认采用该模式。
+- [工程导出](standalone_export.md)的另存与回读、[交付验收](delivery_check.md)的冷开各用独立进程。可复用的空场景后台不会加载用户工程。`preview --fit` 的按输出目录试修后台仍由其专用状态和停止命令管理。
+
+可在 `studio/` 用带 NumPy 的 Python 执行 `python3 -B -m unittest -v worker_lifecycle_test`。实际跨命名空间验证还需要 Linux、Blender 4.5 和 bubblewrap。
+
 ## 按读数选择下一步
 
 [结构化诊断](diagnosis.md) 优先读取已有的测量报告。用 `./cli plan --report report.json`，也可在测量命令末尾加 `--next`。其它系统用 `./cli plan --schema` 查通用量尺和数据单位。缺测与越界分列。未取样时用文字查询首测方法，取得数据后重新诊断。
@@ -76,4 +89,4 @@ python3 -B interface_test.py
 ./cli stop
 ```
 
-Python 需带 NumPy。上述命令只用独立试片。目录共 79 项，46 个自测名含 1 个共享用例，58 个复验名。独立检查不代表全部桌面交互、连续碰撞或人物观感通过。
+Python 需带 NumPy。上述命令只用独立试片。目录共 80 项，46 个自测名含 1 个共享用例，58 个复验名。独立检查不代表全部桌面交互、连续碰撞或人物观感通过。

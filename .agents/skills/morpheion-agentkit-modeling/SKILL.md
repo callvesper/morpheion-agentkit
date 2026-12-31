@@ -39,16 +39,18 @@ description: 在本仓库用造型台 morpheion-agentkit 和 Blender 从参考�
 
 ## 最小示范
 
-在仓库根用一个独立旋钮演示放样。示例只写临时配方，样件由座舱输出。执行示范时用新目录，实际项目换用自己的配方。
+在仓库根用一个独立旋钮演示放样。示例在临时目录写入配方、规格和可编辑工程。执行示范时用新目录，实际项目换用自己的配方。
 
 ```bash
 work=$(mktemp -d) || exit 1
 ./studio/cli example knob > "$work/knob.json" &&
 ./studio/cli loft "$work/knob.json" --validate &&
-./studio/cli loft "$work/knob.json" --sample
+./studio/cli export "$work/knob.json" "$work/knob.blend" --verify &&
+./studio/cli inspect --delivery --example > "$work/spec.json" &&
+./studio/cli inspect --delivery "$work/knob.blend" --spec "$work/spec.json"
 ```
 
-截面每行是高度、全宽、全深。例件高 34 mm，最大直径 26 mm。练习时只改握持段，比较侧面收束，检查底座和总高是否保持。读取返回的「样件」路径，交付时将所需文件放到指定项目，避免只留下缓存短码。
+截面每行是高度、全宽、全深。例件高 34 mm，最大直径 26 mm。练习时只改握持段，比较侧面收束，检查底座和总高是否保持。放样的 --sample 返回库样件，正式工程用 export。按目标调整规格，核对实际场景单位、尺寸和拓扑。导出一致与尺寸达标分别看 verified 和 passed。
 
 ## 验证与撤回
 

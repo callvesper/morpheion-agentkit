@@ -50,7 +50,9 @@ def adapt_skill(src):
 ```json
 {"argv":["example","knob"],"output":"knob.json"}
 {"argv":["loft","knob.json","--validate","--next"]}
-{"argv":["loft","knob.json","--sample"]}
+{"argv":["export","knob.json","knob.blend","--verify"]}
+{"argv":["inspect","--delivery","--example"],"output":"checks.json"}
+{"argv":["inspect","--delivery","knob.blend","--spec","checks.json"]}
 ```
 
 """ + text[tail:]

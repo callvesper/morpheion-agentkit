@@ -61,6 +61,12 @@ def runtime():
     return folder / "cli"
 
 
+class CommandFailure(ValueError):
+    def __init__(self, data):
+        super().__init__(data["错误"])
+        self.report = data
+
+
 def command(argv, stdin=None, *, worker=False):
     check(argv and all(isinstance(x, str) and "\0" not in x for x in argv), "请逐项给出命令与参数")
     env = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1"}
@@ -77,6 +83,8 @@ def command(argv, stdin=None, *, worker=False):
         data = json.loads(p.stdout)
     except ValueError:
         data = p.stdout or p.stderr[-600:]
+    if p.returncode == 1 and isinstance(data, dict) and data.get("error_code") and "错误" in data:
+        raise CommandFailure(data)
     check(p.returncode in (0, 2), "造型台命令失败 " + str(data)[:700])
     return p.returncode, data, p.stdout
 
@@ -409,6 +417,9 @@ if __name__ == "__main__":
     os.umask(0o077)
     try:
         print(dump(main(sys.argv[1], sys.argv[2], json.loads(sys.stdin.read(48001) if sys.argv[3] == "-" else sys.argv[3]))))
+    except CommandFailure as exc:
+        print(dump(exc.report))
+        sys.exit(1)
     except (ValueError, OSError, TypeError, KeyError, IndexError) as exc:
         print(dump({"错误": str(exc)[:800]}))
         sys.exit(1)

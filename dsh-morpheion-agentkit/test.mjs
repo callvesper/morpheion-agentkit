@@ -122,6 +122,19 @@ try {
   const resume=await open('morpheion-agentkit')
   assert.deepEqual((await resume('morpheion_agentkit_status',{task})).model_unresolved,['F1','F2'])
   assert.deepEqual((await resume('morpheion_agentkit_status',{recent:true})).recent_tasks,[task,'guard'])
+  // Exercise real evaluation after a second DSH session opens the same workspace.
+  for (const op of ['adaptive','series']) {
+    const result=await resume('morpheion_agentkit_execute',{argv:[op,'--example','--validate'],output:op+'.json'})
+    assert.equal(result.exit_code,0)
+    assert.equal(JSON.parse(await readFile(op+'.json','utf8')).model_reset,true)
+  }
+  const saved=await resume('morpheion_agentkit_execute',{argv:['export','knob.json','model.blend','--verify']})
+  assert.ok(saved.model_results.verified)
+  await writeFile('spec.json',JSON.stringify({unit:'mm',dimensions:{height:{target:14,tolerance:.01}}}))
+  const checked=await resume('morpheion_agentkit_execute',{argv:['inspect','--delivery','model.blend','--spec','spec.json']})
+  assert.equal(checked.model_results.model_sha256,saved.model_results.sha256)
+  assert.equal(checked.model_results.passed,true)
+  await resume('morpheion_agentkit_execute',{argv:['stop']})
   await writeFile('mesh.json','{}')
   assert.equal((await resume('morpheion_agentkit_status',{task})).item_name[2].model_status,'需复核')
   assert.equal((await resume('morpheion_agentkit_plan',{task,query:'旋钮放样'})).current_items[0].model_status,'需复核')

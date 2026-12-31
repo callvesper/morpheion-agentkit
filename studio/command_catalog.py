@@ -33,7 +33,7 @@ GROUPS = {
         measure:量体 scan:扫截 ratios:比例 profile:侧线 benchmark:对标 body:全身对标 curves:曲线对标 hip:胯部
     """),
     "engineering": pairs("""
-        init:起稿 plan:计划 dataset:样本集 example:示例 project:工程 sample:取色 material:材质 grade:调色
+        init:起稿 plan:计划 dataset:样本集 example:示例 export:交付导出 project:工程 sample:取色 material:材质 grade:调色
         edition:复调 slot:分槽 glass:透光 camera:摄影 pick:取面 rim:轮廓边 cover:遮挡 gallery:样册 burst:连拍
     """),
 }
@@ -44,7 +44,7 @@ TESTS = {
     **pairs("surface:曲面 peak:追峰 faces:面检 head:头坯 polish:精修 batch:批量 shape:量形"),
 }
 WORKFLOWS = {
-    "geometry": ["example knob > knob.json", "loft knob.json --validate", "loft knob.json --sample", "verify loft"],
+    "geometry": ["example knob > knob.json", "loft knob.json --validate", "export knob.json knob.blend --verify", "inspect --delivery --example > checks.json", "inspect --delivery knob.blend --spec checks.json", "verify loft"],
     "diagnostics": [
         "help outline",
         "protect --example report",

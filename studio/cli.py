@@ -8,6 +8,13 @@ from storage import canonical
 def main(argv):
     args = argv.copy()
 
+    if args[:1] == ["交付导出"]:
+        from standalone_export import command
+        return command(args[1:])
+    if args[:2] == ["形检", "--delivery"]:
+        from delivery_check import command
+        return command(args[2:])
+
     def flag(option):
         if option in args:
             args.remove(option)
@@ -268,12 +275,16 @@ def main(argv):
         from pose_accept import run
 
         return run(verbose, quiet), 0
+    if args == ["帮助", "交付导出"]:
+        return dict(用法="export INPUT OUTPUT.blend [--verify]",
+                    说明="从放样配方 JSON 或 .blend 导出新工程，冷开复查。详见 standalone_export.md。",
+                    复查="inspect --delivery OUTPUT.blend --spec spec.json"), 0
     if args == ["帮助", "工程"]:
         from project_export import USAGE
 
         return dict(
             用法=USAGE,
-            说明="从本安装已复验的动作样件配方生成独立 .blend 工程，逐档回读。只收14位样件编号。特写为世界中心与高度，单位毫米。",
+            说明="从本安装已复验的动作样件配方生成独立 .blend 工程，逐档回读。只收14位动作样件编号。放样或现有工程请用 export。特写为世界中心与高度，单位毫米。",
         ), 0
     if op == "工程":
         from project_export import command
@@ -663,11 +674,15 @@ def main(argv):
         if k == "图点" and op == "帮助":
             return point_help(), 0
         if k in ("形检", "雕刻", "区域") and op == "帮助":
-            return region_help(k), 0
+            data = region_help(k)
+            if k == "形检":
+                data["delivery"] = "inspect --delivery INPUT.blend --spec spec.json（用 inspect --delivery --example 生成样例规格，见 delivery_check.md）"
+            return data, 0
         if k == "放样":
             if op == "帮助":
                 return dict(
                     输入="放样 配方/-/D码 [--回装 | --样件 | --出图] [--对照 原配方] [--灰模 | --斑马] [--补光 0–2] [--视角 '[[0,0],[-45,0]]']",
+                    delivery="--sample 返回库样件路径。需要可编辑工程时用 export input.json output.blend --verify，再用 inspect --delivery output.blend --spec spec.json。",
                     参考图="用 ./cli plan shell 从正侧轮廓起稿，独立检查外缘与穿插。",
                     局部复核="--continuous 截面序号 角度 半径mm 复核同片三档径向弦高，--verbose 展开极值方向和缺测。详见 surface.md",
                     截面变形="在形体的修形中给截面变形，指定选点和增量 [高度,宽差,深差,中心横移,中心纵移]。首尾归零，可给轴向、宽向、原点、切线、保护和限移。详见surface.md",
@@ -701,9 +716,22 @@ if __name__ == "__main__":
     try:
         from interface import dispatch
         from activity_cli import execute
-        result, status = execute(sys.argv[1:], lambda: dispatch(sys.argv[1:], main))
+        from session_client import command_scope
+        with command_scope():
+            result, status = execute(sys.argv[1:], lambda: dispatch(sys.argv[1:], main))
         print(result if isinstance(result, str) and "--source" in sys.argv else canonical(result))
         sys.exit(status)
     except Exception as e:
-        print(canonical(dict(错误=str(e) or type(e).__name__)))
+        from morpheion_core.bridge import WorkerError
+        error = dict(错误=str(e) or type(e).__name__)
+        if isinstance(e, WorkerError):
+            error.update(error_code=e.code, category="runtime", auto_replayed=False,
+                         recovery="检查当前运行目录与命名空间，核对已有产物后可改用 MORPHEION_AGENTKIT_ISOLATED=1。")
+        elif sys.argv[1:2] == ["export"]:
+            error.update(error_code="EXPORT_FAILED", category="delivery", auto_replayed=False,
+                         recovery="核对源文件、外部依赖及错误详情，使用未占用的目标文件名。")
+        elif sys.argv[1:3] == ["inspect", "--delivery"]:
+            error.update(error_code="DELIVERY_CHECK_FAILED", category="delivery", auto_replayed=False,
+                         recovery="核对工程与规格。运行 inspect --delivery --example 可查看规格格式。")
+        print(canonical(error))
         sys.exit(1)

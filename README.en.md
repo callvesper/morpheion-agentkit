@@ -103,19 +103,22 @@ The image shows default parameters, with display materials, studio lighting and 
 
 Use Python 3.11 or later, NumPy and Blender 4.5. Put Blender on your PATH or set `BLENDER` to its executable. The CLI prefers Blender’s bundled Python. Set `MORPHEION_AGENTKIT_PYTHON` to choose another interpreter with NumPy.
 
-Build an editable knob without installing any Blender add-ons. Run these commands from the repository root. On Windows, use `studio\cli.cmd`. The [Windows guide](studio/windows.md) is in Chinese.
+Build an editable knob without installing any Blender add-ons. Run these commands from the repository root with unused paths for `knob.blend` and `knob-checks.json`. On Windows, use `studio\cli.cmd`. The [Windows guide](studio/windows.md) is in Chinese.
 
 ```bash
 ./studio/cli plan loft
 ./studio/cli loft studio/samples/knob.json --validate --next
-./studio/cli loft studio/samples/knob.json --sample
+./studio/cli export studio/samples/knob.json knob.blend --verify
+./studio/cli inspect --delivery --example > knob-checks.json
+./studio/cli inspect --delivery knob.blend --spec knob-checks.json
 ./studio/cli stop
 ```
 
 1. `plan loft` explains what to check when building a surface through a sequence of cross sections.
 2. `--validate --next` returns measurements and a recommendation. Compare `model_triangles`, `evaluated_boundary_edges` and `self_intersections` under `model_parts.model_loft` with the table above.
-3. `--sample` saves and reopens a standalone project for verification. Open the `.blend` path in `sample_id`. Save a copy in your own project directory before editing.
-4. `stop` shuts down the background worker.
+3. [`export`](studio/standalone_export.md) saves an editable Blender project. Separate processes compare the mesh, UVs, embedded recipe and other data before and after saving. Check `verified` for export integrity.
+4. [`inspect --delivery`](studio/delivery_check.md) checks the saved file against a specification. This example requires a height of 34 mm and a base diameter of 20 mm, plus topology and dependency checks. Read `passed` and `issues`. Adapt the spec for your own design.
+5. `stop` shuts down the current environment’s loft worker. On Linux, the first evaluation starts Blender on demand. Subsequent commands can reuse it within the same runtime. Separate PID namespaces get independent workers. See [worker lifecycle](studio/INTEGRATION.md#后台生命周期).
 
 <details>
 <summary>Compare the cuff and pendant variants on Linux</summary>

@@ -1,5 +1,5 @@
 """Headless, in-memory sample worker. No project loader or arbitrary script requests."""
-import os,socket,sys,traceback,importlib
+import os,socket,sys,traceback,importlib,stat
 from pathlib import Path
 import bpy
 
@@ -63,19 +63,42 @@ def dispatch(msg,progress):
         raise
 
 
+def idle_timeout():
+    value = int(os.environ.get("MORPHEION_AGENTKIT_IDLE_SECONDS", "1800"))
+    check(value >= 0, "空闲时限必须为非负秒数，0 表示保持运行")
+    return value or None
+
+
 def serve():
     address=bridge.address(ROOT,False)
+    idle = idle_timeout()
     if os.path.lexists(address):
+        info = os.lstat(address)
+        check(stat.S_ISSOCK(info.st_mode) and info.st_uid == os.getuid(), "会话路径不是本人的套接字")
         try: bridge.request(address,'status',timeout=1)
-        except (ConnectionRefusedError,FileNotFoundError):Path(address).unlink(missing_ok=True)
+        except (ConnectionRefusedError, FileNotFoundError):
+            unlink_bound(address, info)
         else:raise ValueError("已有独立后台")
     with socket.socket(socket.AF_UNIX) as listener:
         listener.bind(address)
         os.chmod(address,0o600)
         listener.listen(4)
+        listener.settimeout(idle)
+        bound = os.lstat(address)
         try:
             while not stopped:
-                conn,_=listener.accept()
+                try:
+                    conn,_=listener.accept()
+                except socket.timeout:
+                    # Hold the same lock as discover/start. Never retire during
+                    # the gap between a client's status check and its study.
+                    from session_client import locked
+                    try:
+                        with locked():
+                            unlink_bound(address, bound)
+                            return
+                    except BlockingIOError:
+                        continue
                 with conn:
                     def notify(*args):
                         try:bridge.put(conn,dict(progress=args))
@@ -84,12 +107,24 @@ def serve():
                         bridge.peer(conn)
                         conn.settimeout(900)
                         reply=dispatch(bridge.get(conn),notify)
+                        if stopped:
+                            unlink_bound(address, bound)
                         bridge.put(conn,reply)
                     except Exception as e:
                         traceback.print_exc()
                         try:bridge.put(conn,dict(error=str(e) or type(e).__name__))
                         except OSError:pass
-        finally:Path(address).unlink(missing_ok=True)
+        finally:
+            unlink_bound(address, bound)
+
+
+def unlink_bound(address, bound):
+    try:
+        if os.path.samestat(os.lstat(address), bound):
+            os.unlink(address)
+    except FileNotFoundError:
+        pass
+
 
 def once(folder):
     from morpheion_core import json_io as json
@@ -105,6 +140,8 @@ def once(folder):
 
 
 if "--" in sys.argv:
-    once(Path(sys.argv[sys.argv.index("--")+1]))
+    folder = Path(sys.argv[sys.argv.index("--")+1])
+    while os.read(0, 1) == b"R":
+        once(folder)
 else:
     serve()

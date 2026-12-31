@@ -1,5 +1,6 @@
-"""One empty Blender worker per workbench install. No model path in the protocol."""
-from contextlib import contextmanager
+"""Lazy empty-scene workers, reusable inside one compatible runtime."""
+from contextlib import contextmanager, ExitStack
+from contextvars import ContextVar
 import os, subprocess, sys, tempfile, time
 from morpheion_core import json_io as json
 from file_lock import exclusive
@@ -15,10 +16,10 @@ def worker_key():
 
 
 @contextmanager
-def locked():
+def locked(*, wait=False):
     CACHE.mkdir(exist_ok=True)
     check(not CACHE.is_symlink(),'缓存目录不可为链接')
-    with exclusive(CACHE/'worker.lock'):
+    with exclusive(CACHE/'worker.lock', wait=wait):
         yield
 
 
@@ -26,38 +27,96 @@ def isolated():
     return not sys.platform.startswith("linux") or os.getenv("MORPHEION_AGENTKIT_ISOLATED") == "1"
 
 
-def run_once(message):
-    """One bounded request, no persistent process, no local socket."""
-    with tempfile.TemporaryDirectory(dir=CACHE) as td:
-        folder = Path(td)
+_current = ContextVar("blender_command", default=None)
+
+
+class PrivateWorker:
+    """A single CLI operation can need several evaluations in the same process.
+
+    stdin carries one-byte wakeups and EOF. The inherited pipe has no public
+    address. Each bounded JSON response is published by atomic rename.
+    """
+    def __init__(self, resources):
+        self.resources = resources
+        self.proc = None
+
+    def start(self):
+        self.folder = Path(self.resources.enter_context(tempfile.TemporaryDirectory(dir=CACHE)))
+        log = self.resources.enter_context((self.folder / "run.log").open("wb"))
+        argv = [os.environ["BLENDER"], "--factory-startup", "-b", "-Y", "-t", "8",
+                "--python-exit-code", "1", "-P", str(ROOT / "worker.py"), "--", str(self.folder)]
+        self.proc = subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
+        self.resources.callback(self.close)
+
+    def close(self):
+        try:
+            self.proc.stdin.close()
+        except BrokenPipeError:
+            pass
+        try:
+            self.proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+        if self.proc.returncode and sys.exc_info()[0] is None:
+            raise bridge.WorkerError("WORKER_EXITED", f"独立求值进程未正常退出 {self.proc.returncode}")
+
+    def request(self, message):
         data = json.dumps(message, ensure_ascii=False, allow_nan=False).encode()
         check(len(data) <= bridge.MAX_PACKET, "请求超出 12 MiB")
-        (folder/"request.json").write_bytes(data)
-        argv = [os.environ["BLENDER"], "--factory-startup", "-b", "-Y", "-t", "8",
-                "--python-exit-code", "1", "-P", str(ROOT/"worker.py"), "--", str(folder)]
-        with (folder/"run.log").open("wb") as log:
-            proc = subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-            try:
-                proc.wait(timeout=900)
-            except BaseException:
-                proc.kill()
-                proc.wait()
-                raise
-        if proc.returncode:
-            raise ValueError(f"Blender 独立求值失败，退出码 {proc.returncode} " + (folder/"run.log").read_bytes()[-1200:].decode(errors="replace"))
-        reply = folder/"reply.json"
+        if self.proc is None:
+            self.start()
+        (self.folder / "request.json").write_bytes(data)
+        reply = self.folder / "reply.json"
+        try:
+            self.proc.stdin.write(b"R")
+            self.proc.stdin.flush()
+        except BrokenPipeError as exc:
+            raise bridge.WorkerError("WORKER_EXITED", "独立求值进程已退出，未重放") from exc
+        deadline = time.monotonic() + 900
+        while not reply.exists():
+            if self.proc.poll() is not None:
+                with (self.folder / "run.log").open("rb") as log:
+                    log.seek(max(0, log.seek(0, os.SEEK_END) - 1200))
+                    tail = log.read().decode(errors="replace")
+                raise bridge.WorkerError("WORKER_EXITED", f"独立求值进程退出 {self.proc.returncode} {tail}")
+            if time.monotonic() >= deadline:
+                raise bridge.WorkerError("WORKER_TIMEOUT", "独立求值超时，未重放")
+            time.sleep(0.01)
         check(reply.stat().st_size <= bridge.MAX_PACKET, "报告超出 12 MiB")
         result = json.loads(reply.read_bytes())
-        check(result["pid"] == proc.pid and result["v"] == bridge.VERSION and
+        reply.unlink()
+        check(result["pid"] == self.proc.pid and result["v"] == bridge.VERSION and
               result["code"] == message["code"] and result["mode"] == "空场景" and
               not result["loads"] and not result["blocked"], "独立求值身份或回位异常")
         return result
 
 
+@contextmanager
+def command_scope():
+    """Allocate no Blender process until the first study request."""
+    if not isolated() or _current.get() is not None:
+        yield
+        return
+    with ExitStack() as resources:
+        token = _current.set(PrivateWorker(resources))
+        try:
+            yield
+        finally:
+            _current.reset(token)
+
+
+def run_once(message):
+    with ExitStack() as resources:
+        return PrivateWorker(resources).request(message)
+
+
 def discover():
     addr=bridge.address(ROOT,False)
-    try:r=bridge.request(addr,'status',timeout=5)
-    except (ConnectionRefusedError,FileNotFoundError):return None
+    try:
+        r = bridge.request(addr, "status", timeout=5)
+    except (ConnectionRefusedError, FileNotFoundError):
+        return None
     check(r['mode']=='空场景' and r['v']==bridge.VERSION and r['loads']==0,'后台身份不符')
     return r
 
@@ -67,7 +126,8 @@ def display(r):
 
 
 def start():
-    log=CACHE/'blender.log'
+    address = bridge.address(ROOT, False)
+    log = CACHE / (Path(address).stem + ".log")
     check(not log.is_symlink(),'日志不可为链接')
     binary=Path(os.environ['BLENDER']).resolve()
     check(binary.is_file(),'请用 BLENDER 指定 Blender 可执行文件')
@@ -75,33 +135,45 @@ def start():
     with log.open('wb') as f:
         process=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT,start_new_session=True,cwd=ROOT)
     deadline=time.monotonic()+100
+    try:
+        return wait_started(process, deadline, log)
+    except BaseException:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        raise
+
+
+def wait_started(process, deadline, log):
     while process.poll() is None:
         r=discover()
         if r:
             check(r['pid']==process.pid,'后台身份改变')
             return r
         if time.monotonic()>deadline:
-            process.terminate()
-            process.wait(timeout=10)
-            raise ValueError('独立后台启动超时，见 '+str(log))
+            raise bridge.WorkerError("WORKER_START_TIMEOUT", '独立后台启动超时，见 '+str(log))
         time.sleep(.1)
-    raise ValueError('独立后台启动失败 '+log.read_text(errors='replace')[-600:])
+    raise bridge.WorkerError("WORKER_START_FAILED", '独立后台启动失败 '+log.read_text(errors='replace')[-600:])
 
 
 def lifecycle(action):
-    with locked():
+    with locked(wait=True):
         if isolated():
             if action == "开始":
                 r = run_once(dict(v=bridge.VERSION, op="status", code=worker_key()))
                 return dict(后台=None, 状态="独立进程自检完成，已退出", Blender=r["blender"], 启动次数=1)
-            return dict(后台=None, 状态="按次启动，无常驻后台", 启动次数=0)
+            return dict(后台=None, 状态="按命令启动，无常驻后台", 启动次数=0)
         r=discover()
         if action=="状态":return dict(后台=display(r) if r else None,启动次数=0)
         if action=="开始":return dict(**display(r or start()),启动次数=int(not r))
         if action=="结束" and not r:return dict(状态="未启动",启动次数=0)
         check(r is not None,'尚未启动独立后台')
         op={'结束':'stop','刷新工具':'refresh'}[action]
-        a=bridge.request(bridge.address(ROOT,False),op,code=worker_key())
+        a=bridge.request(bridge.address(ROOT,False),op,code=worker_key(),expected_pid=r['pid'])
         check(a['pid']==r['pid'] and not a['loads'],'后台身份改变')
         return dict(状态='已结束独立后台' if op=='stop' else '已刷新',**display(a))
 
@@ -111,13 +183,17 @@ def progress(*args):print("MORPHEION_AGENTKIT",*args,file=sys.stderr,flush=True)
 
 def study(recipe,mode,quiet=False,previous=None):
     from loft_payload import wire
-    with locked():
+    # Serialize writes to shared sample caches even across namespaces.
+    with locked(wait=True):
         then=time.monotonic()
         if isolated():
-            result = run_once(dict(v=bridge.VERSION, op="study", recipe=wire(recipe),
-                                   previous=wire(previous), mode=mode, code=worker_key()))
+            worker = _current.get()
+            launched = worker is None or worker.proc is None
+            request = worker.request if worker is not None else run_once
+            result = request(dict(v=bridge.VERSION, op="study", recipe=wire(recipe),
+                                  previous=wire(previous), mode=mode, code=worker_key()))
             check(result["report"]["回位"], "空场景验证失败")
-            return result["report"], dict(**display(result), 启动次数=1, 本次开档=0, 独立进程已退出=True,
+            return result["report"], dict(**display(result), 启动次数=int(launched), 本次开档=0, 独立进程已退出=True,
                                           请求秒=round(time.monotonic()-then,3))
         active=discover()
         r=active or start()
@@ -125,7 +201,7 @@ def study(recipe,mode,quiet=False,previous=None):
         check(not r['blocked'],'独立场景未回位，请结束后台后复验')
         check(r['code']==worker_key(),'工具已更新，请先运行 ./cli refresh')
         t=time.monotonic()
-        result=bridge.request(bridge.address(ROOT,False),'study',progress=None if quiet else progress,
+        result=bridge.request(bridge.address(ROOT,False),'study',expected_pid=r['pid'],progress=None if quiet else progress,
                               recipe=wire(recipe),previous=wire(previous),mode=mode,code=r['code'])
         check(result['pid']==r['pid'] and result['loads']==0 and result['report']['回位'] and not result['blocked'],'空场景验证失败')
         return result['report'],dict(**display(result),启动次数=int(not active),本次开档=0,请求秒=round(time.monotonic()-t,3),启动含开档秒=round(setup,3))

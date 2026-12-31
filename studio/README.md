@@ -174,7 +174,7 @@ Windows 原生使用 `cli.cmd`，请读 [Windows 运行与验证](windows.md)。
 ./cli status
 ```
 
-Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://github.com/callvesper/morpheion-blender-addon)，在三维视图侧栏打开「造型台」。一次工作复用一个独立后台。普通代码更新后运行 `./cli refresh`。会话或通信代码变化时结束本轮再启。收尾运行 `./cli stop`，它只向本安装的独立后台发结束请求。常规使用无须先开 Blender 窗口。
+Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://github.com/callvesper/morpheion-blender-addon)，在三维视图侧栏打开「造型台」。Linux [按需启动并在同一环境复用空场景后台](INTEGRATION.md#后台生命周期)。普通代码更新后运行 `./cli refresh`。会话或通信代码变化时结束本轮再启。收尾运行 `./cli stop`，它只向本安装的独立后台发结束请求。常规使用无须先开 Blender 窗口。
 
 ## 迁移复查
 
@@ -288,7 +288,7 @@ Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://githu
 - `函数` 把 C++ 代码在隔离环境中编译、运行，输出被动网格数据。插件只读数据。用 `--params file.json` 加载标量，`--multiplier 2` 加密，`--recipe` 输出自足数据。
 - `sculpt 输入 layers.json --ears` 给匹配的头部材料网格加耳廓。只需大形时省去雕刻。用 `--query 名称` 读首交深度、`--push 名称 mm` 和 `--patch 名称 mm` 联合解算。耳高改变接区拓扑，先撤回依赖旧点号的操作。
 - `outline 输入 --rulers ruler.json --reference 基准 --validate --verbose` 对相同正交机位逐行求交，先切三角面再裁剪世界空间盒。偏航、俯仰用度，原点在图上以像素表示，行号向下，坐标用世界毫米。把带装饰的外轮廓和需要保护的底面分开量测。空间盒本身也可能截断轮廓，需回看峰值落点。只测水平偏移，未给限移时只报告变化。
-- 用 `loft 配方 --sample` 保存独立 Blender 样件并回读。用 `--render --gray --angles '[[0,0],[-26,0],[-90,0],[180,0]]'` 看四视图，加 `--reference 原配方` 固定机位比较。渲染前逐次确认 RTX 3060 CUDA 与 CPU。无混合设备时停止出图。
+- 用 `loft 配方 --sample` 生成库样件。用 [`export`](standalone_export.md) 另存独立工程，用 [`inspect --delivery`](delivery_check.md) 按规格核验工程。用 `--render --gray --angles '[[0,0],[-26,0],[-90,0],[180,0]]'` 看四视图，加 `--reference 原配方` 固定机位比较。渲染前逐次确认 RTX 3060 CUDA 与 CPU。无混合设备时停止出图。
 - `组检` 比较多个独立配方中的同名部件，主动给出 `--neighbor` 做接触检测。层距使用反向射线抽样。遮挡、未命中和邻面距离都要结合形状判断。
 
 ### 投影内隙
