@@ -8,7 +8,7 @@ An artist can ask for a fuller silhouette or a softer transition between surface
 
 With morpheion-agentkit, the agent can express a shape through **functions, cross sections and constraints**. Geometry algorithms calculate the vertex movements. The agent can then compare variants using measurements from Blender’s evaluated mesh and renders from matching viewpoints. The artist can review the evidence, choose a variant or keep the original.
 
-[Quick start](#quick-start) · [Examples](#examples) · [Integrations](#integrations) · [Modeling manual](studio/README.md)
+[Quick start](#quick-start) · [Examples](#examples) · [Integrations](#integrations) · [Modeling manual](studio/README.md) · [Roadmap](#roadmap)
 
 ## What problems does it solve?
 
@@ -172,6 +172,23 @@ Use ASCII keys in all new recipes and reports. The [knob example](studio/samples
 - **Art direction.** Measurements can help compare variations. Style, expression and intentional exaggeration still require judgment against the design brief.
 - **Automation.** The agent needs explicit model inputs, recipes or measurements. Local fitting requires a target region and protection constraints. Some comparisons require identical topology and vertex order.
 - **Motion.** Checks cover the selected poses, sample times and parts. Collisions can still occur between samples.
+
+## Roadmap
+
+**So far, the project team has run the end-to-end agent modeling workflow successfully only with GPT-6.3 Astra.** Codex and DSH Web provide access to the tools. We still need to verify how well other models can independently build, edit and review geometry through those integrations.
+
+### 1. Make reliable modeling less dependent on the agent
+
+Our goal is a comparable baseline of performance on common modeling tasks for models such as DeepSeek and Kimi. We plan to move more decisions into the toolkit, starting with identifying missing inputs, recommending the next check from measurements, blocking edits that violate protection constraints and recovering from failed operations.
+
+We plan to compare models on the same tasks with identical inputs and tool-call budgets. Alongside completion rates, we will track unintended edits, missed defects, rework and human interventions. When evidence is insufficient, a reliable agent should be able to identify what is missing and leave the original intact.
+
+### 2. Train auxiliary models for modeling and quality checks
+
+- **Modeling assistance.** Combine 3D structure and multiple views to relate proportions, volume and surface transitions. Help the agent locate regions to adjust, estimate the extent of an edit and compare alternatives. Preserve stylistic variation without treating deviations from average proportions as defects.
+- **Quality checks.** Combine geometry measurements with comparisons across poses to flag possible collapse, unintended creases, intersections and changes to neighboring regions. Identify the location, pose and evidence for each finding.
+
+Auxiliary models will initially provide recommendations. We plan to compare the assisted workflow with the existing tools alone on held-out assets and real editing tasks, checking whether assistance reduces missed defects and rework without increasing unintended edits.
 
 ## Documentation and builds
 
