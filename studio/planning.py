@@ -1,6 +1,6 @@
 """Intent routing without object aliases. Suggestions never load or select a project."""
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from joint_plan import case_index, recommend
 
 
@@ -35,7 +35,7 @@ def _single(text):
         "先做素体",
         "角色起稿",
     ) or (has("从头", "从零", "重头") and has("角色", "人物", "全身", "素体")):
-        from morpheion_agentkit.workflow import guide
+        from morpheion_core.workflow import guide
 
         done = []
         if has("已有头", "有头模", "有头壳", "头模已", "头壳已", "做完头壳"):
@@ -776,7 +776,7 @@ def _single(text):
                       保护="先识别原有转折和自然起伏。重放后加 --对照 original.json 查邻区和挪折。")
         return result
     if has("口腔", "牙弓", "牙齿", "舌体", "眼球", "眼眶") and not has("折", "修形", "诊断"):
-        from morpheion_agentkit.workflow import guide
+        from morpheion_core.workflow import guide
 
         return guide(["头颈", "眼球"] if has("口腔", "牙弓", "牙齿", "舌体") else ["头颈"])
     seam = has("耳前", "下颊", "侧颌", "面颊") and has("跳变", "阶", "折", "接", "断")
@@ -847,7 +847,7 @@ def _single(text):
     elif has("区域", "折痕", "修顺", "跳变", "平滑", "沟", "折线"):
         result.update(编辑入口="试修 配方 求值版本/J号 --保持体量 --保持轮廓", 复查入口="复核 新D码 --邻区")
     elif has("通用建模", "起稿流程", "从头开始", "从零开始"):
-        from morpheion_agentkit.workflow import guide
+        from morpheion_core.workflow import guide
 
         return dict(**guide(), 编辑入口="./cli init --verbose")
     else:

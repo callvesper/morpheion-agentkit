@@ -9,9 +9,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
-from morpheion_agentkit.hinge_case import Study
-from morpheion_agentkit.relay_stroke import coefficients, timing
+from morpheion_core.core import check
+from morpheion_core.hinge_case import Study
+from morpheion_core.relay_stroke import coefficients, timing
 from storage import atomic, canonical, digest, sha
 
 
@@ -48,7 +48,7 @@ def first(c, kit, spec, study, path, save):
     import bpy
     from mathutils import Matrix
 
-    from morpheion_agentkit.workbench import fingerprint
+    from morpheion_core.workbench import fingerprint
 
     trial = study.case
     obj = module(kit, "bend_demo").make(c, trial)
@@ -88,8 +88,8 @@ def first(c, kit, spec, study, path, save):
 
 
 def capture(c, moments):
-    from morpheion_agentkit.continuity import self_crossings
-    from morpheion_agentkit.live import Frame
+    from morpheion_core.continuity import self_crossings
+    from morpheion_core.live import Frame
 
     old = c.scene.frame_current
     obj = c.active_object
@@ -109,10 +109,10 @@ def capture(c, moments):
 def audit(c, kit, spec, study, path):
     import bpy
 
-    from morpheion_agentkit.bend_pack import lengths
-    from morpheion_agentkit.live import fingerprint as vertex
-    from morpheion_agentkit.stretch_relay import Relay
-    from morpheion_agentkit.workbench import fingerprint
+    from morpheion_core.bend_pack import lengths
+    from morpheion_core.live import fingerprint as vertex
+    from morpheion_core.stretch_relay import Relay
+    from morpheion_core.workbench import fingerprint
     from hinge_study import calibrated
 
     obj = c.active_object

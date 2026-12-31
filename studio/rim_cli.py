@@ -1,8 +1,8 @@
 """Compare boundaries with contour points clipped in world space after edge extraction."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.photo_profile import trace
-from morpheion_agentkit.rim_detail import comparison
+from morpheion_core.core import check
+from morpheion_core.photo_profile import trace
+from morpheion_core.rim_detail import comparison
 from station import read_recipe
 
 

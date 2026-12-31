@@ -1,8 +1,8 @@
 """Analytic specimens that isolate spacing, curvature, and near but inaccessible layers."""
 
 import numpy as np
-from morpheion_agentkit.cage import direct
-from morpheion_agentkit.core import check
+from morpheion_core.cage import direct
+from morpheion_core.core import check
 
 
 def example(kind, density=1, rotation=0.0):
@@ -63,8 +63,8 @@ def example(kind, density=1, rotation=0.0):
 
 def verify(quiet=True, develop=False, desktop=False, nearby=False):
     from station_cli import run
-    from morpheion_agentkit.loft import build
-    from morpheion_agentkit.stations import assess
+    from morpheion_core.loft import build
+    from morpheion_core.stations import assess
 
     pid = None
     counts = {}
@@ -123,8 +123,8 @@ def verify(quiet=True, develop=False, desktop=False, nearby=False):
             if kind == "双层":
                 # The station table only lists a bounded set of example IDs.
                 # Independently test all contributors, including the omitted ones.
-                from morpheion_agentkit.density import support
-                from morpheion_agentkit.landform import Patch
+                from morpheion_core.density import support
+                from morpheion_core.landform import Patch
                 from region_cli import evaluate
 
                 size = 36 * d + 1
@@ -132,7 +132,7 @@ def verify(quiet=True, develop=False, desktop=False, nearby=False):
                 check(meta["进程"] == pid and not meta["已开档"] and meta["回位"], "双层面复算未回位")
                 patch = Patch(dict(m, v=points), z["定位"], z["半径"])
                 if develop:
-                    from morpheion_agentkit.develop import Surface, Sections
+                    from morpheion_core.develop import Surface, Sections
 
                     surface = Surface(patch)
                     for k in live["原测站点号"]:

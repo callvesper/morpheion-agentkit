@@ -5,17 +5,17 @@ from itertools import combinations
 import unittest
 import numpy as np
 
-from morpheion_agentkit.atelier import component
-from morpheion_agentkit.density import material
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.material_error import difference
-from morpheion_agentkit.packet import surface_id, unpack
-from morpheion_agentkit.pose import plan, stamp
-from morpheion_agentkit.retention import candidate, Choices, material_pairs, retained_rows
-from morpheion_agentkit.retopology import Draft
-from morpheion_agentkit.review_data import edge_stamp, retention_layer, tickets
-from morpheion_agentkit.series import Stack
-from morpheion_agentkit.stencil import Transfer
+from morpheion_core.atelier import component
+from morpheion_core.density import material
+from morpheion_core.loft import build
+from morpheion_core.material_error import difference
+from morpheion_core.packet import surface_id, unpack
+from morpheion_core.pose import plan, stamp
+from morpheion_core.retention import candidate, Choices, material_pairs, retained_rows
+from morpheion_core.retopology import Draft
+from morpheion_core.review_data import edge_stamp, retention_layer, tickets
+from morpheion_core.series import Stack
+from morpheion_core.stencil import Transfer
 from retention_cli import assemble, options
 from topology_accept import example
 
@@ -223,7 +223,7 @@ class LayeredRetention(unittest.TestCase):
     @staticmethod
     def chain(seam):
         """One open triangle or two triangles sharing a UV seam with distinct corner UVs."""
-        from morpheion_agentkit.cage import direct
+        from morpheion_core.cage import direct
 
         n = 4 if seam else 3
         p = np.array([[-1., 0, 0], [0, 0, 0], [0, 1, 0], [1, 0, 0]])[:n]
@@ -298,9 +298,9 @@ class LayeredRetention(unittest.TestCase):
         self.assertEqual(candidate(d, trial, .001, 0, 4, {}, False)[-1], (4, 5, 7))
 
     def test_layered_material_and_budget(self):
-        from morpheion_agentkit.multilevel import Hierarchy
-        from morpheion_agentkit.retention import necessary
-        from morpheion_agentkit.review_data import ranked
+        from morpheion_core.multilevel import Hierarchy
+        from morpheion_core.retention import necessary
+        from morpheion_core.review_data import ranked
 
         src, name, ops, pens, control = example("多级")
         d = Draft(src, name).run(ops, pens, control)

@@ -6,13 +6,13 @@ import bpy
 import numpy as np
 from mathutils import Euler
 
-from morpheion_agentkit.live import Frame
-from morpheion_agentkit.workbench import fingerprint
+from morpheion_core.live import Frame
+from morpheion_core.workbench import fingerprint
 from review_desktop import click
 
 
 def exercise(c, kit, area, ui, raw, send, shot):
-    from morpheion_agentkit.bend_case import Case
+    from morpheion_core.bend_case import Case
 
     demo = importlib.import_module(kit.__name__ + ".bend_demo")
     panel = kit.bend_panel
@@ -87,7 +87,7 @@ def exercise(c, kit, area, ui, raw, send, shot):
 def serial(c, kit, demo, area, ui, send, shot):
     from mathutils import Quaternion
 
-    from morpheion_agentkit.bend_case import Case, example
+    from morpheion_core.bend_case import Case, example
 
     c.window.scene = bpy.data.scenes.new("关节 · 串联")
     spec = example()

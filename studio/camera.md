@@ -39,7 +39,7 @@
 
 - 机位最多 96 个。取景中心与画宽用毫米，包含正交和透视两种镜头。正面相机沿负 Y 放置，向上为 Z。角度沿用轮廓测站的偏航与俯仰，另有「转屏度」。透视焦距根据 36 mm 横幅、视距和目标平面画宽换算。四个焦平面标定点最大误差须小于 0.12 像素。
 - 灯组最多 10 组，每组 1 至 10 盏日光。「方向」从物体指向光源。可指定色号、角宽度和阴影开关。换灯时同步换环境、曝光和辉光。背景可用纯色，或叠加渐变、星点与框光。星点半径和径向渐变以图高为单位，在横竖画幅保留比例。
-- 插件内导入 `morpheion_agentkit.photo_scene` 和 `morpheion_agentkit.photo_frame`。在明确的本地场景调用 `photo_scene.create(bpy.context, doc)`，再用 `switch(c, i, j)` 按从零起的机位与灯组序号切换。`verify(c)` 读回设备清单，`photo_frame.shoot(c, path, source)` 采集当前帧，`photo_scene.revoke(c)` 回到原场景。自动化请把来源工程 SHA-256 传给 source。
+- 插件内导入 `morpheion_core.photo_scene` 和 `morpheion_core.photo_frame`。在明确的本地场景调用 `photo_scene.create(bpy.context, doc)`，再用 `switch(c, i, j)` 按从零起的机位与灯组序号切换。`verify(c)` 读回设备清单，`photo_frame.shoot(c, path, source)` 采集当前帧，`photo_scene.revoke(c)` 回到原场景。自动化请把来源工程 SHA-256 传给 source。
 
 ## 适用范围
 
@@ -74,7 +74,7 @@
 | 独占前景率 | 该组独占前景格除以其画内投影格。分母为零时返回 null |
 | 投影框、前景框 | 对应格心所在的最小闭矩形，按左上起点从零编号。空集返回 null |
 
-自备 JSON 的「机位」采用上面的单个机位格式。「分组」为组名到网格列表的映射。每个网格是 `[世界毫米点表, 从零起三角面]`。长边 16 至 2048 格，默认 640。所有网格按双面不透明计算，允许左右上下超出画幅，另报出框顶点。触及或越过前后裁切面时中止。可在「裁切mm」指定沿相机视轴的近、远距离。在工程内 `morpheion_agentkit.photo_cover.stage(c, {"前":[a,b],"后":[d]})` 自动采用当前已核对的摄影机裁切距离和求值网格。`measure(groups, view, long_side=960)` 接收明确的数值输入。选取 2 至 64 组，格数乘组数上限 3200 万。
+自备 JSON 的「机位」采用上面的单个机位格式。「分组」为组名到网格列表的映射。每个网格是 `[世界毫米点表, 从零起三角面]`。长边 16 至 2048 格，默认 640。所有网格按双面不透明计算，允许左右上下超出画幅，另报出框顶点。触及或越过前后裁切面时中止。可在「裁切mm」指定沿相机视轴的近、远距离。在工程内 `morpheion_core.photo_cover.stage(c, {"前":[a,b],"后":[d]})` 自动采用当前已核对的摄影机裁切距离和求值网格。`measure(groups, view, long_side=960)` 接收明确的数值输入。选取 2 至 64 组，格数乘组数上限 3200 万。
 
 `test cover` 包括解析矩形、共面与边沿、超框、透视及转屏。单独的射线求交法核对不同机位的结果。`verify cover` 用三件独立试样在正面和斜透视视图分别复现无遮挡和相互遮挡，复用工程再核对。加 `--desktop` 实点侧栏，测后撤摄影。
 
@@ -96,7 +96,7 @@
 
 在摄影侧栏，最后选择待测的网格作为活动物体。设置「测行 %」和「中线 %」，从图幅左上角起算，点「测轮廓边」。左右各报候选的横向像素位置与可见状态。可以只测主体，也可一并选择遮挡物。完整结果在上次读数中，包括三维落点、原边两端的求值点号、网格序号、相机轴深、首层名称与首层深度。
 
-输入沿用「遮挡」的机位、分组、并列容差和裁切距离。主体为一组的名称。「行px」在画幅内递增，最多 256 行。可另给「中线px」和两角点构成的世界坐标「范围mm」。脚本入口为 `morpheion_agentkit.photo_profile.trace(groups, camera, subject, rows, window=box, middle=x)`。在摄影场景直接用 `stage(c, objects, subject, rows)`，采用当前求值网格、视距与前后裁切。
+输入沿用「遮挡」的机位、分组、并列容差和裁切距离。主体为一组的名称。「行px」在画幅内递增，最多 256 行。可另给「中线px」和两角点构成的世界坐标「范围mm」。脚本入口为 `morpheion_core.photo_profile.trace(groups, camera, subject, rows, window=box, middle=x)`。在摄影场景直接用 `stage(c, objects, subject, rows)`，采用当前求值网格、视距与前后裁切。
 
 | 状态 | 使用方式 |
 | --- | --- |

@@ -1,9 +1,9 @@
 import unittest
 import numpy as np
-from morpheion_agentkit.series import Stack
-from morpheion_agentkit.profile_stroke import expand, swept
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.surface import mesh_key
+from morpheion_core.series import Stack
+from morpheion_core.profile_stroke import expand, swept
+from morpheion_core.loft import build
+from morpheion_core.surface import mesh_key
 from series_cli import example
 
 
@@ -96,7 +96,7 @@ class TestSeries(unittest.TestCase):
 
     def test_compact(self):
         from series_accept import saddle
-        from morpheion_agentkit.adaptive import Trial
+        from morpheion_core.adaptive import Trial
 
         for n, angle, skew in [(61, 0, 0.3), (61, 33, 0.3), (51, 0, 0), (41, 0, 0.3)]:
             doc, stroke = saddle(n, angle, skew)

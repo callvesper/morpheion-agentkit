@@ -3,7 +3,7 @@
 from pathlib import Path
 from zipfile import ZipFile
 import numpy as np
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from rank_geometry import METHODS, inspect, propose, norm
 from storage import sha
 

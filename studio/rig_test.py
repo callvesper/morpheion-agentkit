@@ -5,13 +5,13 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.articulation import Layers, angles, axis, mirrored
-from morpheion_agentkit.function_mesh import unpack
-from morpheion_agentkit.motion_frames import at, between, quaternion, rotation
-from morpheion_agentkit.pose import matrices, plan, projected, stamp
-from morpheion_agentkit.pose_correct import apply, solve, surface_targets
-from morpheion_agentkit.cage import direct
-from morpheion_agentkit.skinfield import Binding
+from morpheion_core.articulation import Layers, angles, axis, mirrored
+from morpheion_core.function_mesh import unpack
+from morpheion_core.motion_frames import at, between, quaternion, rotation
+from morpheion_core.pose import matrices, plan, projected, stamp
+from morpheion_core.pose_correct import apply, solve, surface_targets
+from morpheion_core.cage import direct
+from morpheion_core.skinfield import Binding
 from rig_cli import example, interpolate
 
 
@@ -108,7 +108,7 @@ class TestRig(unittest.TestCase):
         self.spec = proposal(self.d, self.c, self.b)
 
     def test_surface_transfer(self):
-        from morpheion_agentkit.pose import expansion
+        from morpheion_core.pose import expansion
 
         raw = dict(self.b, 权重={"支架": [[0, 0.25], [3, 0.64]]}, 保护=[1])
         for stage in ("蒙皮前", "蒙皮后"):
@@ -165,15 +165,15 @@ class TestRig(unittest.TestCase):
             surface_targets(self.d, self.rig, "复合", poses)
 
     def test_section_target(self):
-        from morpheion_agentkit.forms import deform_sections
-        from morpheion_agentkit.loft import build
+        from morpheion_core.forms import deform_sections
+        from morpheion_core.loft import build
 
         mesh, _ = build(dict(截面=[[0, 40, 36], [120, 40, 36]], 环点=32, 分段=48))
         _, q = deform_sections(
             mesh, dict(选点=768, 增量=[[20, 0, 0, 0, 0], [60, 1, -0.5, 0.2, 0.4], [100, 0, 0, 0, 0]])
         )
         doc = dict(部件=[dict(名称="甲", 形体=dict(函数面=direct(mesh["v"], mesh["faces"])))])
-        from morpheion_agentkit.pose import sparse
+        from morpheion_core.pose import sparse
 
         shift = np.array([0.125, 0, 0])
         ctrl = dict(
@@ -325,7 +325,7 @@ class TestRig(unittest.TestCase):
         self.assertEqual(before, (self.c, self.b))
 
     def test_joint_targets(self):
-        from morpheion_agentkit.pose import expansion
+        from morpheion_core.pose import expansion
 
         self.b["权重"] = {"支架": [[0, 0.25], [3, 0.64]]}
         spec = joint_proposal(self.d, self.c, self.b)

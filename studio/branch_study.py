@@ -8,9 +8,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
-from morpheion_agentkit.flow_grid import apply
-from morpheion_agentkit.orn_branch_plan import parse
+from morpheion_core.core import check
+from morpheion_core.flow_grid import apply
+from morpheion_core.orn_branch_plan import parse
 from storage import atomic, digest, sha
 
 
@@ -37,7 +37,7 @@ def export(spec):
 def make_support(c, kit, spec, tracks):
     from mathutils import Euler
 
-    from morpheion_agentkit.sweep import normalized
+    from morpheion_core.sweep import normalized
 
     data = spec["原骨"]
     pivot = np.array(spec["随动"]["支点mm"])
@@ -140,9 +140,9 @@ def create(c, kit, spec, src):
 def cold(c, kit, spec, src):
     import bpy
 
-    from morpheion_agentkit.orn_live import validate
-    from morpheion_agentkit.orn_rig import PREFIX
-    from morpheion_agentkit.orn_socket import matrix
+    from morpheion_core.orn_live import validate
+    from morpheion_core.orn_rig import PREFIX
+    from morpheion_core.orn_socket import matrix
 
     scene = c.scene
     rig = scene.objects[scene["架"]]

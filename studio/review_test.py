@@ -8,11 +8,11 @@ from unittest.mock import patch
 
 import numpy as np
 
-from morpheion_agentkit.packet import unpack, surface_id
-from morpheion_agentkit.review_data import seal, checked, back_layer, ranked, tickets
-from morpheion_agentkit.retopology import Draft
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.series import Stack
+from morpheion_core.packet import unpack, surface_id
+from morpheion_core.review_data import seal, checked, back_layer, ranked, tickets
+from morpheion_core.retopology import Draft
+from morpheion_core.loft import build
+from morpheion_core.series import Stack
 from topology_accept import example
 from topology_cli import command
 from review_cli import recall, save, address
@@ -115,8 +115,8 @@ class Back(unittest.TestCase):
 class Peak(unittest.TestCase):
     @staticmethod
     def sample():
-        from morpheion_agentkit.peak import pack
-        from morpheion_agentkit.review_data import edge_stamp
+        from morpheion_core.peak import pack
+        from morpheion_core.review_data import edge_stamp
 
         v = np.array([[0.0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]])
         f = np.array([[0, 1, 2], [0, 2, 3]])
@@ -146,7 +146,7 @@ class Peak(unittest.TestCase):
         return doc, dict(v=v, f=f, e=edges), other
 
     def test_mesh_binding(self):
-        from morpheion_agentkit.peak import layer
+        from morpheion_core.peak import layer
 
         doc, m, other = self.sample()
         self.assertEqual(layer(doc, dict(m, e=m["e"][::-1, ::-1]))["side"], "原网")
@@ -164,7 +164,7 @@ class Peak(unittest.TestCase):
 
     def test_bounded_decode(self):
         import base64, zlib
-        from morpheion_agentkit.peak import pack, unpack, MAX_ITEMS
+        from morpheion_core.peak import pack, unpack, MAX_ITEMS
 
         for n in (0, 1, 97):
             q = np.arange(3 * n).reshape(n, 3)
@@ -190,7 +190,7 @@ class Peak(unittest.TestCase):
                 unpack(block, 3)
 
     def test_malformed(self):
-        from morpheion_agentkit.peak import layer, pack
+        from morpheion_core.peak import layer, pack
 
         doc, mesh, _ = self.sample()
         for item in (
@@ -204,7 +204,7 @@ class Peak(unittest.TestCase):
                 layer(dict(doc, **item), mesh)
 
     def test_material_neighborhood(self):
-        from morpheion_agentkit.peak import neighborhood, unpack
+        from morpheion_core.peak import neighborhood, unpack
 
         _, m, _ = self.sample()
         vertices = np.vstack([m["v"], m["v"] + [0, 0, 0.001]])
@@ -247,7 +247,7 @@ class Peak(unittest.TestCase):
         self.assertIn("P码", plan("迁移复查")["复查入口"])
 
     def test_peak_edge_and_point(self):
-        from morpheion_agentkit.packet import ticket, pose_tickets
+        from morpheion_core.packet import ticket, pose_tickets
 
         _, m, _ = self.sample()
         v, f = m["v"], m["f"]

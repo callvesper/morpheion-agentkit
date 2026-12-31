@@ -1,12 +1,12 @@
 from station import read_recipe
 from session_client import study
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import plan
+from morpheion_core.core import check
+from morpheion_core.pose import plan
 from loft_payload import wire
 
 
 def diagnosis(out, meta, verbose, locate):
-    from morpheion_agentkit.packet import pose_tickets
+    from morpheion_core.packet import pose_tickets
 
     tickets = pose_tickets(out)
     if verbose or locate:
@@ -136,7 +136,7 @@ def command(args, verbose, quiet):
 
 
 def interpolation_grid(doc, program, steps):
-    from morpheion_agentkit.pursuit import sample_grid
+    from morpheion_core.pursuit import sample_grid
 
     return sample_grid(plan(doc, program, leaks=[])[2], steps)
 

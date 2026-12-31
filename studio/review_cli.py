@@ -3,10 +3,10 @@
 import re
 import numpy as np
 
-from morpheion_agentkit.atelier import component
-from morpheion_agentkit.core import check
-from morpheion_agentkit.packet import surface_id
-from morpheion_agentkit.review_data import edge_stamp, checked, ranked, read_file, seal, tickets, MAX_BYTES
+from morpheion_core.atelier import component
+from morpheion_core.core import check
+from morpheion_core.packet import surface_id
+from morpheion_core.review_data import edge_stamp, checked, ranked, read_file, seal, tickets, MAX_BYTES
 from loft_payload import publish, path_for, read
 from storage import atomic, CACHE
 
@@ -150,7 +150,7 @@ def view_peak(d, steps, record, view):
 
 
 def options(args):
-    from morpheion_agentkit.routes import number
+    from morpheion_core.routes import number
 
     opt = {}
     while args:
@@ -205,7 +205,7 @@ def options(args):
 
 
 def command(args, verbose=False, quiet=True):
-    from morpheion_agentkit.peak import request
+    from morpheion_core.peak import request
     from topology_cli import command as topology, replay, verify
 
     check(args, USAGE)
@@ -267,8 +267,8 @@ def command(args, verbose=False, quiet=True):
 
 
 def save_graphs(d, key, steps, kinds, out, graphs, verbose, view=None, record=None):
-    from morpheion_agentkit.peak import score
-    from morpheion_agentkit.pose import stamp
+    from morpheion_core.peak import score
+    from morpheion_core.pose import stamp
     from loft_payload import restore
 
     check(sorted(graphs) == sorted(kinds), "未得到指定峰值")
@@ -331,7 +331,7 @@ def save_graphs(d, key, steps, kinds, out, graphs, verbose, view=None, record=No
 
 def reconstruct(key, *, controls=False):
     from topology_cli import replay
-    from morpheion_agentkit.pose import stamp as stamp_base
+    from morpheion_core.pose import stamp as stamp_base
 
     data = recall(key)
     d = replay(data["拓扑码"], controls=controls)

@@ -1,8 +1,8 @@
 """Validate the original and independently rebound assembly in the same empty Blender process."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.imprint import imprint, difference, gauges
-from morpheion_agentkit.pose import stamp
+from morpheion_core.core import check
+from morpheion_core.imprint import imprint, difference, gauges
+from morpheion_core.pose import stamp
 from loft_payload import publish, wire
 from session_client import study
 from station import read_recipe

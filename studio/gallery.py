@@ -7,9 +7,9 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import quote
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.photo_recipe import lens
-from morpheion_agentkit.routes import number
+from morpheion_core.core import check
+from morpheion_core.photo_recipe import lens
+from morpheion_core.routes import number
 from pick_cli import image_proof
 from storage import canonical, digest, sha
 

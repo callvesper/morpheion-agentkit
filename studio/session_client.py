@@ -4,12 +4,12 @@ import json,os,subprocess,sys,tempfile,time
 from file_lock import exclusive
 from pathlib import Path
 from storage import ROOT,CACHE,sha,digest
-from morpheion_agentkit import bridge
-from morpheion_agentkit.core import check
+from morpheion_core import bridge
+from morpheion_core.core import check
 
 
 def worker_key():
-    files=sorted(ROOT.glob('*.py'))+sorted((ROOT/'morpheion_agentkit').glob('*.py'))
+    files=sorted(ROOT.glob('*.py'))+sorted((ROOT/'morpheion_core').glob('*.py'))
     return digest([(str(x.relative_to(ROOT)),sha(x)) for x in files])
 
 

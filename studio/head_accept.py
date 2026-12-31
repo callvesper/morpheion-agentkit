@@ -7,7 +7,7 @@ from time import perf_counter
 
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 from cpp_runner import generate, load_source
 from head_score import baseline, compare, hits, regression
@@ -16,8 +16,8 @@ from storage import atomic, digest
 from region_cli import curves, evaluate, expand, opposite, propose, windows
 from region_scan import retest, scan
 from session_client import CACHE
-from morpheion_agentkit.atelier import change, component
-from morpheion_agentkit.loft import build
+from morpheion_core.atelier import change, component
+from morpheion_core.loft import build
 
 D = Path(__file__).resolve().parent
 STUDIES = D / "samples"
@@ -272,7 +272,7 @@ class Round:
         self.report["区域同窗"] = test
         # One known single-defect study, identical passive output either way.
         # No inference that A1 is the correct choice in a multi-region scene.
-        from morpheion_agentkit.routes import canonical
+        from morpheion_core.routes import canonical
 
         first = idx["候选"][0]
         manual = run(

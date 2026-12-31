@@ -4,8 +4,8 @@ import unittest
 
 import numpy as np
 
-from morpheion_agentkit.photo_recipe import lens, matrix
-from morpheion_agentkit.photo_cover import _chunks, measure
+from morpheion_core.photo_recipe import lens, matrix
+from morpheion_core.photo_cover import _chunks, measure
 from cover_cli import example, square
 
 

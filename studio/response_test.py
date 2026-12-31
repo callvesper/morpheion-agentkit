@@ -4,11 +4,11 @@ import unittest
 
 import numpy as np
 
-from morpheion_agentkit.flow_grid import apply
-from morpheion_agentkit.orn_mount import hinge
-from morpheion_agentkit.response import Response, spring, tune
-from morpheion_agentkit.response_case import example
-from morpheion_agentkit.routes import canonical
+from morpheion_core.flow_grid import apply
+from morpheion_core.orn_mount import hinge
+from morpheion_core.response import Response, spring, tune
+from morpheion_core.response_case import example
+from morpheion_core.routes import canonical
 
 
 def reference(x, h, z, n=240):

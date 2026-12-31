@@ -91,7 +91,7 @@ Blender 物体模式，打开「配色」侧栏。检查活动 UV，选择样式
 }
 ```
 
-自动化入口在 Blender 内使用 `morpheion_agentkit.paint_bind.prepare(context, plan)` 校验清单，`apply(context, plan)` 赋色。选批次内任一物件，用 `verify(context, obj)` 读回，或 `revoke(context, obj)` 整批撤回。指派会核对指定槽和 UV 层，不按部件名称推断。已有对象级覆盖、重复槽、手改节点参数、网格与形态改动或新用户会阻止自动替换或撤回。保留改色时可在独立副本继续手工编辑。核对允许重排节点位置，未覆盖全部编辑器显示选项。遇到原始数据材质本身的手改，撤回仍保留该数据材质。
+自动化入口在 Blender 内使用 `morpheion_core.paint_bind.prepare(context, plan)` 校验清单，`apply(context, plan)` 赋色。选批次内任一物件，用 `verify(context, obj)` 读回，或 `revoke(context, obj)` 整批撤回。指派会核对指定槽和 UV 层，不按部件名称推断。已有对象级覆盖、重复槽、手改节点参数、网格与形态改动或新用户会阻止自动替换或撤回。保留改色时可在独立副本继续手工编辑。核对允许重排节点位置，未覆盖全部编辑器显示选项。遇到原始数据材质本身的手改，撤回仍保留该数据材质。
 
 | 样式 | 坐标与适用范围 |
 |---|---|
@@ -105,7 +105,7 @@ Blender 物体模式，打开「配色」侧栏。检查活动 UV，选择样式
 
 ## UV 与保护
 
-`morpheion_agentkit.uv_metric.inspect(obj, name, unit, grid=48)` 在基础网格按角点读取指定 UV，单位为每个场景单位对应的毫米数。`measure(points, triangles, corners)` 接收毫米顶点、三角点号和逐三角逐角 UV。按拓扑共边的两端判断接缝与岛，额外报告同一展开面内的折返。镜像的整岛允许负方向。单独报告越界、三角形退化、主轴长度比、密度分位和最严重的三角编号。越高的轴比意味着纹样在两主方向上的缩放差异越大。
+`morpheion_core.uv_metric.inspect(obj, name, unit, grid=48)` 在基础网格按角点读取指定 UV，单位为每个场景单位对应的毫米数。`measure(points, triangles, corners)` 接收毫米顶点、三角点号和逐三角逐角 UV。按拓扑共边的两端判断接缝与岛，额外报告同一展开面内的折返。镜像的整岛允许负方向。单独报告越界、三角形退化、主轴长度比、密度分位和最严重的三角编号。越高的轴比意味着纹样在两主方向上的缩放差异越大。
 
 单位方形抽样仅统计覆盖、复用和未命中三角数，不能证明任意重叠已排除。重复纹样可以有意共享图幅。候选超过 1200 万个时跳过覆盖统计，可降低边长。材质工具沿用已有 UV，不自动改线或重排。
 
@@ -161,4 +161,4 @@ Blender 物体模式，打开「配色」侧栏。检查活动 UV，选择样式
 
 `./cli material samples/eye-layers.json --project` 创建眼球、睫毛、睑折三种原生材质试片。眼白、虹膜、瞳孔与光点共用球面，转视时随眼球一起转。可选的 `眼球.睑影` 在头部坐标下计算，以虹膜半径为单位。张开与闭合曲线依次给出常数、一次和二次系数，闭合量插值两条曲线。试片的虹膜半径针对展示球，换网格时须按实物设置。
 
-在 Blender 中对独立成品材质调用 `morpheion_agentkit.paint_native.follow_lid(material, eye, controller, blink_path)`。眼球原点在球心，局部 XYZ 欧拉角相对头部，闭合路径指向 0 到 1 的标量。绑定会驱动三个转视输入和闭合量。睫毛和睑折的几何另接同一控制，工具保留已有驱动。请在可撤回的试片流程之外绑定，材质带动画后撤回检查会保护它。漏眼复测见[唇形与眼睑](figure/README.md#唇形与眼睑)。
+在 Blender 中对独立成品材质调用 `morpheion_core.paint_native.follow_lid(material, eye, controller, blink_path)`。眼球原点在球心，局部 XYZ 欧拉角相对头部，闭合路径指向 0 到 1 的标量。绑定会驱动三个转视输入和闭合量。睫毛和睑折的几何另接同一控制，工具保留已有驱动。请在可撤回的试片流程之外绑定，材质带动画后撤回检查会保护它。漏眼复测见[唇形与眼睑](figure/README.md#唇形与眼睑)。

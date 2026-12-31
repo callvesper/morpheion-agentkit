@@ -9,9 +9,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cover_cli import square
-from morpheion_agentkit.photo_profile import trace
-from morpheion_agentkit.photo_recipe import lens, matrix
-from morpheion_agentkit.silhouette import measure
+from morpheion_core.photo_profile import trace
+from morpheion_core.photo_recipe import lens, matrix
+from morpheion_core.silhouette import measure
 from rim_cli import example
 
 
@@ -157,7 +157,7 @@ class TestRim(unittest.TestCase):
             np.testing.assert_allclose(now["落点mm"], old["落点mm"])
 
     def test_gaps(self):
-        from morpheion_agentkit.rim_detail import read
+        from morpheion_core.rim_detail import read
 
         rows = [dict(行px=i, 右=dict(状态="可见" if i != 4 else "缺测", 横坐标px=i * i)) for i in range(12)]
         result = read(rows, "右", [3], "右")

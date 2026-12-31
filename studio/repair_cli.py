@@ -2,16 +2,16 @@
 import copy
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from region_cli import independent,evaluate
 from sculpt_cli import recall,record
 from station import read_recipe
-from morpheion_agentkit.atelier import component,change
-from morpheion_agentkit.loft import build
-from morpheion_agentkit import surface_brush as brush
-from morpheion_agentkit import recheck
-from morpheion_agentkit.inspect_surface import scan,issue,restrictions,condition_key
-from morpheion_agentkit.routes import number
+from morpheion_core.atelier import component,change
+from morpheion_core.loft import build
+from morpheion_core import surface_brush as brush
+from morpheion_core import recheck
+from morpheion_core.inspect_surface import scan,issue,restrictions,condition_key
+from morpheion_core.routes import number
 
 
 def read(path):
@@ -100,7 +100,7 @@ def command(op,args,verbose,quiet):
         marked=base[0] if not locked.any() and not opts["保护球"] else scan(p,f,protected=locked,conditions=condition_key(opts["保护球"],None))
         if token=="--唯一":
             # Explicit opt-in only. Never silently choose among competing regions.
-            from morpheion_agentkit.inspect_surface import brief
+            from morpheion_core.inspect_surface import brief
             if len(marked["候选"])!=1 or not marked["候选"][0]["两档一致点"]:
                 return dict(保留原件=True,原因="需要唯一且两档有一致点的候选",**brief(marked)),2
             hit=marked["候选"][0]
@@ -168,7 +168,7 @@ def history(raw,parent,flags,quiet,verbose):
         x,y=old.get("采样",[1])[0],fresh.get("采样",[1])[0]
         check(all(i*y==j*x for i,j in zip(old["起始格数"],fresh["起始格数"])),"采样倍率与基础材料格不符")
         # Compare all common material samples, not just the record's declared source hash.
-        from morpheion_agentkit.function_mesh import load,grid_ids
+        from morpheion_core.function_mesh import load,grid_ids
         grids=[]
         common=np.gcd(old["格数"],fresh["格数"])
         for spec in (old,fresh):

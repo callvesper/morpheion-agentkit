@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parent
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.routes import vec
+from morpheion_core.core import check
+from morpheion_core.routes import vec
 from storage import CACHE, sha, atomic, digest
 
 USAGE = "工程 样件编号 [--特写 X Y Z 高度mm] [--明细]"
@@ -194,9 +194,9 @@ def inspect(expected, program, views):
     import bpy
     import hashlib
     import numpy as np
-    from morpheion_agentkit.live import Frame
-    from morpheion_agentkit.pose import plan
-    from morpheion_agentkit.actuator import apply, reset
+    from morpheion_core.live import Frame
+    from morpheion_core.pose import plan
+    from morpheion_core.actuator import apply, reset
     from loft_payload import restore
 
     c = bpy.context
@@ -268,8 +268,8 @@ def export(key, token, directory, focus):
     import numpy as np
     from loft_payload import restore
     from loft_studio import Assembly, bounds, camera_light
-    from morpheion_agentkit.pose import plan
-    from morpheion_agentkit.actuator import install
+    from morpheion_core.pose import plan
+    from morpheion_core.actuator import install
     from session_client import worker_key
 
     check(bpy.app.background and not bpy.data.filepath, "仅从出厂空后台导出")

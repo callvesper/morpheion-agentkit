@@ -30,7 +30,7 @@ def readout(depth, unit):
 def corners(v, f, x, z, step, limits):
     """RMS of two directional second differences outside the central horizontal strip."""
     import numpy as np
-    from morpheion_agentkit.continuity import project
+    from morpheion_core.continuity import project
 
     axis = np.arange(-80, 81)/4
     vertical = np.arange(-32, 33)/4
@@ -69,9 +69,9 @@ LEVELS = (
 def patches(v, f, x, z, unit, limits, chin, radius_gain=1.0, samples=None):
     """Oriented surface jets. No imputation across cropped skin or missing rays."""
     import numpy as np
-    from morpheion_agentkit.continuity import project
-    from morpheion_agentkit.curvature import jet, shape
-    from morpheion_agentkit.projection import bounds
+    from morpheion_core.continuity import project
+    from morpheion_core.curvature import jet, shape
+    from morpheion_core.projection import bounds
 
     # Work in normalized X, height and posterior depth. Remove a common depth
     # origin before fitting, so translation cannot affect derivatives.
@@ -133,7 +133,7 @@ def measure(spec, path=None, unit_name="mm", with_patches=False):
         except ImportError as exc:
             raise ValueError("取网格需 NumPy，请使用 studio/cli") from exc
         from figure_io import mesh
-        from morpheion_agentkit.projection import rays
+        from morpheion_core.projection import rays
         from storage import sha
 
         require(set(spec) <= {"eye_z","chin_z","seam_z","center_x","depth_range","columns","corner_step"}
@@ -196,8 +196,8 @@ def lip_field(
 ):
     """Continuous displacement of both sides of a relaxed lip seam, millimetres."""
     import numpy as np
-    from morpheion_agentkit.core import smootherstep
-    from morpheion_agentkit.routes import number as scalar, vec
+    from morpheion_core.core import smootherstep
+    from morpheion_core.routes import number as scalar, vec
 
     x, y, z = (v - vec(center, 3, 1e6, "唇心")).T
     w, d, h = [
@@ -240,9 +240,9 @@ def lip_field(
 def preset(spec, path, inside=None, points=False):
     import numpy as np
     from figure_io import mesh
-    from morpheion_agentkit.aperture import visibility, rim_strip, edge_strip
-    from morpheion_agentkit.pose_correct import contact_rows
-    from morpheion_agentkit.routes import number as scalar
+    from morpheion_core.aperture import visibility, rim_strip, edge_strip
+    from morpheion_core.pose_correct import contact_rows
+    from morpheion_core.routes import number as scalar
     from storage import sha
 
     require(isinstance(spec, dict) and path is not None, "预制需要 JSON 和 --mesh")

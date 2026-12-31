@@ -7,7 +7,7 @@ import numpy as np
 import bpy
 from mathutils import Euler
 from plugin_test import array_selection
-from morpheion_agentkit.routes import canonical
+from morpheion_core.routes import canonical
 from viewport_delta import capture
 
 
@@ -217,8 +217,8 @@ def trial(send, shot, installed, folder):
 
 def poses(c, kit, area, raw, folder, send, shot):
     from hashlib import sha256
-    from morpheion_agentkit.live import Frame
-    from morpheion_agentkit.packet import surface_id
+    from morpheion_core.live import Frame
+    from morpheion_core.packet import surface_id
 
     panel = kit.review_panel
     bench = kit.adaptive_panel.workbench
@@ -353,8 +353,8 @@ def poses(c, kit, area, raw, folder, send, shot):
 
 
 def projection(c, kit, area, raw, folder, send, shot):
-    from morpheion_agentkit.live import Frame
-    from morpheion_agentkit.packet import surface_id
+    from morpheion_core.live import Frame
+    from morpheion_core.packet import surface_id
 
     panel = kit.review_panel
     bench = kit.adaptive_panel.workbench
@@ -476,8 +476,8 @@ def projection(c, kit, area, raw, folder, send, shot):
 
 
 def sections(c, kit, area, raw, folder, send, shot):
-    from morpheion_agentkit.live import Frame
-    from morpheion_agentkit.packet import surface_id
+    from morpheion_core.live import Frame
+    from morpheion_core.packet import surface_id
 
     panel = kit.review_panel
     bench = kit.adaptive_panel.workbench

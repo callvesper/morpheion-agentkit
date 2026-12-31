@@ -5,9 +5,9 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.cloth import Cloth
-from morpheion_agentkit.hem import Plan, axes
-from morpheion_agentkit.hem_case import example, motion, pattern
+from morpheion_core.cloth import Cloth
+from morpheion_core.hem import Plan, axes
+from morpheion_core.hem_case import example, motion, pattern
 
 
 class TestHem(unittest.TestCase):

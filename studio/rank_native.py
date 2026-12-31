@@ -10,9 +10,9 @@ import bpy
 from figure_capture import frame
 from figure_io import read, save, keys, label, number
 from fit_native import open_mesh, set_strength
-from morpheion_agentkit.live import array, tree
-from morpheion_agentkit.core import check
-from morpheion_agentkit.continuity import intersection_segment
+from morpheion_core.live import array, tree
+from morpheion_core.core import check
+from morpheion_core.continuity import intersection_segment
 from local_capture import positions, topology
 from rank_infer import evaluate, gauges, gate, locality
 from rank_geometry import norm

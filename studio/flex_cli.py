@@ -3,9 +3,9 @@
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.flex_case import RADII, example, study
-from morpheion_agentkit.flex_plan import plan
+from morpheion_core.core import check
+from morpheion_core.flex_case import RADII, example, study
+from morpheion_core.flex_plan import plan
 from loft_payload import publish
 from station import read_recipe
 from storage import atomic, sha
@@ -30,7 +30,7 @@ def guide():
 def command(args, detail=False):
     args = list(args)
     if args[:1] == ["--分布扭转"]:
-        from morpheion_agentkit.flex_arc import twist_band
+        from morpheion_core.flex_arc import twist_band
         check(len(args) == 2, "flex --twist patch.json")
         spec = read_recipe(args[1])
         fields = {"points", "start", "end", "angle_deg"}
@@ -54,7 +54,7 @@ def command(args, detail=False):
     if args[:1] == ["--示例"] and len(args) <= 2:
         spec = example(*args[1:])
         if move:
-            from morpheion_agentkit.flex_case import linked
+            from morpheion_core.flex_case import linked
 
             spec = linked(spec)
     else:
@@ -124,7 +124,7 @@ def verify():
 def desktop():
     from adaptive_desktop import run
 
-    from morpheion_agentkit.flex_case import linked
+    from morpheion_core.flex_case import linked
     return run(
         review=("关节弧", linked(example()), ("原片", "试算", "装入", "核对", "单撤", "直接选骨", "量链"))
     )

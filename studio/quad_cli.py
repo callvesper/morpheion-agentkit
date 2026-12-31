@@ -1,8 +1,8 @@
 """Trial-only correction and same-case Blender readback of explicit linear morphs."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.quad_relief import adjust
+from morpheion_core.core import check
+from morpheion_core.pose import stamp
+from morpheion_core.quad_relief import adjust
 from loft_payload import publish, wire
 from session_client import study
 from station import read_recipe

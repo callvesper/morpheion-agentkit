@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from diagnosis import diagnose, example, schema
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import canonical
 from tool_index import NEXT
 

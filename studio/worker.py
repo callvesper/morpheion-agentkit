@@ -6,8 +6,8 @@ import bpy
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT))
 os.environ["BLENDER"]=bpy.app.binary_path
-from morpheion_agentkit import bridge
-from morpheion_agentkit.core import check
+from morpheion_core import bridge
+from morpheion_core.core import check
 from session_client import worker_key
 from storage import sha
 
@@ -15,7 +15,7 @@ check(bpy.app.background and not bpy.data.filepath,'只接受无文件启动的�
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 code=worker_key()
-fixed=[Path(__file__),ROOT/'morpheion_agentkit/bridge.py',ROOT/'session_client.py',ROOT/'storage.py']
+fixed=[Path(__file__),ROOT/'morpheion_core/bridge.py',ROOT/'session_client.py',ROOT/'storage.py']
 signature=list(map(sha,fixed))
 broken=False
 calls=0
@@ -44,9 +44,9 @@ def dispatch(msg,progress):
         check(signature==list(map(sha,fixed)),'后台通信组件已更新，请结束这一轮再启动')
         importlib.invalidate_caches()
         for name,module in list(sys.modules.items()):
-            if name in ('__main__','morpheion_agentkit.bridge','storage','session_client'): continue
+            if name in ('__main__','morpheion_core.bridge','storage','session_client'): continue
             file=getattr(module,'__file__',None)
-            if file and Path(file).resolve().parent in (ROOT,ROOT/'morpheion_agentkit'):
+            if file and Path(file).resolve().parent in (ROOT,ROOT/'morpheion_core'):
                 sys.modules.pop(name,None)
         code=worker_key()
         return status()

@@ -5,8 +5,8 @@ from unittest import TestCase, main
 
 import numpy as np
 
-from morpheion_agentkit.atelier import change, component, probe, samples
-from morpheion_agentkit.loft import build
+from morpheion_core.atelier import change, component, probe, samples
+from morpheion_core.loft import build
 
 BENT = dict(路径=[[0, 0, 0, 24, 28], [20, 0, 80, 36, 42], [58, 25, 132, 33, 36]], 分段=10, 环点=32)
 
@@ -145,7 +145,7 @@ class Refinement(TestCase):
         self.assertGreater(d[15, 63], 0.3)
 
     def test_projected_pins(self):
-        from morpheion_agentkit.sweep import chart_distances
+        from morpheion_core.sweep import chart_distances
 
         raw = change(self.shape, None, [("对齐", None)])
         pen = raw["修形"][0]
@@ -230,7 +230,7 @@ class SectionDeform(TestCase):
         np.testing.assert_array_equal(restored["v"], src["v"])
 
     def test_material_and_axis(self):
-        from morpheion_agentkit.forms import deform_sections
+        from morpheion_core.forms import deform_sections
 
         src, _ = build(self.raw)
         p, f = src["v"], src["f"]
@@ -254,7 +254,7 @@ class SectionDeform(TestCase):
         np.testing.assert_allclose(q[i, 1:], v[i, 1:] * [41/40, 35.5/36] + [.2, .4], atol=.002)
 
     def test_refusals(self):
-        from morpheion_agentkit.forms import deform_sections
+        from morpheion_core.forms import deform_sections
 
         m, _ = build(self.raw)
         original = m["v"].copy()
@@ -270,8 +270,8 @@ class SectionDeform(TestCase):
 class FromScratch(TestCase):
     def test_roundtrip_across_resolutions(self):
         import json
-        from morpheion_agentkit.loft import anchor, material_point
-        from morpheion_agentkit.routes import canonical
+        from morpheion_core.loft import anchor, material_point
+        from morpheion_core.routes import canonical
 
         rng = np.random.default_rng(7432)
         for n in (20, 24, 32, 48, 96, 124, 180, 224, 256):
@@ -325,7 +325,7 @@ class FromScratch(TestCase):
         self.assertAlmostEqual(trial["轮廓实测"]["最大偏差mm"], 0.08, places=5)
 
     def test_smooth_nonuniform(self):
-        from morpheion_agentkit.sweep import smooth_path
+        from morpheion_core.sweep import smooth_path
 
         t = np.array([0.0, 2.0, 15.0, 22.0, 31.0])
         pts = np.column_stack([t, 5 * t + 2, np.sin(t)])
@@ -358,7 +358,7 @@ class FromScratch(TestCase):
             self.assertRaises(ValueError, list, samples(ornate(bad)))
 
     def test_common_region(self):
-        from morpheion_agentkit.atelier import compare_brush
+        from morpheion_core.atelier import compare_brush
 
         first = dict(控点=[dict(定位=dict(截面=1, 角度=90), 法向=0.1)])
         r = compare_brush(dict(BENT, 修形=first), 1, [14, 18, 21])

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from storage import canonical
 from session_client import CACHE
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 MAX_BYTES = 24 * 1024 * 1024
 TAG = "函数配方摘要"

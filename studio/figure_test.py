@@ -270,7 +270,7 @@ def foot_tests(folder):
 
 def curves(folder):
     from figure_curves import cut_limb, mask_caps
-    from morpheion_agentkit.body_scan import arm_join, component
+    from morpheion_core.body_scan import arm_join, component
     import numpy as np
 
     landmark_tests()

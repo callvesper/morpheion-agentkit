@@ -1,9 +1,9 @@
 """Share one measured change of motion across an explicit mesh group."""
 
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.transfer import Plan
-from morpheion_agentkit.transfer_case import example
+from morpheion_core.core import check
+from morpheion_core.transfer import Plan
+from morpheion_core.transfer_case import example
 from interpose_cli import file_run, verify_copy
 from loft_payload import publish
 from station import read_recipe
@@ -34,7 +34,7 @@ def command(args, detail=False):
         args = [x for x in args if x != "--柔摆"]
     check(len(args) == 1 or args == ["--示例", "--工程"], "请查看 帮助 转移")
     if sway:
-        from morpheion_agentkit.sway_case import example as swing
+        from morpheion_core.sway_case import example as swing
 
         doc = swing()
     else:
@@ -43,11 +43,11 @@ def command(args, detail=False):
         type(doc) is dict and set(doc) == {"对象", "配方"} and type(doc["对象"]) is str and doc["对象"],
         "请指定对象和配方",
     )
-    from morpheion_agentkit.pose import stamp
+    from morpheion_core.pose import stamp
 
     spec = doc["配方"]
     if type(spec) is dict and "柔摆" in spec:
-        from morpheion_agentkit.sway import Motion
+        from morpheion_core.sway import Motion
 
         m = Motion(spec)
         titles = m.primary
@@ -81,7 +81,7 @@ def desktop(sway=False):
     from adaptive_desktop import run
 
     if sway:
-        from morpheion_agentkit.sway_case import example as swing
+        from morpheion_core.sway_case import example as swing
 
         return run(review=("柔摆", swing(), ("原片", "试算", "装入", "复测", "峰帧", "单撤", "手调")))
     return run(review=("转移", example(), ("原片", "试算", "装入", "复测", "峰帧", "单撤", "手调")))

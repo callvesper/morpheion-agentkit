@@ -6,13 +6,13 @@ import bpy
 import numpy as np
 from mathutils import Matrix
 
-from morpheion_agentkit.live import Frame
-from morpheion_agentkit.workbench import fingerprint
+from morpheion_core.live import Frame
+from morpheion_core.workbench import fingerprint
 from review_desktop import click
 
 
 def exercise(c, kit, area, ui, raw, send, shot):
-    from morpheion_agentkit.hinge_case import Study
+    from morpheion_core.hinge_case import Study
 
     demo = importlib.import_module(kit.__name__ + ".bend_demo")
     c.window.scene = bpy.data.scenes.new("折角 · 隔离桌面")

@@ -7,18 +7,18 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit import bend_demo, bend_replay
-from morpheion_agentkit.bend_pack import Layer, Skin, lengths
-from morpheion_agentkit.bend_scene import Surface, rollback
-from morpheion_agentkit.continuity import self_crossings
-from morpheion_agentkit.core import check
-from morpheion_agentkit.hinge import Hinge
-from morpheion_agentkit.hinge_case import KINDS, Study, example
-from morpheion_agentkit.hinge_keys import Overlay, open_layer, revoke
-from morpheion_agentkit.live import Frame
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.stretch_relay import Relay
-from morpheion_agentkit.workbench import fingerprint
+from morpheion_core import bend_demo, bend_replay
+from morpheion_core.bend_pack import Layer, Skin, lengths
+from morpheion_core.bend_scene import Surface, rollback
+from morpheion_core.continuity import self_crossings
+from morpheion_core.core import check
+from morpheion_core.hinge import Hinge
+from morpheion_core.hinge_case import KINDS, Study, example
+from morpheion_core.hinge_keys import Overlay, open_layer, revoke
+from morpheion_core.live import Frame
+from morpheion_core.pose import stamp
+from morpheion_core.stretch_relay import Relay
+from morpheion_core.workbench import fingerprint
 from storage import atomic, sha
 from stretch_relay_check import CUES, trial
 
@@ -185,7 +185,7 @@ def audit(c, kind, record):
 
 
 def fingerprint_coords(values):
-    from morpheion_agentkit.live import fingerprint as digest
+    from morpheion_core.live import fingerprint as digest
 
     return digest(values)
 

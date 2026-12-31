@@ -3,8 +3,8 @@
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.phase import chain_plan, compare, tracked
+from morpheion_core.core import check
+from morpheion_core.phase import chain_plan, compare, tracked
 from station import read_recipe
 from storage import atomic, sha
 
@@ -43,7 +43,7 @@ def example():
 
 def measured(s):
     from flex_study import motion
-    from morpheion_agentkit.flex_case import RADII
+    from morpheion_core.flex_case import RADII
 
     ticks = s["试片"]["弯角度"]
     radius = RADII[s["对象"]]
@@ -95,7 +95,7 @@ def command(args, detail=False):
     if args == ["--示例"]:
         return compare(example(), True) if detail else example(), 0
     if args[:1] == ["--量表示例"] and len(args) <= 2:
-        from morpheion_agentkit.flex_case import example as sample
+        from morpheion_core.flex_case import example as sample
 
         return measured(sample(*args[1:])), 0
     if args[:1] == ["--量链"] and len(args) in (3, 4):
@@ -111,8 +111,8 @@ def command(args, detail=False):
 
 def verify():
     from flex_study import export
-    from morpheion_agentkit.flex_case import example as sample
-    from morpheion_agentkit.flex_case import linked
+    from morpheion_core.flex_case import example as sample
+    from morpheion_core.flex_case import linked
 
     outcome = {}
     with tempfile.TemporaryDirectory() as root:
@@ -154,7 +154,7 @@ def verify():
 
 def desktop():
     from adaptive_desktop import run
-    from morpheion_agentkit.flex_case import example as sample
-    from morpheion_agentkit.flex_case import linked
+    from morpheion_core.flex_case import example as sample
+    from morpheion_core.flex_case import linked
 
     return run(review=("相位", linked(sample()), ("原片", "复查", "峰差", "复位")))

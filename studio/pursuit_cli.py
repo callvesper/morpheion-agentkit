@@ -1,10 +1,10 @@
 """Run a bounded adaptive pass. Only then may a new, independent uniform sweep start."""
 
 from time import monotonic
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pursuit import Schedule
-from morpheion_agentkit.segmented import Segmented
-from morpheion_agentkit.pose import stamp
+from morpheion_core.core import check
+from morpheion_core.pursuit import Schedule
+from morpheion_core.segmented import Segmented
+from morpheion_core.pose import stamp
 from pose_cli import interpolation_grid
 from topology_cli import verify
 

@@ -2,12 +2,12 @@
 
 from types import SimpleNamespace
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.retopology import apply_fields, bind, opaque
-from morpheion_agentkit.atelier import component
-from morpheion_agentkit.pose import stamp, plan
-from morpheion_agentkit.retention import candidate
-from morpheion_agentkit.routes import number
+from morpheion_core.core import check
+from morpheion_core.retopology import apply_fields, bind, opaque
+from morpheion_core.atelier import component
+from morpheion_core.pose import stamp, plan
+from morpheion_core.retention import candidate
+from morpheion_core.routes import number
 from loft_payload import publish
 from review_cli import retrieve, reconstruct
 from topology_cli import command as topology, verify
@@ -104,9 +104,9 @@ def assemble(d, trial, raw, trace, result):
 
 
 def mark(code, data, d, trial, trace, pair, result, out, opt, quiet, verbose):
-    from morpheion_agentkit.packet import surface_id
-    from morpheion_agentkit.retention import necessary
-    from morpheion_agentkit.review_data import read_file, edge_stamp, seal, tickets
+    from morpheion_core.packet import surface_id
+    from morpheion_core.retention import necessary
+    from morpheion_core.review_data import read_file, edge_stamp, seal, tickets
     from region_cli import evaluate
     from review_cli import address
 

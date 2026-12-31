@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from morpheion_agentkit.depth import VIEWS
-from morpheion_agentkit.routes import check
+from morpheion_core.depth import VIEWS
+from morpheion_core.routes import check
 
 
 def options(args):

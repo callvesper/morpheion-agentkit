@@ -2,9 +2,9 @@
 
 import json
 from pathlib import Path
-from morpheion_agentkit.core import check
-from morpheion_agentkit.function_mesh import unpack
-from morpheion_agentkit.pose import sparse, stamp
+from morpheion_core.core import check
+from morpheion_core.function_mesh import unpack
+from morpheion_core.pose import sparse, stamp
 
 
 def example(gap=2.0):

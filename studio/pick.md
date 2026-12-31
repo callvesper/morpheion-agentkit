@@ -39,4 +39,4 @@
 - 不指定实拍时默认选用工程保存的机位、灯光和时刻。只在独立进程内临时切换，读后恢复。输入工程需有原生摄影场景。面号、点号、三角序属于当前依赖图的求值网格。修改器改变拓扑后不能把它们当作原始网格点号。
 - 纯数据用 `./cli pick mesh.json`。格式见 `./cli help pick`。每个网格用一个二元数组，依次给世界毫米点和三角面点号。可加「分段」，按网格名给出连续不重叠的「名称」「点数」和可选「横点」。必须覆盖整件，不能有跨段三角形。原生工程从发束和饰组记录提取分段，比较实际环序和命中三角面的顶点组。
 - 一次 1–256 件，1–1,024 个不重复的像素，1–64 个返回层。并列容差默认 0.001 mm。按像素中心、双面不透明测量，排除摄影幕布、实例、透明混合和抗锯齿。仅查所列网格，不会补入未选邻件。显示与最终渲染的细分级别不同时需另核对。
-- 在插件代码里可调用 `morpheion_agentkit.pick_scene.stage(c, objects, pixels)`，明确提供当前求值对象。需要临时切换机灯和时间时用 `morpheion_agentkit.pick_scene.read(c, doc)`。在独立 Python 中用 `morpheion_agentkit.photo_pick.capture(meshes, camera, pixels)`。
+- 在插件代码里可调用 `morpheion_core.pick_scene.stage(c, objects, pixels)`，明确提供当前求值对象。需要临时切换机灯和时间时用 `morpheion_core.pick_scene.read(c, doc)`。在独立 Python 中用 `morpheion_core.photo_pick.capture(meshes, camera, pixels)`。

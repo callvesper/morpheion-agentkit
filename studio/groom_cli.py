@@ -3,9 +3,9 @@
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.groom import Plan
-from morpheion_agentkit.groom_case import along, example
+from morpheion_core.core import check
+from morpheion_core.groom import Plan
+from morpheion_core.groom_case import along, example
 from interpose_cli import file_run
 from loft_payload import publish
 from station import read_recipe

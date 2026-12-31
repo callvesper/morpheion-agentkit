@@ -5,10 +5,10 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.cladding import Plan
-from morpheion_agentkit.cladding_case import cover, example
-from morpheion_agentkit.cloth import Cloth
-from morpheion_agentkit.hem_case import pattern
+from morpheion_core.cladding import Plan
+from morpheion_core.cladding_case import cover, example
+from morpheion_core.cloth import Cloth
+from morpheion_core.hem_case import pattern
 
 
 class Cases(unittest.TestCase):

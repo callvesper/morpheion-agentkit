@@ -3,10 +3,10 @@
 import unittest
 from copy import deepcopy
 
-from morpheion_agentkit.grade import Adjustment, shading, sheen
-from morpheion_agentkit.grade_case import example, sample
-from morpheion_agentkit.paint_case import programs
-from morpheion_agentkit.pigment import recipe
+from morpheion_core.grade import Adjustment, shading, sheen
+from morpheion_core.grade_case import example, sample
+from morpheion_core.paint_case import programs
+from morpheion_core.pigment import recipe
 
 
 def change(key, delta, ev=0.0):

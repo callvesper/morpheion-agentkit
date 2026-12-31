@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 
 from command_catalog import COMMANDS, GROUPS, SESSION, checks
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pages import location
+from morpheion_core.core import check
+from morpheion_core.pages import location
 
 
 @dataclass(frozen=True)

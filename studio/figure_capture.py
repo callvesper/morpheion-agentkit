@@ -7,7 +7,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from figure_io import JOINTS, read, save, keys, number, label, output
 from storage import sha
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 
 def manifest(mode):
@@ -58,7 +58,7 @@ def frame(c, t):
 
 
 def take(cfg, c, obj, scale, work, info):
-    from morpheion_agentkit.lock_guard import evaluated
+    from morpheion_core.lock_guard import evaluated
 
     keys(cfg, "装配 装配摘要 名称 场景 网格 帧 关节 标高 锚高 中线 分组 类别 说明")
     dg = frame(c, cfg["帧"])

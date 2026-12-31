@@ -2,9 +2,9 @@
 
 import math
 
-from morpheion_agentkit.cloth import Cloth
-from morpheion_agentkit.cloth_motion import simulate
-from morpheion_agentkit.core import check
+from morpheion_core.cloth import Cloth
+from morpheion_core.cloth_motion import simulate
+from morpheion_core.core import check
 from loft_payload import publish
 from station import read_recipe
 
@@ -109,7 +109,7 @@ def adjust(args, save, detail):
     Cloth(spec)
     result = {}
     if args[1] == "--放量":
-        from morpheion_agentkit.cloth_grade import EaseField
+        from morpheion_core.cloth_grade import EaseField
 
         fitted, report = EaseField(params).tailor(spec)
         result["放量"] = report

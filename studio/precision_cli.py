@@ -1,11 +1,11 @@
 """Local material-space feature checks, optionally on Blender readback."""
 
 import numpy as np
-from morpheion_agentkit.atelier import component
-from morpheion_agentkit.core import check
-from morpheion_agentkit.landform import inspect
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.packet import surface_id, ticket
+from morpheion_core.atelier import component
+from morpheion_core.core import check
+from morpheion_core.landform import inspect
+from morpheion_core.loft import build
+from morpheion_core.packet import surface_id, ticket
 from region_cli import evaluate, independent
 from station import read_recipe
 

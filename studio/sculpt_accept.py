@@ -4,7 +4,7 @@ from time import perf_counter
 
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 from cpp_runner import generate
 from head_accept import SOURCE, STUDIES, Round, exercise, read
@@ -17,7 +17,7 @@ from sculpt_cli import current, recall
 from session_client import CACHE
 from shape_check import diagnose, gauges
 from structure_accept import ear_trial, exercise_controls, eye_line, recovery_trials
-from morpheion_agentkit.routes import canonical
+from morpheion_core.routes import canonical
 
 
 def effort(key, run):
@@ -210,7 +210,7 @@ def verify(live, quiet, save=False, render=False):
         report["全函数对照"] = dict(生成秒=meta["求值秒"], 配方=str(publish(full)), **analytic)
         # The full analytic control retains the historical UV distribution.
         # Compare identical front-view rays, never corresponding row numbers.
-        from morpheion_agentkit.projection import rays
+        from morpheion_core.projection import rays
 
         probes = np.array(
             [[x, z] for x in range(-44, 45, 4) for z in range(108, 173, 4)]

@@ -3,11 +3,11 @@
 import json
 import re
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.density import FACET_LIMIT_MM, failures_at
-from morpheion_agentkit.pose import stamp, plan
-from morpheion_agentkit.retopology import Draft
-from morpheion_agentkit.routes import number
+from morpheion_core.core import check
+from morpheion_core.density import FACET_LIMIT_MM, failures_at
+from morpheion_core.pose import stamp, plan
+from morpheion_core.retopology import Draft
+from morpheion_core.routes import number
 from loft_payload import path_for, publish, read, wire
 from region_cli import independent
 from session_client import study
@@ -325,7 +325,7 @@ def command(args, verbose=False, quiet=True):
         k = flags["--查"]
         out["查点"] = dict(**identify(d.net, k), 原点权重=d.transfer.describe(k))
     if "--测区" in flags:
-        from morpheion_agentkit.density import compare
+        from morpheion_core.density import compare
 
         check(back is None, "测区用于原网向密网的对照")
         out["测区"] = compare(d, flags["--测区"], verbose)
@@ -363,7 +363,7 @@ def command(args, verbose=False, quiet=True):
 
 
 def return_edits(d, fine, flags, out, quiet, verbose, key):
-    from morpheion_agentkit.review_data import PIN_LIMIT
+    from morpheion_core.review_data import PIN_LIMIT
 
     trace = {} if flags.get("--定位") or verbose else None
     coarse, r = d.back(fine, trace=trace)
@@ -381,11 +381,11 @@ def return_edits(d, fine, flags, out, quiet, verbose, key):
         return out, 2
     low = high = None
     if d.control:
-        from morpheion_agentkit.atelier import component
+        from morpheion_core.atelier import component
 
         shape = component(fine, d.name)["形体"]
-        from morpheion_agentkit.loft import build
-        from morpheion_agentkit.retopology import bind
+        from morpheion_core.loft import build
+        from morpheion_core.retopology import bind
 
         p = trace["p"] if trace is not None else build(shape)[0]["v"]
         fine = bind(fine, d.name, p, d.net, component(fine, d.name)["面组"], stamp(fine))

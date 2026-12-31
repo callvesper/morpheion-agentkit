@@ -8,9 +8,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
-from morpheion_agentkit.orn_motion import animate
-from morpheion_agentkit.ornament import Assembly
+from morpheion_core.core import check
+from morpheion_core.orn_motion import animate
+from morpheion_core.ornament import Assembly
 from storage import atomic, canonical, digest, sha
 
 
@@ -74,9 +74,9 @@ def create(c, kit, spec, run, model):
 def audit(c, kit, spec, run, model):
     import bpy
 
-    from morpheion_agentkit.live import array, fingerprint
-    from morpheion_agentkit.lock_guard import evaluated
-    from morpheion_agentkit.orn_mesh import UV, contacts, inspect
+    from morpheion_core.live import array, fingerprint
+    from morpheion_core.lock_guard import evaluated
+    from morpheion_core.orn_mesh import UV, contacts, inspect
 
     scene = c.scene
     check(
@@ -137,7 +137,7 @@ def audit(c, kit, spec, run, model):
     c.view_layer.update()
     edges = array(m.edges, "vertices", 2, "i")
 
-    from morpheion_agentkit.orn_lace import EdgeAudit, deform
+    from morpheion_core.orn_lace import EdgeAudit, deform
 
     binding = report["绑定"] if run else {}
     audit = EdgeAudit(group, edges, binding)
@@ -149,10 +149,10 @@ def audit(c, kit, spec, run, model):
     error = rigid = control = 0.0
     marks = []
     links = report["连接"] if run else []
-    from morpheion_agentkit.orn_float import separation
+    from morpheion_core.orn_float import separation
 
     gap = 0.0
-    from morpheion_agentkit.orn_swing import sample as swing_sample
+    from morpheion_core.orn_swing import sample as swing_sample
 
     avoided = None
     margin = None

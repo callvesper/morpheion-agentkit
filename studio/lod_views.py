@@ -10,7 +10,7 @@ from mathutils import Matrix
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from figure_io import save
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 
 PALETTE = {

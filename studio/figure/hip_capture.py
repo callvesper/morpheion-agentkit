@@ -6,8 +6,8 @@ import bpy, numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from local_capture import select, positions, topology
-from morpheion_agentkit.bend_scene import transforms
-from morpheion_agentkit.live import array
+from morpheion_core.bend_scene import transforms
+from morpheion_core.live import array
 from figure.figure_guide import hip
 from figure.figure_guide.guide import require, number
 from storage import sha

@@ -7,9 +7,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.photo_pick import capture
-from morpheion_agentkit.pose import stamp
+from morpheion_core.core import check
+from morpheion_core.photo_pick import capture
+from morpheion_core.pose import stamp
 from station import read_recipe
 from storage import ROOT, atomic, sha
 
@@ -165,7 +165,7 @@ def command(args, detail=False):
 
 
 def verify():
-    from morpheion_agentkit.photo_recipe import example, recipe
+    from morpheion_core.photo_recipe import example, recipe
     from photo_study import export
 
     doc = example()

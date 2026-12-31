@@ -3,11 +3,11 @@
 import json
 import numpy as np
 
-from morpheion_agentkit.bend_pack import lengths
-from morpheion_agentkit.core import check
-from morpheion_agentkit.hinge_case import KINDS, Study, example
-from morpheion_agentkit.jet import ease
-from morpheion_agentkit.stretch_relay import Relay, derivative, options
+from morpheion_core.bend_pack import lengths
+from morpheion_core.core import check
+from morpheion_core.hinge_case import KINDS, Study, example
+from morpheion_core.jet import ease
+from morpheion_core.stretch_relay import Relay, derivative, options
 
 # Limit, area target and one-pass travel. The hinge limits are the original study limits.
 CUES = {

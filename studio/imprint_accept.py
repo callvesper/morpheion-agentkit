@@ -1,8 +1,8 @@
 """Depth pin, explicit UV seam, shape keys and protected surroundings on a closed cushion."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.function_mesh import pack, unpack
-from morpheion_agentkit.pose import stamp
+from morpheion_core.core import check
+from morpheion_core.function_mesh import pack, unpack
+from morpheion_core.pose import stamp
 from imprint_cli import run
 from loft_payload import read
 from pose_accept import paired_example

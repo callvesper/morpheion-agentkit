@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from addon_reference import verified
 from storage import CACHE, ROOT, canonical, digest, sha
 

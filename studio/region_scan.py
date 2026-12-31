@@ -2,9 +2,9 @@
 
 import numpy as np
 
-from morpheion_agentkit.core import check, groups
-from morpheion_agentkit.function_mesh import selector
-from morpheion_agentkit.region import directions, guards, lattice
+from morpheion_core.core import check, groups
+from morpheion_core.function_mesh import selector
+from morpheion_core.region import directions, guards, lattice
 
 
 def contrast(points, info, blocked=None):
@@ -206,7 +206,7 @@ def retest(p, q, info, pen, stats, hit=None):
     A falling residual is only a screening signal. Geometric error against a known
     clean surface is measured independently in head_score.
     """
-    from morpheion_agentkit.function_mesh import address
+    from morpheion_core.function_mesh import address
 
     zones = pen["保护区"]
     prior = observe(p, info, zones)

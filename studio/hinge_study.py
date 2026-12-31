@@ -9,9 +9,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.bend_pack import lengths
-from morpheion_agentkit.core import check
-from morpheion_agentkit.hinge_case import Study
+from morpheion_core.bend_pack import lengths
+from morpheion_core.core import check
+from morpheion_core.hinge_case import Study
 from storage import atomic, digest, sha
 
 
@@ -35,8 +35,8 @@ def export(spec):
 
 
 def calibrated(c, study, kit):
-    from morpheion_agentkit.bend_scene import Surface
-    from morpheion_agentkit.hinge import Hinge
+    from morpheion_core.bend_scene import Surface
+    from morpheion_core.hinge import Hinge
 
     recipe = study.case.controls()
     s = Surface(c, extra=["保护材料", "作用材料"])
@@ -49,8 +49,8 @@ def build(c, kit, path, study):
     import bpy
     from mathutils import Matrix
 
-    from morpheion_agentkit.live import fingerprint
-    from morpheion_agentkit.workbench import fingerprint as mesh_id
+    from morpheion_core.live import fingerprint
+    from morpheion_core.workbench import fingerprint as mesh_id
 
     trial = study.case
     demo = importlib.import_module(kit.__name__ + ".bend_demo")
@@ -104,10 +104,10 @@ def build(c, kit, path, study):
 def audit(c, kit, path, study):
     import bpy
 
-    from morpheion_agentkit.bend_scene import Surface
-    from morpheion_agentkit.continuity import self_crossings
-    from morpheion_agentkit.live import Frame, fingerprint
-    from morpheion_agentkit.workbench import fingerprint as mesh_id
+    from morpheion_core.bend_scene import Surface
+    from morpheion_core.continuity import self_crossings
+    from morpheion_core.live import Frame, fingerprint
+    from morpheion_core.workbench import fingerprint as mesh_id
 
     trial = study.case
     obj = c.active_object

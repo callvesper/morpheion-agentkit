@@ -18,8 +18,8 @@ from cli import main
 from figure_io import read, save
 from fit_cli import validate
 from fit_gauges import gauges, measure
-from morpheion_agentkit.local_guard import Protection
-from morpheion_agentkit.proxy_fit import solve
+from morpheion_core.local_guard import Protection
+from morpheion_core.proxy_fit import solve
 from interface import TOPICS, dispatch
 from storage import ROOT, digest, sha
 

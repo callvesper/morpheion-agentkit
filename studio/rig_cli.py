@@ -1,11 +1,11 @@
 """Material validation and editable character-independent multi-object rigs."""
 
-from morpheion_agentkit.articulation import angles as extract
-from morpheion_agentkit.core import check
-from morpheion_agentkit.motion_frames import between
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.routes import vec
-from morpheion_agentkit.skinfield import Binding
+from morpheion_core.articulation import angles as extract
+from morpheion_core.core import check
+from morpheion_core.motion_frames import between
+from morpheion_core.pose import stamp
+from morpheion_core.routes import vec
+from morpheion_core.skinfield import Binding
 from loft_payload import publish
 from measure_cli import run as measure
 from station import read_recipe
@@ -103,7 +103,7 @@ def run(
 ):
     note = {}
     if corrections is not None:
-        from morpheion_agentkit.pose_correct import apply
+        from morpheion_core.pose_correct import apply
 
         note = dict(原控制摘要=stamp(ctrl), 原绑定摘要=stamp(raw), 补形摘要=stamp(corrections))
         ctrl, raw, note["补形"], converted = apply(doc, ctrl, raw, corrections, include_targets=True)

@@ -16,8 +16,8 @@ import sys
 import tempfile
 from time import monotonic
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.routes import number
+from morpheion_core.core import check
+from morpheion_core.routes import number
 
 HERE = Path(__file__).resolve().parent
 SDK = HERE / "cpp"
@@ -300,7 +300,7 @@ class Reader:
 def generate(code, params, density=1, tolerance=0.0, rebuild=False):
     check(sys.platform == "linux", "C++ 用户源码需要 Linux 安全隔离，未执行。请使用 JSON 放样等工具")
     import fcntl
-    from morpheion_agentkit.function_mesh import pack, KINDS
+    from morpheion_core.function_mesh import pack, KINDS
 
     check(type(params) is dict and len(params) <= 64, "参数需为至多 64 个键值对")
     check(type(density) is int and 1 <= density <= 32, "倍率需为 1–32 的整数")

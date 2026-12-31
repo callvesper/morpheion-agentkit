@@ -2,14 +2,14 @@
 from copy import deepcopy
 import numpy as np
 
-from morpheion_agentkit.core import check, edge_key, edge_runs
-from morpheion_agentkit.forms import section_ring
-from morpheion_agentkit.profile_field import segments
-from morpheion_agentkit.flex_case import RADII,example,linked,study
-from morpheion_agentkit.flex_link import RollingPair,Transfer,axis_rotation,check_path,packet,parse,rigid,swing,unpack
-from morpheion_agentkit.flex_motion import Tracker
-from morpheion_agentkit.flex_plan import plan
-from morpheion_agentkit.flex_slice import rings
+from morpheion_core.core import check, edge_key, edge_runs
+from morpheion_core.forms import section_ring
+from morpheion_core.profile_field import segments
+from morpheion_core.flex_case import RADII,example,linked,study
+from morpheion_core.flex_link import RollingPair,Transfer,axis_rotation,check_path,packet,parse,rigid,swing,unpack
+from morpheion_core.flex_motion import Tracker
+from morpheion_core.flex_plan import plan
+from morpheion_core.flex_slice import rings
 
 
 def rejected(fn):
@@ -19,7 +19,7 @@ def rejected(fn):
 
 
 def twist_tests():
-    from morpheion_agentkit.flex_arc import twist_band
+    from morpheion_core.flex_arc import twist_band
     # Oblique shaft, elliptical rings, translated origin and both signs of roll.
     origin = np.array([17., 4., -9.])
     axes = axis_rotation(2, 41.) @ axis_rotation(1, 32.)
@@ -150,7 +150,7 @@ def data_tests():
 
 
 def area_tests():
-    from morpheion_agentkit.bend_probe import Window
+    from morpheion_core.bend_probe import Window
 
     p = np.array([[0., 0., 0.], [2., 0., 0.], [0., 2., 0.], [2., 2., 0.]])
     watch = Window(p, np.array([[0, 1, 2], [2, 1, 3]]))
@@ -169,8 +169,8 @@ def area_tests():
 
 
 def offset_tests():
-    from morpheion_agentkit.bend_case import Case, turn
-    from morpheion_agentkit.flex_arc import Arc, axis_offsets, settings
+    from morpheion_core.bend_case import Case, turn
+    from morpheion_core.flex_arc import Arc, axis_offsets, settings
 
     patch = example("斜指节")
     v = Case(patch["试片"])

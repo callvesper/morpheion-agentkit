@@ -3,9 +3,9 @@
 from contextlib import contextmanager
 import numpy as np
 from figure_io import keys, label, number, save
-from morpheion_agentkit.core import check
-from morpheion_agentkit.live import array
-from morpheion_agentkit.local_guard import world_corners
+from morpheion_core.core import check
+from morpheion_core.live import array
+from morpheion_core.local_guard import world_corners
 from storage import sha
 
 

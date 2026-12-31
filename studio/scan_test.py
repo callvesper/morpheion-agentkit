@@ -3,7 +3,7 @@
 import os, subprocess, tempfile, json
 from pathlib import Path
 import numpy as np
-from morpheion_agentkit.body_scan import mesh_reader, analyze, chain, compare, component, side
+from morpheion_core.body_scan import mesh_reader, analyze, chain, compare, component, side
 from scan_cli import sample
 from addon_reference import verified, archive
 

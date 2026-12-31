@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import zipfile
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 REPO = "https://github.com/callvesper/morpheion-blender-addon"
 RELEASE = REPO + "/releases/tag/4.5-0.0.1"

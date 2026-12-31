@@ -8,9 +8,9 @@ import subprocess
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
-from morpheion_agentkit.coupled_case import strip, material, run
-from morpheion_agentkit.coupled_nodes import build
+from morpheion_core.core import check
+from morpheion_core.coupled_case import strip, material, run
+from morpheion_core.coupled_nodes import build
 from storage import atomic, sha
 
 TITLE = "Pair travel"

@@ -2,13 +2,13 @@
 import resource
 from time import perf_counter
 from pathlib import Path
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import atomic,digest
 from session_client import CACHE,study
 
 from loft_payload import publish
 from cpp_runner import generate
-from morpheion_agentkit.routes import canonical
+from morpheion_core.routes import canonical
 from sculpt_cli import recall,record
 from region_cli import evaluate
 from cli import main

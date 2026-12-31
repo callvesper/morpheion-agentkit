@@ -10,12 +10,12 @@ from mathutils import Matrix
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.actuator import apply, install, reset
-from morpheion_agentkit.core import check
-from morpheion_agentkit.live import Frame
-from morpheion_agentkit.pose import plan, stamp
-from morpheion_agentkit.silhouette import camera
-from morpheion_agentkit.workbench import create
+from morpheion_core.actuator import apply, install, reset
+from morpheion_core.core import check
+from morpheion_core.live import Frame
+from morpheion_core.pose import plan, stamp
+from morpheion_core.silhouette import camera
+from morpheion_core.workbench import create
 from storage import sha, atomic
 
 
@@ -53,9 +53,9 @@ def render(folder, stack):
     references = {}
     rig_meta = {k + "摘要": stamp(request[k]) for k in ("绑定", "随面映射") if k in request}
     if "绑定" in request:
-        from morpheion_agentkit.skinfield import Binding
-        from morpheion_agentkit.stencil import Transfer
-        from morpheion_agentkit import armature, follow_mesh
+        from morpheion_core.skinfield import Binding
+        from morpheion_core.stencil import Transfer
+        from morpheion_core import armature, follow_mesh
 
         binding = Binding(doc, program, request["绑定"])
         references = {title: (case, rot) for title, case, rot, _ in binding.poses}

@@ -8,9 +8,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.bend_case import Case
-from morpheion_agentkit.bend_pack import lengths
-from morpheion_agentkit.core import check
+from morpheion_core.bend_case import Case
+from morpheion_core.bend_pack import lengths
+from morpheion_core.core import check
 from storage import atomic, digest, sha
 
 
@@ -37,7 +37,7 @@ def build(c, kit, path, case):
     import bpy
     from mathutils import Matrix
 
-    from morpheion_agentkit.workbench import fingerprint
+    from morpheion_core.workbench import fingerprint
 
     demo = importlib.import_module(kit.__name__ + ".bend_demo")
     obj = demo.make(c, case)
@@ -70,9 +70,9 @@ def build(c, kit, path, case):
 def audit(c, kit, path, case):
     import bpy
 
-    from morpheion_agentkit.continuity import self_crossings
-    from morpheion_agentkit.live import Frame, fingerprint
-    from morpheion_agentkit.workbench import fingerprint as mesh_id
+    from morpheion_core.continuity import self_crossings
+    from morpheion_core.live import Frame, fingerprint
+    from morpheion_core.workbench import fingerprint as mesh_id
 
     scene = c.scene
     obj = c.active_object

@@ -1,4 +1,4 @@
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from station import read_recipe
 from loft_payload import wire
 from region_cli import independent

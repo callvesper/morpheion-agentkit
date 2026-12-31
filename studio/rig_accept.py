@@ -2,9 +2,9 @@
 
 from copy import deepcopy
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.pose_correct import apply
+from morpheion_core.core import check
+from morpheion_core.pose import stamp
+from morpheion_core.pose_correct import apply
 from rig_cli import example, run
 from station import read_recipe
 from rig_test import automatic_example, joint_proposal, proposal, surface_example
@@ -184,7 +184,7 @@ def specimen(doc, ctrl, raw, spec, rulers, record, collision, mixed, targets):
     import zipfile
     from pathlib import Path
 
-    from morpheion_agentkit.routes import canonical
+    from morpheion_core.routes import canonical
     from storage import ROOT, sha
 
     directory = ROOT / "release"

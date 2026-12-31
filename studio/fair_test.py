@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from cli import main
-from morpheion_agentkit.fair_patch import fair, terms
+from morpheion_core.fair_patch import fair, terms
 from interface import dispatch
 
 

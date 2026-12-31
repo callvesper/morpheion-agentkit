@@ -1,8 +1,8 @@
 """CLI for deterministic signal response and the independent cold-open bench."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.response import Response
-from morpheion_agentkit.response_case import example
+from morpheion_core.core import check
+from morpheion_core.response import Response
+from morpheion_core.response_case import example
 from loft_payload import publish
 from station import read_recipe
 

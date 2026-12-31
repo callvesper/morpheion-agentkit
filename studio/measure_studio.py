@@ -4,15 +4,15 @@ from contextlib import ExitStack
 import bpy
 import numpy as np
 
-from morpheion_agentkit import actuator, armature, follow_mesh
-from morpheion_agentkit.core import check
-from morpheion_agentkit.live import Frame, array, bounds, tree
-from morpheion_agentkit.measures import Landmarks, validate
-from morpheion_agentkit.pose import plan, projected, stamp
-from morpheion_agentkit.quad_audit import QuadAudit
-from morpheion_agentkit.recall_pose import signatures
-from morpheion_agentkit.skinfield import Binding
-from morpheion_agentkit.stencil import Transfer
+from morpheion_core import actuator, armature, follow_mesh
+from morpheion_core.core import check
+from morpheion_core.live import Frame, array, bounds, tree
+from morpheion_core.measures import Landmarks, validate
+from morpheion_core.pose import plan, projected, stamp
+from morpheion_core.quad_audit import QuadAudit
+from morpheion_core.recall_pose import signatures
+from morpheion_core.skinfield import Binding
+from morpheion_core.stencil import Transfer
 from loft_payload import restore
 from loft_studio import separate, snapshot
 
@@ -46,7 +46,7 @@ def intersections(parts, trees, a, b):
 
 
 def windows(request, names, titles):
-    from morpheion_agentkit.sight import series
+    from morpheion_core.sight import series
 
     if "视窗" not in request:
         return {}
@@ -106,7 +106,7 @@ def reading(c, group, labels, audits, expected, sight=None, measured=None):
                 warnings.append(dict(项目="部件交叉", 部件=[other, name], 数量=cross, 定位=pairs))
         boxes[name] = (low, high)
     if sight is not None:
-        from morpheion_agentkit.sight import inspect
+        from morpheion_core.sight import inspect
 
         views, required = sight
         rows = inspect(views, boxes, trees)

@@ -3,8 +3,8 @@
 from copy import deepcopy
 import unittest
 
-from morpheion_agentkit.density import failures_at
-from morpheion_agentkit.pursuit import sample_grid, Schedule
+from morpheion_core.density import failures_at
+from morpheion_core.pursuit import sample_grid, Schedule
 from pose_accept import example
 from pose_cli import interpolate, interpolation_grid
 from pursuit_cli import audit
@@ -180,7 +180,7 @@ class Pursuit(unittest.TestCase):
 
 class ReservedTests(unittest.TestCase):
     def test_spread_without_flat_dilution(self):
-        from morpheion_agentkit.segmented import Segmented
+        from morpheion_core.segmented import Segmented
 
         s = Segmented(grid(4, 5).grid, 4)
         data = {i: row(s, i, 0 if i < 8 else (i - 8) ** 2) for i in s.all}
@@ -193,7 +193,7 @@ class ReservedTests(unittest.TestCase):
         self.assertEqual(selected, simulate(s, data, 6)[0])
 
     def test_contact_replay_and_no_future_reads(self):
-        from morpheion_agentkit.segmented import Segmented, contact_hint
+        from morpheion_core.segmented import Segmented, contact_hint
 
         s = Segmented(grid(4).grid, 4)
         data = {i: row(s, i, 1) for i in s.all}
@@ -220,7 +220,7 @@ class ReservedTests(unittest.TestCase):
             audit(s, action, [], 1, False, log)
 
     def test_endpoint_and_gate(self):
-        from morpheion_agentkit.segmented import Segmented
+        from morpheion_core.segmented import Segmented
 
         s = Segmented(grid(8).grid, 8)
         vals = [1., .9, .8, .7, .6, .7, .9, 1.3, 1.2]
@@ -234,7 +234,7 @@ class ReservedTests(unittest.TestCase):
         self.assertTrue(options(["--追峰", "--分段"])["--分段"])
 
     def test_varying_budgets_and_rest(self):
-        from morpheion_agentkit.segmented import Segmented
+        from morpheion_core.segmented import Segmented
         from random import Random
 
         rng = Random(5202)
@@ -255,7 +255,7 @@ class ReservedTests(unittest.TestCase):
 
 class ElevatedSegments(unittest.TestCase):
     def test_two_sides_of_a_high_band(self):
-        from morpheion_agentkit.segmented import Segmented
+        from morpheion_core.segmented import Segmented
 
         # A slowly oscillating lead-in followed by one elevated segment.
         # The hidden pulse is placed on either side after the primary rows.
@@ -276,7 +276,7 @@ class ElevatedSegments(unittest.TestCase):
             self.assertEqual(events, [events[0]] * len(events))
 
     def test_flat_and_transient(self):
-        from morpheion_agentkit.segmented import Segmented
+        from morpheion_core.segmented import Segmented
 
         s = Segmented(grid(8, 6).grid, 8)
         data = {i: row(s, i, 1.0 + i * 0.00001) for i in s.base}

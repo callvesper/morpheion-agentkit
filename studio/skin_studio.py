@@ -4,14 +4,14 @@ import hashlib
 import bpy
 import numpy as np
 
-from morpheion_agentkit import actuator, armature, follow_mesh
-from morpheion_agentkit.core import check
-from morpheion_agentkit.density import compare_facets
-from morpheion_agentkit.live import Frame, tree, array, self_hits, bounds, pair_count
-from morpheion_agentkit.pose import plan, projected
-from morpheion_agentkit.quad_audit import QuadAudit
-from morpheion_agentkit.skinfield import Binding
-from morpheion_agentkit.stencil import Transfer
+from morpheion_core import actuator, armature, follow_mesh
+from morpheion_core.core import check
+from morpheion_core.density import compare_facets
+from morpheion_core.live import Frame, tree, array, self_hits, bounds, pair_count
+from morpheion_core.pose import plan, projected
+from morpheion_core.quad_audit import QuadAudit
+from morpheion_core.skinfield import Binding
+from morpheion_core.stencil import Transfer
 from loft_payload import restore
 from loft_studio import separate, snapshot, evaluate
 from topology_studio import read_normals

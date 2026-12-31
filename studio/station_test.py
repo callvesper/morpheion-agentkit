@@ -3,11 +3,11 @@
 import unittest
 import numpy as np
 
-from morpheion_agentkit.density import material, compare
-from morpheion_agentkit.landform import Patch
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.retopology import Draft
-from morpheion_agentkit.stations import assess, explain
+from morpheion_core.density import material, compare
+from morpheion_core.landform import Patch
+from morpheion_core.loft import build
+from morpheion_core.retopology import Draft
+from morpheion_core.stations import assess, explain
 from station_examples import example
 from station_cli import command
 
@@ -223,9 +223,9 @@ class Stations(unittest.TestCase):
 
     def test_zero_and_stale_section(self):
         from copy import deepcopy
-        from morpheion_agentkit.review_data import edge_stamp, seal, checked
-        from morpheion_agentkit.packet import surface_id
-        from morpheion_agentkit.section_review import layer
+        from morpheion_core.review_data import edge_stamp, seal, checked
+        from morpheion_core.packet import surface_id
+        from morpheion_core.section_review import layer
 
         m, z = sample("转折")
         row = assess(m, None, [z], True, focus=(572, 0), develop=True)[0]["原网"]["查站"]
@@ -267,7 +267,7 @@ class Stations(unittest.TestCase):
                 command(["--示例", "转折", *params])
 
     def test_all_rays_must_match(self):
-        from morpheion_agentkit.develop import aligned_rays, RAYS
+        from morpheion_core.develop import aligned_rays, RAYS
 
         x = np.tile([0.0, 0.0, 1.0], (RAYS, 1))
         b = dict(中断射线=[], 分侧截面={"正向": {"射线号": 0}, "反向": {"射线号": 12}})
@@ -280,7 +280,7 @@ class Stations(unittest.TestCase):
         self.assertFalse(aligned_rays(b, missed, x, y))
 
     def test_returning_flank_keeps_the_requested_heading(self):
-        from morpheion_agentkit.develop import Sections, Surface
+        from morpheion_core.develop import Sections, Surface
 
         m, z = sample("细筒")
         patch = Patch(m, z["定位"], 6)
@@ -303,7 +303,7 @@ class Stations(unittest.TestCase):
         self.assertEqual(cuts.read(5.5, target, True)["缺测"], "展开方向不足")
 
     def test_neighbor_pair_never_fills_original(self):
-        from morpheion_agentkit.develop import Sections, Surface
+        from morpheion_core.develop import Sections, Surface
 
         reference = None
         for density, angle in ((1, 0), (1, 39), (2, 19), (3, -35)):
@@ -347,7 +347,7 @@ class Stations(unittest.TestCase):
             np.testing.assert_allclose(heights, reference, atol=1e-6 if density == 1 else 0.02)
 
     def test_neighbor_no_stitch_and_no_opening(self):
-        from morpheion_agentkit.develop import Sections, Surface
+        from morpheion_core.develop import Sections, Surface
 
         m, z = sample("折返")
         p = Patch(m, z["定位"], z["半径"])
@@ -369,9 +369,9 @@ class Stations(unittest.TestCase):
 
     def test_neighbor_packet_and_corruption(self):
         from copy import deepcopy
-        from morpheion_agentkit.review_data import edge_stamp
-        from morpheion_agentkit.packet import surface_id
-        from morpheion_agentkit.section_review import layer
+        from morpheion_core.review_data import edge_stamp
+        from morpheion_core.packet import surface_id
+        from morpheion_core.section_review import layer
 
         m, z = sample("折返")
         row = assess(m, m, [z], True, focus=(z["定位"], 0), nearby=True)[0]

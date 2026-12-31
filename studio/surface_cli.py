@@ -1,10 +1,10 @@
 """Diagnose passive recipes. No writes to Blender data or the artist's document."""
 
 import hashlib
-from morpheion_agentkit.atelier import component
-from morpheion_agentkit.core import check
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.inspect_surface import brief, issue, scan, restrictions, condition_key
+from morpheion_core.atelier import component
+from morpheion_core.core import check
+from morpheion_core.loft import build
+from morpheion_core.inspect_surface import brief, issue, scan, restrictions, condition_key
 from region_cli import independent, evaluate
 
 
@@ -57,7 +57,7 @@ def command(args, verbose, quiet):
     if compare:
         from session_client import study
         from storage import digest
-        from morpheion_agentkit import jaw_check
+        from morpheion_core import jaw_check
         a,info=study(raw,"安装包面检",quiet)
         check(info["进程"]==meta["进程"],"对测切换进程")
 

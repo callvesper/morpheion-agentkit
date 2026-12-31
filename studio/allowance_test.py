@@ -5,10 +5,10 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.allowance import Plan, compress, taper
-from morpheion_agentkit.allowance_case import example
-from morpheion_agentkit.cloth import Cloth
-from morpheion_agentkit.hem_case import pattern
+from morpheion_core.allowance import Plan, compress, taper
+from morpheion_core.allowance_case import example
+from morpheion_core.cloth import Cloth
+from morpheion_core.hem_case import pattern
 
 
 class Cases(unittest.TestCase):
@@ -176,7 +176,7 @@ class Cases(unittest.TestCase):
 
 class SeamTests(unittest.TestCase):
     def setUp(self):
-        from morpheion_agentkit.allowance_case import pattern
+        from morpheion_core.allowance_case import pattern
 
         self.raw = pattern()
         self.doc = example(joined=True)["配方"]
@@ -222,7 +222,7 @@ class SeamTests(unittest.TestCase):
                 self.task(联片=items)
 
     def test_closed(self):
-        from morpheion_agentkit.flare_case import pattern as tube
+        from morpheion_core.flare_case import pattern as tube
 
         panel = Cloth(tube(1))
         t = Plan(dict(self.doc, 联片=[], 裁片="左风罩", 保护行=2)).bind(panel)

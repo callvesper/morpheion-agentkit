@@ -1,7 +1,7 @@
 """Small command language for material-coordinate loft studies. Never mutates input files."""
 
-from morpheion_agentkit.atelier import change, compare_brush, component, probe, samples
-from morpheion_agentkit.core import check
+from morpheion_core.atelier import change, compare_brush, component, probe, samples
+from morpheion_core.core import check
 
 
 
@@ -14,7 +14,7 @@ def compact(report):
                 t.pop("截面复测")
                 continue
             if "目标曲率每mm" in t:
-                from morpheion_agentkit.routes import curve_brief
+                from morpheion_core.routes import curve_brief
 
                 t.update(curve_brief(t))
                 for k in ("原形", "邻域", "试形", "前后复测", "同范围比较"):
@@ -195,7 +195,7 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
 
     def prepare(base):
         if extras:
-            from morpheion_agentkit.atelier import components
+            from morpheion_core.atelier import components
 
             parts = []
             for recipe in [base, *extras]:
@@ -219,8 +219,8 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
     if mode == "取点":
         point = probe(raw, name, station, angle)
         if verbose:
-            from morpheion_agentkit.atelier import sections
-            from morpheion_agentkit.loft import build
+            from morpheion_core.atelier import sections
+            from morpheion_core.loft import build
 
             mesh, _ = build(component(raw, name)["形体"])
             point["等距截线"] = sections(mesh, station, angle)
@@ -242,14 +242,14 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
             return raw, 0
         return dict(启动次数=0, **(dict(部件=parts) if "部件" in raw else report)), 2 if notes else 0
     if mode == "深度":
-        from morpheion_agentkit.routes import depth_options
+        from morpheion_core.routes import depth_options
 
         mode = dict(部件=name, 截面=station, 角度=angle, 深度=depth_options(options))
     elif mode == "曲率":
         check(set(options) == {"半径"}, "放样测曲率只需截面、角度、半径")
         mode = dict(部件=name, 截面=station, 角度=angle, 曲率=options["半径"])
     elif mode == "总览":
-        from morpheion_agentkit.routes import overview_options
+        from morpheion_core.routes import overview_options
 
         mode = dict(部件=name, 总览=overview_options(options))
     if focus or shade or exposure_value is not None or views is not None or fill is not None:
@@ -268,7 +268,7 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
                     indexed,
                 )
     if "测量" in result and not verbose and not options.get("矩阵"):
-        from morpheion_agentkit.routes import depth_brief, curve_brief
+        from morpheion_core.routes import depth_brief, curve_brief
 
         for k in ("测量", "原稿"):
             if k in result:
@@ -327,7 +327,7 @@ def point_command(args, source, quiet, verbose):
     import numpy as np
 
     from session_client import study
-    from morpheion_agentkit.routes import number
+    from morpheion_core.routes import number
 
     check(len(args) >= 3, "图点 PNG/记录/- X Y [X Y …] [--平移 dx dy 半径mm] [--配方]")
     file, *values = args
@@ -340,7 +340,7 @@ def point_command(args, source, quiet, verbose):
         values[values.index("--连续")] = "--深度"
         options.update(连续=True, 剖面=verbose)
     if "--深度" in values:
-        from morpheion_agentkit.routes import depth_options
+        from morpheion_core.routes import depth_options
 
         i = values.index("--深度")
         check(i + 1 < len(values), "--深度 需要半径mm")
@@ -372,7 +372,7 @@ def point_command(args, source, quiet, verbose):
     check(all(0 <= x < w and 0 <= y < h for x, y in pixels), "图点在原图之外")
     check(not is_head,"只支持独立试样图")
     result,info=study(data["配方"],dict(机位=camera,图点=pixels,**measure),quiet,data["原稿"])
-    from morpheion_agentkit.atelier import shape_id
+    from morpheion_core.atelier import shape_id
 
     for hit in result["图点"]:
         if hit["命中"] == "主体":
@@ -409,7 +409,7 @@ def point_command(args, source, quiet, verbose):
         trial = change(data["配方"], name, [("加笔", pen)])
         for spec, mesh, report in samples(trial):
             if spec["名称"] == name:
-                from morpheion_agentkit.loft import build
+                from morpheion_core.loft import build
 
                 base, _ = build(component(data["配方"], name)["形体"])
                 ids = [q["点"] for q in report["修形"][-1]["控点"]]
@@ -434,7 +434,7 @@ def point_command(args, source, quiet, verbose):
     if not verbose:
         for hit in result["图点"]:
             if "深度" in hit and not options.get("矩阵"):
-                from morpheion_agentkit.routes import depth_brief
+                from morpheion_core.routes import depth_brief
 
                 hit["深度"] = depth_brief(hit["深度"])
             for key in ("每像素位移mm", "同移定位", "控制笼mm", "求值点号", "面法线", "原射线"):

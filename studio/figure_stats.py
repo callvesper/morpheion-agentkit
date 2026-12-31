@@ -3,8 +3,8 @@
 from collections import defaultdict
 import csv
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.body_scan import chain, mesh_reader, extrema, join_limit
+from morpheion_core.core import check
+from morpheion_core.body_scan import chain, mesh_reader, extrema, join_limit
 from figure_io import mesh, number, keys, read, samples, save, publish
 from storage import sha
 

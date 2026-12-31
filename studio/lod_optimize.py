@@ -1,10 +1,10 @@
 """Search disjoint replacement disks. Every attempt starts from the original mesh."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.lod_envelope import envelope, exceed, violations
-from morpheion_agentkit.lod_packing import candidate_map, pack
-from morpheion_agentkit.lod_patterns import decode
-from morpheion_agentkit.patch_lod import (
+from morpheion_core.core import check
+from morpheion_core.lod_envelope import envelope, exceed, violations
+from morpheion_core.lod_packing import candidate_map, pack
+from morpheion_core.lod_patterns import decode
+from morpheion_core.patch_lod import (
     audit,
     filter_changes,
     proposals,

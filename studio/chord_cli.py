@@ -5,8 +5,8 @@ from pathlib import Path
 
 import figure_io as io
 import numpy as np
-from morpheion_agentkit import chord
-from morpheion_agentkit.core import check
+from morpheion_core import chord
+from morpheion_core.core import check
 from storage import sha
 
 USAGE = (

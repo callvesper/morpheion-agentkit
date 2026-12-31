@@ -4,8 +4,8 @@ import unittest
 
 import numpy as np
 
-from morpheion_agentkit.landform import inspect
-from morpheion_agentkit.loft import build
+from morpheion_core.landform import inspect
+from morpheion_core.loft import build
 from precision_accept import sample
 
 
@@ -88,7 +88,7 @@ class TestLandform(unittest.TestCase):
                 inspect(mesh, bad, 8)
 
     def test_fixed_missing_is_not_a_repair(self):
-        from morpheion_agentkit.landform import compare
+        from morpheion_core.landform import compare
 
         read = lambda v: None if v is None else dict(残差mm=v)
         values = [(0.02, None), (None, 0.03), (0.01, 0.01), (0.0, 0.01), (0.02, 0.0)]
@@ -109,7 +109,7 @@ class TestLandform(unittest.TestCase):
 
 class TestBlend(unittest.TestCase):
     def test_hermite(self):
-        from morpheion_agentkit.jet import hermite
+        from morpheion_core.jet import hermite
 
         # A fifth-degree polynomial must be reproduced, including curvature at each end.
         f = np.polynomial.Polynomial([0.4, -2.5, 0.7, 1.5, -0.7, 1.2])
@@ -118,7 +118,7 @@ class TestBlend(unittest.TestCase):
         np.testing.assert_allclose(hermite(left, right, steps), f(steps), atol=1e-12)
 
     def test_repair(self):
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         for kind in ("凹沟", "凸脊", "台阶", "短折", "波纹"):
             m = specimen(kind, angle=23)
@@ -131,7 +131,7 @@ class TestBlend(unittest.TestCase):
 
     def test_joint(self):
         from series_cli import example
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         m = build(example()[0]["部件"][0]["形体"])[0]
 
@@ -161,7 +161,7 @@ class TestBlend(unittest.TestCase):
 
     def test_joint_rejected(self):
         from series_cli import example
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         m = build(example()[0]["部件"][0]["形体"])[0]
         s = Stack(m).apply([dict(半径=10, 控点=[dict(定位=k, 位移=[0, 0, 0.17])]) for k in (840, 841)])
@@ -171,7 +171,7 @@ class TestBlend(unittest.TestCase):
 
 class TestMicro(unittest.TestCase):
     def test_directional_stroke(self):
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         m = specimen("凹沟")
         p = m["v"].copy()
@@ -196,7 +196,7 @@ class TestMicro(unittest.TestCase):
         np.testing.assert_array_equal(m["v"], p)
 
     def test_directional_reference(self):
-        from morpheion_agentkit.micro import directional_smooth
+        from morpheion_core.micro import directional_smooth
 
         # Equal material lengths. The moved centre must still see the original weights.
         ref = np.array(
@@ -223,7 +223,7 @@ class TestMicro(unittest.TestCase):
                 directional_smooth(p, edges, bad, [1, 0, 0])
 
     def test_filter_sign(self):
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         for kind, mode, sign in (
             ("凹沟", "填沟", 1),
@@ -241,7 +241,7 @@ class TestMicro(unittest.TestCase):
                     Stack(mesh).stroke(dict(op, 精修="填沟" if sign < 0 else "削峰"))
 
     def test_volume(self):
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         m = specimen("凹沟")
         for desired in (-0.6, 0.6):
@@ -255,8 +255,8 @@ class TestMicro(unittest.TestCase):
         self.assertGreater(e["row"]["绝对扫量mm3"], 0.1)
 
     def test_tangent(self):
-        from morpheion_agentkit.series import Stack
-        from morpheion_agentkit.detail import material_normals
+        from morpheion_core.series import Stack
+        from morpheion_core.detail import material_normals
 
         m = specimen("平顺")
         m["v"][3280, 0] += 0.09
@@ -276,8 +276,8 @@ class TestMicro(unittest.TestCase):
 
 class TestFollowup(unittest.TestCase):
     def test_projection(self):
-        from morpheion_agentkit.stroke_check import outline
-        from morpheion_agentkit.region import silhouette
+        from morpheion_core.stroke_check import outline
+        from morpheion_core.region import silhouette
 
         rand = np.random.default_rng(101)
         p = rand.normal(size=(9001, 3))
@@ -287,7 +287,7 @@ class TestFollowup(unittest.TestCase):
             self.assertAlmostEqual(outline(p, q, (q != p).any(1)), silhouette(p, q), 10)
 
     def test_hinge_transfer(self):
-        from morpheion_agentkit.stroke_check import geometry
+        from morpheion_core.stroke_check import geometry
 
         m = specimen("凹沟")
         q = specimen("凹沟", offset=4)["v"]
@@ -297,7 +297,7 @@ class TestFollowup(unittest.TestCase):
 
     def test_history(self):
         from series_cli import example
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         m = build(example()[0]["部件"][0]["形体"])[0]
         ops = [dict(半径=10, 控点=[dict(定位=k, 位移=[0, 0, 0.17])]) for k in (840, 847)]
@@ -323,7 +323,7 @@ class TestFollowup(unittest.TestCase):
         self.assertEqual(len(s.past), 2)
 
     def test_constraints(self):
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
         from copy import deepcopy
 
         m = specimen()
@@ -354,7 +354,7 @@ class TestFollowup(unittest.TestCase):
 
 class TestTransitions(unittest.TestCase):
     def test_bend(self):
-        from morpheion_agentkit.transitions import bend
+        from morpheion_core.transitions import bend
 
         # Independent tube. Check the rigid ends, section radius and tangent.
         along = np.linspace(-15.0, 15.0, 121)
@@ -379,7 +379,7 @@ class TestTransitions(unittest.TestCase):
             run(180.0)
 
     def test_rim(self):
-        from morpheion_agentkit.transitions import follow_rim
+        from morpheion_core.transitions import follow_rim
 
         x = np.linspace(-4.0, 4.0, 33)
         edge = np.column_stack([x, np.full(len(x), -18.0), np.zeros(len(x))])
@@ -408,8 +408,8 @@ class TestTransitions(unittest.TestCase):
             follow_rim(p, old, edge[::-1], target, w, center=[0.0, 0.0], reach=10.0)
 
     def test_fan(self):
-        from morpheion_agentkit.landform import Patch
-        from morpheion_agentkit.inspect_surface import graph
+        from morpheion_core.landform import Patch
+        from morpheion_core.inspect_surface import graph
         from precision_accept import disk
 
         mesh = build(disk()["部件"][0]["形体"])[0]
@@ -482,7 +482,7 @@ class TestRoutes(unittest.TestCase):
 
 class TestOffCenter(unittest.TestCase):
     def test_crossing_is_separate(self):
-        from morpheion_agentkit.landform import compare
+        from morpheion_core.landform import compare
 
         rows = [
             dict(点=i, 分档=[[dict(残差mm=x), dict(残差mm=y)]])
@@ -495,7 +495,7 @@ class TestOffCenter(unittest.TestCase):
 
     def test_short_fold_stays_local(self):
         from precision_accept import perturbations
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         kind, k, m = next(case for case in perturbations() if case[0] == "短折")
         s = Stack(m)

@@ -1,4 +1,4 @@
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 def devices(scene):
     import bpy

@@ -7,9 +7,9 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from morpheion_agentkit import burst
-from morpheion_agentkit.core import check
-from morpheion_agentkit.routes import number
+from morpheion_core import burst
+from morpheion_core.core import check
+from morpheion_core.routes import number
 from gallery import signature
 from pick_cli import image_proof
 from storage import canonical, digest, sha

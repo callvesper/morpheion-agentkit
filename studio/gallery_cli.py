@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from gallery import INDEX, STATUS, catalog
 from storage import canonical, sha
 

@@ -26,7 +26,7 @@ def measured_fault(c):
     from unittest.mock import patch
     import brush_motion
     import pose_studio
-    from morpheion_agentkit.packet import pose_tickets
+    from morpheion_core.packet import pose_tickets
     from pose_accept import paired_example
 
     raw, program, pen = paired_example()
@@ -70,7 +70,7 @@ def run(*, topology=False, review=None):
     """Launch a disposable desktop. No user desktop or scene is ever targeted."""
     import shutil
 
-    from morpheion_agentkit.core import check
+    from morpheion_core.core import check
     from addon_reference import verified
     from storage import CACHE, sha, digest
 
@@ -276,7 +276,7 @@ def tasks():
     v.view_distance = 42
     from batch_accept import gauges
     from plugin_test import array_selection
-    from morpheion_agentkit.live import array
+    from morpheion_core.live import array
 
     with installed() as kit:
         panel = kit.adaptive_panel
@@ -476,8 +476,8 @@ def tasks():
         send("key", "Return")
         yield 0.4
         assert not kit.series_panel._active and len(json.loads(c.window_manager.clipboard)) == 2
-        from morpheion_agentkit.series import Stack
-        from morpheion_agentkit.loft import build as build_mesh
+        from morpheion_core.series import Stack
+        from morpheion_core.loft import build as build_mesh
         import numpy as np
 
         copy = Stack(build_mesh(part["形体"])[0]).apply(json.loads(c.window_manager.clipboard))

@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blend_job import invoke
 from figure_io import read, save
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import ROOT, sha
 
 
@@ -163,8 +163,8 @@ def specimens(folder):
 
 
 def grid_sweep():
-    from morpheion_agentkit.grid_lod import reduce_grid
-    from morpheion_agentkit.patch_lod import topology
+    from morpheion_core.grid_lod import reduce_grid
+    from morpheion_core.patch_lod import topology
 
     rng = np.random.default_rng(627)
     cases = 0

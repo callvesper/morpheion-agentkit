@@ -3,9 +3,9 @@ from math import atan2, degrees
 
 import numpy as np
 from figure_io import mesh
-from morpheion_agentkit.profile_field import has_crossings, ring_edges
-from morpheion_agentkit.projection import bounds, rays
-from morpheion_agentkit.sections import section
+from morpheion_core.profile_field import has_crossings, ring_edges
+from morpheion_core.projection import bounds, rays
+from morpheion_core.sections import section
 from storage import sha
 from .figure_guide.guide import number, read, require
 from .figure_guide.torso import center_shift

@@ -1,9 +1,9 @@
 """Live cloth allowance on an explicit moving surface."""
 
 
-from morpheion_agentkit.allowance import Plan
-from morpheion_agentkit.allowance_case import example
-from morpheion_agentkit.core import check
+from morpheion_core.allowance import Plan
+from morpheion_core.allowance_case import example
+from morpheion_core.core import check
 from interpose_cli import file_run, verify_copy
 from loft_payload import publish
 from station import read_recipe

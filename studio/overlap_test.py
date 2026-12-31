@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import numpy as np
-from morpheion_agentkit.continuity import intersection_segment
+from morpheion_core.continuity import intersection_segment
 from overlap_guard import Regions, strict_contacts
 from overlap_audit import audit, command
 from overlap_motion import transition, trace

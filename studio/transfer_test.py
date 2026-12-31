@@ -5,9 +5,9 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.orn_mount import hinge
-from morpheion_agentkit.transfer import Plan, knot, weight
-from morpheion_agentkit.transfer_case import example
+from morpheion_core.orn_mount import hinge
+from morpheion_core.transfer import Plan, knot, weight
+from morpheion_core.transfer_case import example
 
 
 class Cases(unittest.TestCase):
@@ -172,8 +172,8 @@ class Cases(unittest.TestCase):
 
 class Elastic(unittest.TestCase):
     def setUp(self):
-        from morpheion_agentkit.sway import Motion
-        from morpheion_agentkit.sway_case import example, track
+        from morpheion_core.sway import Motion
+        from morpheion_core.sway_case import example, track
 
         self.raw = example()["配方"]
         self.make = Motion

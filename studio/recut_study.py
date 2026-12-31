@@ -7,10 +7,10 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.cloth import Cloth
-from morpheion_agentkit.core import check
-from morpheion_agentkit.locks import count
-from morpheion_agentkit.routes import number, vec
+from morpheion_core.cloth import Cloth
+from morpheion_core.core import check
+from morpheion_core.locks import count
+from morpheion_core.routes import number, vec
 from storage import atomic, canonical, digest, sha
 
 
@@ -128,10 +128,10 @@ def make(c, kit, spec, data, path):
 def audit(c, kit, spec, data, path):
     import bpy
 
-    from morpheion_agentkit.cloth_clearance import clearance
-    from morpheion_agentkit.cloth_fit import Support
-    from morpheion_agentkit.live import array
-    from morpheion_agentkit.lock_guard import evaluated
+    from morpheion_core.cloth_clearance import clearance
+    from morpheion_core.cloth_fit import Support
+    from morpheion_core.live import array
+    from morpheion_core.lock_guard import evaluated
 
     link = kit.cloth_panel.link
     v, f, gap, options = parameters(data)

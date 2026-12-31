@@ -1,8 +1,8 @@
 """Passive hair recipes. Blender is only launched on explicit request."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.lock_motion import simulate
-from morpheion_agentkit.locks import describe, summary
+from morpheion_core.core import check
+from morpheion_core.lock_motion import simulate
+from morpheion_core.locks import describe, summary
 from loft_payload import publish
 from station import read_recipe
 
@@ -122,7 +122,7 @@ def command(args, detail=False):
     result = summary(spec, layers, detail)
     if dynamic is not None:
         if field:
-            from morpheion_agentkit.flow_grid import coverage, plan
+            from morpheion_core.flow_grid import coverage, plan
 
             grid, _, _, stats = plan(dynamic)
             stats.update(coverage(grid, layers, dynamic["固定高度mm"]))

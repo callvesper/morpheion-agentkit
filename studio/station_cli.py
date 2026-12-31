@@ -2,12 +2,12 @@
 
 import re
 
-from morpheion_agentkit.atelier import component
-from morpheion_agentkit.core import check
-from morpheion_agentkit.density import material
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.packet import surface_id, ticket
-from morpheion_agentkit.stations import assess
+from morpheion_core.atelier import component
+from morpheion_core.core import check
+from morpheion_core.density import material
+from morpheion_core.loft import build
+from morpheion_core.packet import surface_id, ticket
+from morpheion_core.stations import assess
 from region_cli import independent, evaluate
 from station import read_recipe
 
@@ -41,7 +41,7 @@ def views(source, name):
 
 
 def locate(entries, meshes, name, focus, stamps, rows, option, output):
-    from morpheion_agentkit.review_data import edge_stamp, seal
+    from morpheion_core.review_data import edge_stamp, seal
     from loft_payload import publish
 
     targets = [z for z in rows if z["原网"].get("查站")]
@@ -76,7 +76,7 @@ def locate(entries, meshes, name, focus, stamps, rows, option, output):
 
 
 def overlay_options(args, develop, focus):
-    from morpheion_agentkit.routes import number
+    from morpheion_core.routes import number
 
     desktop = "--桌面" in args
     check(desktop or "--视角" not in args, "视角只用于桌面")

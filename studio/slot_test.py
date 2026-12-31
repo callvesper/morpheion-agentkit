@@ -3,9 +3,9 @@
 import unittest
 from copy import deepcopy
 
-from morpheion_agentkit.grade import Adjustment
-from morpheion_agentkit.grade_slot import expand, selection
-from morpheion_agentkit.slot_case import ORDER, example
+from morpheion_core.grade import Adjustment
+from morpheion_core.grade_slot import expand, selection
+from morpheion_core.slot_case import ORDER, example
 from slot_cli import by_member
 
 
@@ -56,7 +56,7 @@ class TestSlot(unittest.TestCase):
         self.assertEqual(objects["左珠"]["覆盖"]["0"], "翠釉")
 
     def test_split_only(self):
-        from morpheion_agentkit.pigment import recipe
+        from morpheion_core.pigment import recipe
 
         self.row["修改"] = {}
         p = recipe(dict(样式="珠玉"))

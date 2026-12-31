@@ -3,8 +3,8 @@
 from pathlib import Path
 
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.grid_lod import reduce_grid
+from morpheion_core.core import check
+from morpheion_core.grid_lod import reduce_grid
 from station import read_recipe
 
 

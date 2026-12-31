@@ -10,8 +10,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
-from morpheion_agentkit.stock import decode, flip, pack, unpack_library, uv_of
+from morpheion_core.core import check
+from morpheion_core.stock import decode, flip, pack, unpack_library, uv_of
 from addon_reference import verified
 from storage import CACHE, ROOT, atomic, canonical, digest, sha
 
@@ -95,8 +95,8 @@ def build_library(data):
 
 
 def geometry(c, obj, part, side):
-    from morpheion_agentkit.continuity import self_crossings
-    from morpheion_agentkit.live import Frame, array
+    from morpheion_core.continuity import self_crossings
+    from morpheion_core.live import Frame, array
 
     mesh = decode(part)
     f = mesh["faces"]

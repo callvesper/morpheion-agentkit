@@ -5,11 +5,11 @@ import unittest
 
 import numpy as np
 
-from morpheion_agentkit.cage import Cage, direct
-from morpheion_agentkit.core import check
-from morpheion_agentkit.function_mesh import load, unpack
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.stock import (
+from morpheion_core.cage import Cage, direct
+from morpheion_core.core import check
+from morpheion_core.function_mesh import load, unpack
+from morpheion_core.pose import stamp
+from morpheion_core.stock import (
     Port,
     decode,
     encode,

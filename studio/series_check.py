@@ -2,10 +2,10 @@
 
 import numpy as np
 
-from morpheion_agentkit.atelier import component, components, change
-from morpheion_agentkit.core import check
-from morpheion_agentkit.packet import pose_tickets
-from morpheion_agentkit.stroke_check import geometry
+from morpheion_core.atelier import component, components, change
+from morpheion_core.core import check
+from morpheion_core.packet import pose_tickets
+from morpheion_core.stroke_check import geometry
 from loft_payload import wire
 from pose_cli import interpolate, peaks
 from region_cli import evaluate

@@ -2,10 +2,10 @@
 
 import numpy as np
 
-from morpheion_agentkit import function_mesh as fm
-from morpheion_agentkit.core import check, risk, sections, unit
-from morpheion_agentkit.region import guards, lattice, silhouette, volume_change
-from morpheion_agentkit.surface import hinges
+from morpheion_core import function_mesh as fm
+from morpheion_core.core import check, risk, sections, unit
+from morpheion_core.region import guards, lattice, silhouette, volume_change
+from morpheion_core.surface import hinges
 
 
 def regression(levels):

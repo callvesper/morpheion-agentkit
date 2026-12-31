@@ -9,7 +9,7 @@ from unittest.mock import patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from interpose_study import inventory, reject
 from paint_study import module
 from storage import canonical, digest, sha
@@ -42,7 +42,7 @@ def export(doc):
 
 
 def points(c, o):
-    from morpheion_agentkit.live import array
+    from morpheion_core.live import array
 
     hidden = o.hide_get()
     try:

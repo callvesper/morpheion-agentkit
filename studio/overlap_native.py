@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlap_plot import plot
-from morpheion_agentkit.surface_weights import transfer
+from morpheion_core.surface_weights import transfer
 from overlap_section import cuts, coords, measures
 from overlap_guard import zones, weights, folds, excursion, materials, separated
 
@@ -171,7 +171,7 @@ def review(number, pose):
     )
     item = dict(控制=pose, 相交对=len(mid), 区外=int((~claimed).sum()), 区域=rows)
     if doc.get("严格复查"):
-        from morpheion_agentkit.continuity import intersection_segment
+        from morpheion_core.continuity import intersection_segment
 
         inside = outside = 0
         for a, b in pairs:

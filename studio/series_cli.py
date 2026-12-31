@@ -1,10 +1,10 @@
 """Sequential, reversible trial strokes on an explicit sample."""
 
 import numpy as np
-from morpheion_agentkit.atelier import change, component
-from morpheion_agentkit.core import check
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.series import Stack
+from morpheion_core.atelier import change, component
+from morpheion_core.core import check
+from morpheion_core.loft import build
+from morpheion_core.series import Stack
 from loft_payload import publish
 from region_cli import independent
 from series_check import observe, brief, concise

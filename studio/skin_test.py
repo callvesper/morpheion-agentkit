@@ -4,10 +4,10 @@ from copy import deepcopy
 import unittest
 import numpy as np
 
-from morpheion_agentkit.follow_mesh import supports
-from morpheion_agentkit.skinfield import Binding, pack, unpack, simplex, migrate, refit, solve_original
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.stencil import Stencil, Transfer
+from morpheion_core.follow_mesh import supports
+from morpheion_core.skinfield import Binding, pack, unpack, simplex, migrate, refit, solve_original
+from morpheion_core.pose import stamp
+from morpheion_core.stencil import Stencil, Transfer
 from skin_accept import demo, inverse_demo
 
 
@@ -120,8 +120,8 @@ class BoneTest(unittest.TestCase):
             migrate(self.d, model, False)
 
     def test_inverse_original(self):
-        from morpheion_agentkit.cage import direct
-        from morpheion_agentkit.function_mesh import unpack as mesh
+        from morpheion_core.cage import direct
+        from morpheion_core.function_mesh import unpack as mesh
 
         doc, ctrl, prior, task = inverse_demo()
         saved = deepcopy(prior)
@@ -214,7 +214,7 @@ class BoneTest(unittest.TestCase):
 
 class CompareTest(unittest.TestCase):
     def test_known_treatments(self):
-        from morpheion_agentkit.skin_compare import compare, MODES
+        from morpheion_core.skin_compare import compare, MODES
         from skin_accept import comparison_demo
 
         for i, mode in enumerate(MODES):
@@ -233,7 +233,7 @@ class CompareTest(unittest.TestCase):
                 self.assertEqual(pair, args[1:3])
 
     def test_held_targets_only_score(self):
-        from morpheion_agentkit.skin_compare import compare
+        from morpheion_core.skin_compare import compare
         from skin_accept import comparison_demo
 
         args = comparison_demo()
@@ -254,7 +254,7 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(report["方案"]["调权后补形"]["未过"], ["留出超差"])
 
     def test_stage_guards(self):
-        from morpheion_agentkit.skin_compare import compare
+        from morpheion_core.skin_compare import compare
         from skin_accept import comparison_demo
 
         doc, ctrl, raw, task = comparison_demo()

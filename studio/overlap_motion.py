@@ -1,11 +1,11 @@
 """Material and silhouette measurements in a registered [lateral, axial, inside] frame."""
 
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.profile_field import cut_edges
-from morpheion_agentkit.sections import section
-from morpheion_agentkit.bend_probe import Window
-from morpheion_agentkit.hinge import adjacency, vectors, angles
+from morpheion_core.core import check
+from morpheion_core.profile_field import cut_edges
+from morpheion_core.sections import section
+from morpheion_core.bend_probe import Window
+from morpheion_core.hinge import adjacency, vectors, angles
 from joint_sections import vector
 from overlap_section import cuts, ray_distances
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from interpose_study import inventory, reject
 from paint_study import module
 from storage import canonical, digest, sha
@@ -42,7 +42,7 @@ def export(spec):
 def distances(c, objects):
     import numpy as np
 
-    from morpheion_agentkit.live import array
+    from morpheion_core.live import array
 
     original = c.scene.frame_current, c.scene.frame_subframe
     result = []
@@ -65,8 +65,8 @@ def small_rotation(c, scene, objects, spec):
     """An object-space quaternion can round to w=1 while xyz still carry a real rotation."""
     import numpy as np
 
-    from morpheion_agentkit.flow_grid import apply
-    from morpheion_agentkit.orn_mount import hinge
+    from morpheion_core.flow_grid import apply
+    from morpheion_core.orn_mount import hinge
 
     g = scene.Roster(spec).groups[0]
     old = c.scene.frame_current, c.scene.frame_subframe

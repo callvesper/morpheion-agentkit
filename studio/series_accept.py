@@ -1,7 +1,7 @@
 """Exercise the installed CLI path with profile controls and a mid-path collision."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.routes import canonical
+from morpheion_core.core import check
+from morpheion_core.routes import canonical
 from pose_accept import paired_args
 from pose_cli import command as motion
 from series_cli import example, run
@@ -75,7 +75,7 @@ def verify(quiet=True):
     check(result["进程"] == pair["进程"] and not pair["已开档"], "连雕与动作进程不一致")
     # Both endpoints are clear. Only the middle sample intersects.
     from pose_accept import block
-    from morpheion_agentkit.pose import sparse, stamp
+    from morpheion_core.pose import sparse, stamp
     import numpy as np
 
     fixed = block("固定", [0.0, 0.0, 0.0])

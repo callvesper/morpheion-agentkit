@@ -14,10 +14,10 @@ from cpp_runner import generate
 from region_cli import recall, record
 from region_scan import scan
 from shape_check import diagnose, rays
-from morpheion_agentkit.atelier import change, component
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.region import guards
-from morpheion_agentkit.routes import canonical
+from morpheion_core.atelier import change, component
+from morpheion_core.loft import build
+from morpheion_core.region import guards
+from morpheion_core.routes import canonical
 
 PLATE = b"""
 void build(Model& m){
@@ -149,7 +149,7 @@ class RegionTests(unittest.TestCase):
     def test_bilateral_guards(self):
         from cpp_runner import load_source
         from region_cli import opposite
-        from morpheion_agentkit.region import rebuild
+        from morpheion_core.region import rebuild
 
         files = Path(__file__).parent / "samples"
         code = load_source(str(files / "head.cpp"))

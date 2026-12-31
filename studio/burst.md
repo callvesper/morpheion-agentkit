@@ -86,6 +86,6 @@
 ./cli verify burst --render
 ```
 
-自动化入口为 `burst_cli.run(model, doc, folder, mode="连拍", limit=None, detail=False, quiet=False)`。插件内的 `morpheion_agentkit.burst_scene.run` 在实际摄影环境中取样，通过回调决定是否渲染，结束或抛错时恢复原机灯、时刻和选择。
+自动化入口为 `burst_cli.run(model, doc, folder, mode="连拍", limit=None, detail=False, quiet=False)`。插件内的 `morpheion_core.burst_scene.run` 在实际摄影环境中取样，通过回调决定是否渲染，结束或抛错时恢复原机灯、时刻和选择。
 
 限无运动模糊、无时间重映射的摄影场景。跟踪使用视口求值网格，需要与渲染设置相符。离线核对只针对已有记录，不能代替原生回装。回装不重渲染像素，不保证跨设备图像逐字节相同。用于复现的外部依赖应在交付工程中固定。素材、骨架、相机、隐藏设置或程序化几何变化后请重新实拍。

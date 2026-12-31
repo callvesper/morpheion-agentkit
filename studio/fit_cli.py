@@ -13,9 +13,9 @@ from pathlib import Path
 from figure_io import keys, label, number, output, parse, read, save
 from fit_gauges import select as choose
 from fit_session import Session, launch, manage
-from morpheion_agentkit.bridge import stamp as file_stamp
-from morpheion_agentkit.core import check
-from morpheion_agentkit.proxy_fit import settings as proxy_settings
+from morpheion_core.bridge import stamp as file_stamp
+from morpheion_core.core import check
+from morpheion_core.proxy_fit import settings as proxy_settings
 from storage import ROOT, digest, sha
 
 
@@ -208,7 +208,7 @@ def snapshot(work):
         "local_compare.py",
         "figure_stats.py",
         "storage.py",
-        "morpheion_agentkit/*.py",
+        "morpheion_core/*.py",
     ):
         for path in sorted(ROOT.glob(pat)):
             if path.name.endswith("_test.py"):

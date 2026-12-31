@@ -61,8 +61,8 @@
 ## 自动化
 
 ```python
-from morpheion_agentkit import response_scene
-from morpheion_agentkit.response import Response, tune
+from morpheion_core import response_scene
+from morpheion_core.response import Response, tune
 
 doc = tune(spec, gain=0.95, delay=0.5, speed=1.0)
 weights = Response(doc).summary(detail=True)

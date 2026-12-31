@@ -53,7 +53,7 @@
 物体模式选择随行件，最后选择一个参照件。在「同移」面板指定骨架、骨名和时段。多参照、隐藏引导或多组装配用本地同移表。试算后可读参照残差和位移峰帧。装入时会重算，原试算输入有变则拦截。选任一成员可以核对、到峰帧、撤回整批。同一组里已有的冲突会保留。**手工装入后要在碰撞面板复查与外部的接触。** 下面的自动化示例演示怎样在装入时拦截，命令行另存和手工装入不默认假设接触关系。
 
 ```python
-from morpheion_agentkit import cohort_scene, contact_scene
+from morpheion_core import cohort_scene, contact_scene
 
 def validate(context, objects, plan):
     audit = contact_scene.native(context, neighbors, policy)

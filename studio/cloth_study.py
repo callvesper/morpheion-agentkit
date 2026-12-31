@@ -9,9 +9,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from morpheion_agentkit.cloth import Cloth
-from morpheion_agentkit.cloth_motion import simulate
-from morpheion_agentkit.core import check
+from morpheion_core.cloth import Cloth
+from morpheion_core.cloth_motion import simulate
+from morpheion_core.core import check
 from storage import atomic, canonical, digest, sha
 
 
@@ -37,7 +37,7 @@ def make(c, kit, spec, motion, path):
     import bpy
     from mathutils import Euler
 
-    from morpheion_agentkit.live import array
+    from morpheion_core.live import array
 
     obj, guide = kit.cloth_panel.load(c, spec)
     link = kit.cloth_panel.link
@@ -79,10 +79,10 @@ def make(c, kit, spec, motion, path):
 def audit(c, kit, path, spec, cloth, dynamic, motion):
     import bpy
 
-    from morpheion_agentkit.cloth_contact import closest
-    from morpheion_agentkit.continuity import self_crossings
-    from morpheion_agentkit.live import array, fingerprint
-    from morpheion_agentkit.lock_guard import evaluated
+    from morpheion_core.cloth_contact import closest
+    from morpheion_core.continuity import self_crossings
+    from morpheion_core.live import array, fingerprint
+    from morpheion_core.lock_guard import evaluated
 
     link = kit.cloth_panel.link
     obj, guide = link.pair(c)
@@ -138,7 +138,7 @@ def audit(c, kit, path, spec, cloth, dynamic, motion):
             width = max(width, float(abs(w - cloth.thickness).max()))
             check(width < 0.001, "求值厚度超差")
         if dynamic and "松弛" in dynamic:
-            from morpheion_agentkit.cloth_relax import Relax
+            from morpheion_core.cloth_relax import Relax
 
             if frame == 1:
                 run = Relax(cloth, dynamic["松弛"])

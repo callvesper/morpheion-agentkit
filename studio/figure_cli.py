@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from figure_io import output, save
 from storage import sha
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 
 def example(where):

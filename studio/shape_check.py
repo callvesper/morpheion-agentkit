@@ -1,8 +1,8 @@
 """Read station recipes and apply the same gauges as the installed add-on."""
 
-from morpheion_agentkit import jaw_check
-from morpheion_agentkit.core import check
-from morpheion_agentkit.shape_check import diagnose, failures, measure, rays, section
+from morpheion_core import jaw_check
+from morpheion_core.core import check
+from morpheion_core.shape_check import diagnose, failures, measure, rays, section
 
 __all__ = ["command", "gauges", "check_shape", "diagnose", "failures", "measure", "rays", "section"]
 
@@ -44,8 +44,8 @@ def gauges(arg):
 def check_shape(path, tests, live, quiet, verbose=False, previous=None):
     from region_cli import evaluate, independent
     from station import read_recipe
-    from morpheion_agentkit.atelier import component
-    from morpheion_agentkit.loft import build
+    from morpheion_core.atelier import component
+    from morpheion_core.loft import build
 
     raw = independent(read_recipe(path))
     shape = component(raw)["形体"]
@@ -82,7 +82,7 @@ def command(args, verbose, quiet):
     import shlex
 
     from loft_payload import publish
-    from morpheion_agentkit.routes import canonical
+    from morpheion_core.routes import canonical
 
     check(len(args) >= 2, "形检 配方/- profiles.json [--对照 原稿] [--查 名称] [--回装]")
     path, task, *flags = args

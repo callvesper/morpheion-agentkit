@@ -1,5 +1,5 @@
 """Resolve explicit CLI inputs without importing Blender controls."""
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 
 def resolve(context, family, raw):
@@ -13,11 +13,11 @@ def resolve(context, family, raw):
         else:
             spec = raw
             if family == "interpose":
-                from morpheion_agentkit.interpose import Recipe
+                from morpheion_core.interpose import Recipe
                 plan = Recipe(spec)
                 ids = set(plan.rules) | plan.drivers
             else:
-                from morpheion_agentkit.cohort import Roster
+                from morpheion_core.cohort import Roster
                 plan = Roster(spec)
                 ids = plan.rigs.union(plan.members)
             names = {key: key for key in ids}

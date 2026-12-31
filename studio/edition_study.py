@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from interpose_study import reject
 from paint_study import lights, module
 from storage import atomic, canonical, digest, sha

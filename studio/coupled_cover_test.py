@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 
 from coupled_cli import command
-from morpheion_agentkit.coupled_case import material, run, strip
-from morpheion_agentkit.coupled_cover import Cover, screen
+from morpheion_core.coupled_case import material, run, strip
+from morpheion_core.coupled_cover import Cover, screen
 
 
 def hump():

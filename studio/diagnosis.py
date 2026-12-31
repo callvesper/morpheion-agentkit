@@ -4,7 +4,7 @@ import math
 from collections import defaultdict
 from dataclasses import dataclass
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 SCHEMA = "formkit.measurements.v1"
 PHASES = ("rest", "pose", "axis_a", "axis_b", "combined", "return", "holdout")

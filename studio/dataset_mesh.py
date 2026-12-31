@@ -8,7 +8,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from figure_io import mesh
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 
 MAX_BYTES = 512 * 1024 * 1024

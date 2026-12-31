@@ -3,7 +3,7 @@ import bpy, tempfile,sys,importlib,json
 from contextlib import contextmanager
 from pathlib import Path
 import numpy as np
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from addon_reference import verified
 
 @contextmanager
@@ -105,13 +105,13 @@ def compare_surface(c, raw, *, repair=False, adaptive=None):
 
 
 def array_selection(obj):
-    from morpheion_agentkit.live import array
+    from morpheion_core.live import array
     return tuple(array(items,'select',1,'?').tobytes() for items in (obj.data.vertices,obj.data.edges,obj.data.polygons))
 
 
 def check_surface_edit(c,panel,obj,stamp):
     from storage import digest
-    from morpheion_agentkit.workbench import fingerprint
+    from morpheion_core.workbench import fingerprint
     op=bpy.ops.view3d.morpheion_agentkit_surface_inspect
     edit=bpy.ops.view3d.morpheion_agentkit_try_brush
     c.window_manager.morpheion_agentkit_brush.preserve=True
@@ -145,9 +145,9 @@ def check_surface_edit(c,panel,obj,stamp):
 def compare_controls(c,data):
     from types import SimpleNamespace
     from loft_studio import separate, snapshot
-    from morpheion_agentkit.pose import plan, projected
-    from morpheion_agentkit.live import Frame,array
-    from morpheion_agentkit.core import check
+    from morpheion_core.pose import plan, projected
+    from morpheion_core.live import Frame,array
+    from morpheion_core.core import check
     source,program=data['基准'],data['控制']
     centers,edits,cases=plan(source,program)
     before=snapshot(c)
@@ -289,7 +289,7 @@ def check_adaptive(c,addon,obj,stamp,pen):
 def compare_topology(c, raw):
     """Installed module, read-only overlay, evaluated independent copy and stale-state rejection."""
     from loft_studio import snapshot, separate
-    from morpheion_agentkit.live import array
+    from morpheion_core.live import array
 
     start = snapshot(c)
     try:

@@ -9,8 +9,8 @@ from pathlib import Path
 import burst_archive as ar
 import burst_cli as cli
 import burst_movie as movie
-from morpheion_agentkit import burst as api
-from morpheion_agentkit import photo_recipe as camera
+from morpheion_core import burst as api
+from morpheion_core import photo_recipe as camera
 from storage import digest
 
 

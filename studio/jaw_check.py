@@ -1,6 +1,6 @@
 """Compatibility exports for the original station and its study scripts."""
 
-from morpheion_agentkit.jaw_check import (
+from morpheion_core.jaw_check import (
     KIND,
     LIMITS,
     SPANS,

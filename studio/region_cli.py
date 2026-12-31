@@ -8,15 +8,15 @@ from pathlib import Path
 
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 from loft_payload import publish, read
 from storage import atomic, digest
 from region_scan import contrast, observe, retest, scan
 from session_client import CACHE, study
-from morpheion_agentkit.atelier import change, component
+from morpheion_core.atelier import change, component
 
-from morpheion_agentkit.loft import build
+from morpheion_core.loft import build
 
 D = Path(__file__).resolve().parent
 INDEX = CACHE / "regions"
@@ -28,37 +28,37 @@ def revision():
             sha(D / f)
             for f in (
                 "region_scan.py",
-                "morpheion_agentkit/inspect_surface.py",
-                "morpheion_agentkit/surface_brush.py",
+                "morpheion_core/inspect_surface.py",
+                "morpheion_core/surface_brush.py",
                 "region_cli.py",
-                "morpheion_agentkit/region.py",
-                "morpheion_agentkit/counterpart.py",
-                "morpheion_agentkit/function_mesh.py",
-                "morpheion_agentkit/loft.py",
-                "morpheion_agentkit/atelier.py",
-                "morpheion_agentkit/forms.py",
-                "morpheion_agentkit/surface.py",
-                "morpheion_agentkit/core.py",
-                "morpheion_agentkit/curvature.py",
-                "morpheion_agentkit/sculpt.py",
-                "morpheion_agentkit/relief_field.py",
-                "morpheion_agentkit/patch_distance.py",
-                "morpheion_agentkit/brush_walk.py",
-                "morpheion_agentkit/adaptive.py",
-                "morpheion_agentkit/strain.py",
-                "morpheion_agentkit/finish.py",
-                "morpheion_agentkit/jet.py",
-                "morpheion_agentkit/joint.py",
-                "morpheion_agentkit/landform.py",
-                "morpheion_agentkit/micro.py",
-                "morpheion_agentkit/series.py",
-                "morpheion_agentkit/stroke_check.py",
-                "morpheion_agentkit/profile_stroke.py",
-                "morpheion_agentkit/pin_field.py",
-                "morpheion_agentkit/auricle.py",
-                "morpheion_agentkit/projection.py",
-                "morpheion_agentkit/continuity.py",
-                "morpheion_agentkit/footforms.py",
+                "morpheion_core/region.py",
+                "morpheion_core/counterpart.py",
+                "morpheion_core/function_mesh.py",
+                "morpheion_core/loft.py",
+                "morpheion_core/atelier.py",
+                "morpheion_core/forms.py",
+                "morpheion_core/surface.py",
+                "morpheion_core/core.py",
+                "morpheion_core/curvature.py",
+                "morpheion_core/sculpt.py",
+                "morpheion_core/relief_field.py",
+                "morpheion_core/patch_distance.py",
+                "morpheion_core/brush_walk.py",
+                "morpheion_core/adaptive.py",
+                "morpheion_core/strain.py",
+                "morpheion_core/finish.py",
+                "morpheion_core/jet.py",
+                "morpheion_core/joint.py",
+                "morpheion_core/landform.py",
+                "morpheion_core/micro.py",
+                "morpheion_core/series.py",
+                "morpheion_core/stroke_check.py",
+                "morpheion_core/profile_stroke.py",
+                "morpheion_core/pin_field.py",
+                "morpheion_core/auricle.py",
+                "morpheion_core/projection.py",
+                "morpheion_core/continuity.py",
+                "morpheion_core/footforms.py",
             )
         ]
     )
@@ -173,7 +173,7 @@ def exclude_roots(mesh, zones):
 
 
 def expand(hit, zones, extra):
-    from morpheion_agentkit.routes import number
+    from morpheion_core.routes import number
 
     pen = local_pen(hit, zones)
     delta = number(extra, 0, 3, "扩圈格数") * hit["峰位步长mm"]
@@ -184,9 +184,9 @@ def expand(hit, zones, extra):
 def opposite(mesh, hit, zones, max_angle):
     """Compare bilateral fits on one physical area; the comparison never sees clean geometry."""
     from collections import Counter
-    from morpheion_agentkit import function_mesh as fm
-    from morpheion_agentkit.region import rebuild
-    from morpheion_agentkit.routes import number
+    from morpheion_core import function_mesh as fm
+    from morpheion_core.region import rebuild
+    from morpheion_core.routes import number
 
     budget = number(max_angle, 0, 2, "对侧邻区增角上限")
     p, info = mesh["v"], mesh["函数网格"]
@@ -264,8 +264,8 @@ def windows(mesh, hit, zones, max_angle):
     """
     from collections import Counter
 
-    from morpheion_agentkit.region import rebuild
-    from morpheion_agentkit.routes import number
+    from morpheion_core.region import rebuild
+    from morpheion_core.routes import number
 
     budget = number(max_angle, 0, 2, "邻区增角上限")
     p, info = mesh["v"], mesh["函数网格"]
@@ -314,7 +314,7 @@ def propose(mesh, hit, zones):
     """Only widen an automatically selected ellipse when transition checks require it.
     Compare possible edits over one fixed neighbourhood. Never relax protections.
     """
-    from morpheion_agentkit.region import rebuild
+    from morpheion_core.region import rebuild
 
     pen = local_pen(hit, zones)
     attempts = []
@@ -342,8 +342,8 @@ def propose(mesh, hit, zones):
 
 
 def curves(points, info, pen, stats):
-    from morpheion_agentkit import function_mesh as fm
-    from morpheion_agentkit.curvature import jet, shape
+    from morpheion_core import function_mesh as fm
+    from morpheion_core.curvature import jet, shape
 
     k = fm.address(info, pen["定位"])
     coords = (points - points[k]) @ np.asarray(stats["横纵法轴"]).T
@@ -502,7 +502,7 @@ def command(args, verbose, quiet):
     elif query:
         pair = hit["UV"]
         if whole is not None and "保留点" in whole:
-            from morpheion_agentkit.function_mesh import address
+            from morpheion_core.function_mesh import address
 
             i = address(mesh["函数网格"], {"UV": pair})
             pair = [int(np.flatnonzero(whole["保留点"] == i)[0]), 0]
@@ -576,7 +576,7 @@ def command(args, verbose, quiet):
         )
         if report["提示"]:
             spec = component(raw, name)["形体"]["函数面"]
-            from morpheion_agentkit.function_mesh import load
+            from morpheion_core.function_mesh import load
 
             formula = [name + " " + w for w in load(spec)[1]["提示"]]
             out["原公式提示"] = formula

@@ -1,13 +1,13 @@
 """Validate actual Blender curves at every integer frame, including the return to rest."""
 
-from morpheion_agentkit import rig_clock, rig_presets
-from morpheion_agentkit.core import check
-from morpheion_agentkit.function_mesh import unpack
-from morpheion_agentkit.measures import Landmarks
-from morpheion_agentkit.motion_frames import at
-from morpheion_agentkit.pose import projected, stamp
-from morpheion_agentkit.quad_audit import QuadAudit
-from morpheion_agentkit.recall_pose import signatures
+from morpheion_core import rig_clock, rig_presets
+from morpheion_core.core import check
+from morpheion_core.function_mesh import unpack
+from morpheion_core.measures import Landmarks
+from morpheion_core.motion_frames import at
+from morpheion_core.pose import projected, stamp
+from morpheion_core.quad_audit import QuadAudit
+from morpheion_core.recall_pose import signatures
 
 
 def bake(c, group, binding, profile, doc, gap, rulers=None):
@@ -96,7 +96,7 @@ def gain_sample(c, body, channels, field, interval, value):
     """Substitute a single fitted gain on the current pose, then restore its drivers."""
     import numpy as np
     from local_capture import positions, topology
-    from morpheion_agentkit.pose_correct import curve_gain
+    from morpheion_core.pose_correct import curve_gain
 
     check(
         channels

@@ -4,11 +4,11 @@ import hashlib
 import json
 from pathlib import Path
 import numpy as np
-from morpheion_agentkit.cage import Cage
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import stamp, sparse, plan, projected
-from morpheion_agentkit.function_mesh import unpack
-from morpheion_agentkit.routes import canonical
+from morpheion_core.cage import Cage
+from morpheion_core.core import check
+from morpheion_core.pose import stamp, sparse, plan, projected
+from morpheion_core.function_mesh import unpack
+from morpheion_core.routes import canonical
 
 
 def block(name, offset):
@@ -44,7 +44,7 @@ def example():
 def run(verbose=False, quiet=False):
     from pose_cli import command
     from sight_cli import command as view
-    from morpheion_agentkit.blend_curves import fit
+    from morpheion_core.blend_curves import fit
 
     source, program = example()
     program["作用域"] = {"伸展": {k: {"面组": ["端面", "壁面"]} for k in ("甲", "乙")}}

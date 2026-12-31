@@ -1,7 +1,7 @@
 """Translate tool reports into typed observations. Ignore narrative advice and object labels."""
 
 from diagnosis import numeric
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 
 def count(v):

@@ -1,9 +1,9 @@
 """Explicit panel adjustment on a static garment or a linearly animated sheet."""
 
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.hem import Plan
-from morpheion_agentkit.hem_case import example
+from morpheion_core.core import check
+from morpheion_core.hem import Plan
+from morpheion_core.hem_case import example
 from interpose_cli import file_run, verify_copy
 from loft_payload import publish
 from station import read_recipe

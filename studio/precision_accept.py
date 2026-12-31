@@ -1,7 +1,7 @@
 """Analytic non-character specimens. Local length units are millimetres."""
 
 import numpy as np
-from morpheion_agentkit.cage import Cage
+from morpheion_core.cage import Cage
 
 
 def sample(kind="凹沟", n=81, angle=0.0, offset=0.0, amount=0.28, skew=0.0):
@@ -34,9 +34,9 @@ def sample(kind="凹沟", n=81, angle=0.0, offset=0.0, amount=0.28, skew=0.0):
 
 def matrix():
     """Fixed population of five signals at three densities, four parameterisations."""
-    from morpheion_agentkit.landform import inspect
-    from morpheion_agentkit.loft import build
-    from morpheion_agentkit.core import check
+    from morpheion_core.landform import inspect
+    from morpheion_core.loft import build
+    from morpheion_core.core import check
 
     count = agree = missing = 0
     errors = []
@@ -56,10 +56,10 @@ def matrix():
 
 
 def verify(quiet=True, wide=False):
-    from morpheion_agentkit.core import check
-    from morpheion_agentkit.packet import unpack
-    from morpheion_agentkit.routes import canonical
-    from morpheion_agentkit.micro import MODES
+    from morpheion_core.core import check
+    from morpheion_core.packet import unpack
+    from morpheion_core.routes import canonical
+    from morpheion_core.micro import MODES
     from region_cli import evaluate
     from pose_accept import paired_args
     from precision_cli import diagnose
@@ -204,10 +204,10 @@ def disk():
 
 def extended_checks():
     """Sample two millimetres beyond the stroke, on identical material stations."""
-    from morpheion_agentkit.core import check
-    from morpheion_agentkit.landform import inspect
-    from morpheion_agentkit.loft import build
-    from morpheion_agentkit.series import Stack
+    from morpheion_core.core import check
+    from morpheion_core.landform import inspect
+    from morpheion_core.loft import build
+    from morpheion_core.series import Stack
 
     data = {}
     for label in ("凹沟", "凸脊", "台阶", "短折", "波纹"):
@@ -226,7 +226,7 @@ def extended_checks():
 
 def perturbations():
     """A second, reproducible set of offsets, densities and small height noise."""
-    from morpheion_agentkit.loft import build
+    from morpheion_core.loft import build
 
     rng = np.random.default_rng(4826)
     for kind in ("凹沟", "凸脊", "台阶", "短折", "波纹"):
@@ -241,9 +241,9 @@ def perturbations():
 
 
 def off_center():
-    from morpheion_agentkit.landform import inspect
-    from morpheion_agentkit.core import check
-    from morpheion_agentkit.series import Stack
+    from morpheion_core.landform import inspect
+    from morpheion_core.core import check
+    from morpheion_core.series import Stack
 
     matched = changes = transfers = 0
     dense = []

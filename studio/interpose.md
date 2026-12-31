@@ -54,7 +54,7 @@
 ## Python
 
 ```python
-from morpheion_agentkit import interpose_scene, contact_scene
+from morpheion_core import interpose_scene, contact_scene
 
 def neighbors(context, objects, recipe):
     audit = contact_scene.native(context, check_meshes, contact_spec)

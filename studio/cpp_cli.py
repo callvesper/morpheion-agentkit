@@ -5,8 +5,8 @@ from pathlib import Path
 
 from cpp_runner import generate, load_source
 from loft_payload import publish
-from morpheion_agentkit.atelier import components, samples
-from morpheion_agentkit.core import check
+from morpheion_core.atelier import components, samples
+from morpheion_core.core import check
 
 
 def parameters(arg):
@@ -91,9 +91,9 @@ def replay(raw, parts):
 def fit(build_case, name, goal, verbose):
     """Solve a single dimension on the final edited cage. Keep the native function as the design model."""
     import numpy as np
-    from morpheion_agentkit.atelier import component
-    from morpheion_agentkit.loft import build
-    from morpheion_agentkit.routes import number
+    from morpheion_core.atelier import component
+    from morpheion_core.loft import build
+    from morpheion_core.routes import number
 
     variable, axis, mm = goal
     axis = axis.upper()

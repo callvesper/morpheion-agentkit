@@ -1,8 +1,8 @@
 """Dispatch passive hinge recipes and isolated verification through the existing cockpit."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.hinge import options
-from morpheion_agentkit.hinge_case import KINDS, Study, example
+from morpheion_core.core import check
+from morpheion_core.hinge import options
+from morpheion_core.hinge_case import KINDS, Study, example
 from loft_payload import publish
 from station import read_recipe
 

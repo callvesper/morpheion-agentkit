@@ -1,8 +1,8 @@
 """Batch checks of an isolated edit at one or more matched poses."""
 
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.local_guard import Protection, xyz
+from morpheion_core.core import check
+from morpheion_core.local_guard import Protection, xyz
 from figure_io import read, save, publish, label, keys, number
 from figure_stats import csv_save
 from storage import sha

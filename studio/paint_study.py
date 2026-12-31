@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import atomic, canonical, digest, sha
 
 
@@ -149,7 +149,7 @@ def changes(c, kit, root, report, first):
 
     m = root.material_slots[0].material
     if "纹路" in report["安装"] and root.name in report["安装"]["纹路"]:
-        from morpheion_agentkit.band_metric import UV
+        from morpheion_core.band_metric import UV
 
         layer = root.data.uv_layers[UV].uv[2]
         base = layer.vector[:]

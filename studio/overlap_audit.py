@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 import numpy as np
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from joint_sections import axis_pair, axes, load, number, validate, vector
 from overlap_guard import Regions
 from overlap_motion import Mechanics, Motion

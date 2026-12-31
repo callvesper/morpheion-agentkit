@@ -2,9 +2,9 @@
 
 from collections import Counter, defaultdict
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.body_scan import component, extrema, mesh_reader, arm_join
-from morpheion_agentkit.profile_field import segments
+from morpheion_core.core import check
+from morpheion_core.body_scan import component, extrema, mesh_reader, arm_join
+from morpheion_core.profile_field import segments
 from figure_io import mesh, samples, publish, number
 from figure_stats import csv_save
 from storage import sha

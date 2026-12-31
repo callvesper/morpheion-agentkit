@@ -3,9 +3,9 @@
 import unittest
 import numpy as np
 
-from morpheion_agentkit.contact_case import NAMES, example
-from morpheion_agentkit.contact_plan import Plan, clock, expand, require, split, summarize, whole_links
-from morpheion_agentkit.pose import stamp
+from morpheion_core.contact_case import NAMES, example
+from morpheion_core.contact_plan import Plan, clock, expand, require, split, summarize, whole_links
+from morpheion_core.pose import stamp
 
 
 def plan(d=None):
@@ -236,7 +236,7 @@ class TestContacts(unittest.TestCase):
                 expand(plan(), {**row, key: 4}, [hit])
 
     def test_support_and_share(self):
-        from morpheion_agentkit.balance import solve
+        from morpheion_core.balance import solve
 
         d = platform()
         d["supports"] = {k: dict(points_mm=[[[x, -50, 0], [x, 50, 0]]] * 5) for k, x in [("A", -100), ("B", 100)]}
@@ -255,7 +255,7 @@ class TestContacts(unittest.TestCase):
         self.assertIn(2.0, v["refine_frames"])
 
     def test_spin_and_yaw(self):
-        from morpheion_agentkit.balance import solve
+        from morpheion_core.balance import solve
 
         d = platform()
         d["mu"] = 0.001
@@ -274,7 +274,7 @@ class TestContacts(unittest.TestCase):
         self.assertLessEqual(out["stats"]["peak_mu"], 2.0000001)
 
     def test_slip_and_support(self):
-        from morpheion_agentkit.balance import solve
+        from morpheion_core.balance import solve
 
         d = platform()
         d.update(max_slip_mm=0.5)
@@ -294,7 +294,7 @@ class TestContacts(unittest.TestCase):
         self.assertIn("sink:pad", solve(d)["stats"]["issues"])
 
     def test_trim_and_floor(self):
-        from morpheion_agentkit.balance import solve
+        from morpheion_core.balance import solve
 
         d = platform()
         d.update(min_margin_mm=5, shift=dict(groups=["box"], limit_mm=40))
@@ -313,7 +313,7 @@ class TestContacts(unittest.TestCase):
         self.assertEqual(solve(d)["stats"], report["stats"])
 
     def test_continuous_material_slip(self):
-        from morpheion_agentkit.balance import solve
+        from morpheion_core.balance import solve
 
         d = platform()
         d.update(ends="rest", max_drift_mm=1.6, max_slip_mm=1.1)
@@ -324,8 +324,8 @@ class TestContacts(unittest.TestCase):
         self.assertEqual((end["drift_mm"], end["path_mm"], end["tracked_fraction"]), (0.0, 4.0, 1.0))
 
     def test_area_integrals_and_clock(self):
-        from morpheion_agentkit.inertia import Surface
-        from morpheion_agentkit.balance import solve
+        from morpheion_core.inertia import Surface
+        from morpheion_core.balance import solve
 
         tri = np.array([[0, 0, 0], [3, 0, 0], [0, 3, 0]], float)
         f = [[0, 1, 2]]
@@ -347,7 +347,7 @@ class TestContacts(unittest.TestCase):
         self.assertAlmostEqual(v["rows"][0]["cop_mm"][0], 1 - 400 * 0.1 / 9.81)
 
     def test_modal_response(self):
-        from morpheion_agentkit.inertia import modal
+        from morpheion_core.inertia import modal
 
         x = np.zeros((30, 1, 3))
         x[:, 0, 0] = np.arange(len(x)) ** 2 * 1e-4
@@ -365,7 +365,7 @@ class TestContacts(unittest.TestCase):
             modal(x, dict(spec, basis_mm=b * 0), 2, 0.01)
 
     def test_mass_range(self):
-        from morpheion_agentkit.balance import solve
+        from morpheion_core.balance import solve
 
         d = platform()
         d["bodies"]["cantilever"] = dict(kg=1, center_mm=[[200, 0, 50]] * 5)
@@ -379,7 +379,7 @@ class TestContacts(unittest.TestCase):
         self.assertIsNone(solve(d)["cop_only"]["extra"]["interval"])
 
     def test_transfer(self):
-        from morpheion_agentkit.balance import solve
+        from morpheion_core.balance import solve
 
         d = platform()
         patch = d["supports"]["pad"]
@@ -394,7 +394,7 @@ class TestContacts(unittest.TestCase):
             solve(d)
 
     def test_balance_validation(self):
-        from morpheion_agentkit.balance import solve
+        from morpheion_core.balance import solve
 
         d = platform()
         for bad in (

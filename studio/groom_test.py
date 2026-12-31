@@ -5,8 +5,8 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.groom import Plan, Profile, axis, layout
-from morpheion_agentkit.groom_case import example, paths
+from morpheion_core.groom import Plan, Profile, axis, layout
+from morpheion_core.groom_case import example, paths
 
 
 def plan():
@@ -21,8 +21,8 @@ def field(**kw):
 
 class TestGroom(unittest.TestCase):
     def test_bridge(self):
-        from morpheion_agentkit.sweep import bridge
-        from morpheion_agentkit.locks import Lock
+        from morpheion_core.sweep import bridge
+        from morpheion_core.locks import Lock
 
         def strip(angles, cols, thickness):
             t = np.arange(cols) * 2 * np.pi / cols

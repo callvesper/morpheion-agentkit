@@ -7,10 +7,10 @@ from pathlib import Path
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from paint_study import module
 from scene_inputs import resolve
-import morpheion_agentkit as kit
+import morpheion_core as kit
 from storage import atomic
 
 

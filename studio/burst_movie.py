@@ -7,7 +7,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from burst_archive import FRAMES, MOVIE, SHOT, plain, read, sequence, write
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import canonical, digest, sha
 
 NAME = "burst.mp4"

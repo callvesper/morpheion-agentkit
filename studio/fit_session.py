@@ -7,8 +7,8 @@ import time
 from pathlib import Path
 
 from figure_io import read, save
-from morpheion_agentkit import bridge
-from morpheion_agentkit.core import check
+from morpheion_core import bridge
+from morpheion_core.core import check
 from storage import ROOT, digest, sha
 
 IDLE_SECONDS = 120

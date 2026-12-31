@@ -5,16 +5,16 @@ import unittest
 import numpy as np
 
 from bend_cli import command
-from morpheion_agentkit.bend import Bend, Frame, arc, exchange, fields, matrix, reverse
-from morpheion_agentkit.bend_case import Case, example, turn
-from morpheion_agentkit.bend_pack import Chain, compress, lengths, pack_indexed
-from morpheion_agentkit.bend_probe import Window, faces_for, probe
-from morpheion_agentkit.core import check
+from morpheion_core.bend import Bend, Frame, arc, exchange, fields, matrix, reverse
+from morpheion_core.bend_case import Case, example, turn
+from morpheion_core.bend_pack import Chain, compress, lengths, pack_indexed
+from morpheion_core.bend_probe import Window, faces_for, probe
+from morpheion_core.core import check
 
 
 class Checks(unittest.TestCase):
     def test_quintic_blend_stays_in_unit_interval(self):
-        from morpheion_agentkit.core import smootherstep
+        from morpheion_core.core import smootherstep
         for dtype in (np.float32, np.float64):
             t = np.linspace(.995, 1., 10001, dtype=dtype)
             w = smootherstep(t)
@@ -177,7 +177,7 @@ class Checks(unittest.TestCase):
             np.testing.assert_allclose(np.column_stack((hi, lo)), target[:, :2], atol=2.e-9, rtol=0.)
 
     def test_membrane(self):
-        from morpheion_agentkit.bend_membrane import Membrane
+        from morpheion_core.bend_membrane import Membrane
 
         trial = Case(example())
         p = trial.p

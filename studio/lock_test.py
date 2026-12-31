@@ -4,9 +4,9 @@ import unittest
 
 import numpy as np
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.lock_motion import gaps, simulate
-from morpheion_agentkit.locks import Lock, describe, summary
+from morpheion_core.core import check
+from morpheion_core.lock_motion import gaps, simulate
+from morpheion_core.locks import Lock, describe, summary
 from lock_cli import command, example
 
 
@@ -133,7 +133,7 @@ class Tests(unittest.TestCase):
         self.assertRaises(ValueError, simulate, layers, dict(帧=[{"外力步移mm": [1, 0, 0]}, {}]))
 
     def test_projection(self):
-        from morpheion_agentkit.ray_seat import RaySeat
+        from morpheion_core.ray_seat import RaySeat
 
         p = np.array([[0.0, -2.0, 0.0], [3.0, -2.0, 0.0], [0.0, -2.0, 3.0]])
         p = np.vstack([p, p + [0.0, -2.0, 0.0]])
@@ -146,7 +146,7 @@ class Tests(unittest.TestCase):
         self.assertRaises(ValueError, bind, p[1:])
 
     def test_detail(self):
-        from morpheion_agentkit.lock_detail import trace
+        from morpheion_core.lock_detail import trace
 
         a = straight()
         t = Lock(a)
@@ -174,7 +174,7 @@ class Tests(unittest.TestCase):
         )
 
     def test_lattice(self):
-        from morpheion_agentkit.flow_grid import coverage, plan, rigged
+        from morpheion_core.flow_grid import coverage, plan, rigged
         from lock_cli import grid_example
 
         grid, roots, seq, stats = plan(grid_example())

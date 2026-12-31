@@ -4,8 +4,8 @@ import bpy
 import numpy as np
 from mathutils import Euler
 
-from morpheion_agentkit.live import array
-from morpheion_agentkit.workbench import fingerprint
+from morpheion_core.live import array
+from morpheion_core.workbench import fingerprint
 from review_desktop import click
 
 
@@ -66,7 +66,7 @@ def exercise(c, kit, area, ui, raw, send, shot):
             raise AssertionError("未保护 " + kind)
         getattr(item, key)[0] = old
     assert fingerprint(obj.data) == initial and fingerprint(guide.data) == first
-    from morpheion_agentkit.lock_guard import selected
+    from morpheion_core.lock_guard import selected
 
     anchor = bpy.data.meshes.new("锚面")
     support = bpy.data.objects.new("锚面", anchor)
@@ -116,7 +116,7 @@ def exercise(c, kit, area, ui, raw, send, shot):
     from pathlib import Path
 
     follow = importlib.import_module(kit.__name__ + ".lock_follow")
-    from morpheion_agentkit.lock_guard import evaluated
+    from morpheion_core.lock_guard import evaluated
 
     with tempfile.TemporaryDirectory() as d:
         path = str(Path(d) / "output.json")

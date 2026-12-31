@@ -11,8 +11,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bound_scene import INDEX, signature
 from figure_io import read, save
-from morpheion_agentkit.core import check
-from morpheion_agentkit.live import array
+from morpheion_core.core import check
+from morpheion_core.live import array
 
 
 def scalar(seq, key):

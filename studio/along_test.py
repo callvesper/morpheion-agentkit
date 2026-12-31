@@ -5,10 +5,10 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.groom import Plan, Profile, layout
-from morpheion_agentkit.groom_along import carry, closest, derivative
-from morpheion_agentkit.groom_case import along, example, paths
-from morpheion_agentkit.locks import Lock, describe
+from morpheion_core.groom import Plan, Profile, layout
+from morpheion_core.groom_along import carry, closest, derivative
+from morpheion_core.groom_case import along, example, paths
+from morpheion_core.locks import Lock, describe
 
 
 def recipe():
@@ -52,7 +52,7 @@ def move(plan, lock):
 
 class AlongTest(unittest.TestCase):
     def test_stroke(self):
-        from morpheion_agentkit.groom_along import stroke
+        from morpheion_core.groom_along import stroke
 
         s = straight()
         r = stroke(s, 0.55, 0.41, [1.0, 2.0, 0.1], 0.86, 0.8, 5.0, 9.0)
@@ -63,7 +63,7 @@ class AlongTest(unittest.TestCase):
         self.assertGreater(float(abs(m - s.rings).max()), 1.9)
 
     def test_tip(self):
-        from morpheion_agentkit.groom_along import stroke
+        from morpheion_core.groom_along import stroke
 
         s = straight(pin=1)
         r = stroke(s, 1.0, 1.0, [0.0, 1.0, 2.0], 1.0, 1.0, 0.0, 5.0)

@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 import imprint_accept
 import quad_accept
 import ribbon_accept

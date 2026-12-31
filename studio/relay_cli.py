@@ -6,11 +6,11 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.hinge_case import KINDS, Study
-from morpheion_agentkit.hinge_case import example as base
-from morpheion_agentkit.relay_stroke import timing
-from morpheion_agentkit.stretch_relay import options
+from morpheion_core.core import check
+from morpheion_core.hinge_case import KINDS, Study
+from morpheion_core.hinge_case import example as base
+from morpheion_core.relay_stroke import timing
+from morpheion_core.stretch_relay import options
 from loft_payload import publish
 from station import read_recipe
 from storage import ROOT, atomic
@@ -133,7 +133,7 @@ def run():
             raise ValueError("没有拒绝错误参数 " + k)
     cfg = timing(dict(raw, 曲线=[0.0, 0.0, 1.0, 0.0, 0.0]), f)
     check(not cfg["过渡帧"], "不应默认激活静止的过渡帧")
-    from morpheion_agentkit.coupled_case import run as solve, strip
+    from morpheion_core.coupled_case import run as solve, strip
     pairs = []
     for tilted in (False, True):
         spec, geometry = strip(tilted)

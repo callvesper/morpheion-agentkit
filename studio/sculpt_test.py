@@ -13,9 +13,9 @@ from cli import main
 from cpp_runner import generate
 from region_test import PLATE
 from sculpt_cli import recall
-from morpheion_agentkit.atelier import samples
-from morpheion_agentkit.projection import rays, visible
-from morpheion_agentkit.routes import canonical
+from morpheion_core.atelier import samples
+from morpheion_core.projection import rays, visible
+from morpheion_core.routes import canonical
 
 
 class SculptTests(unittest.TestCase):
@@ -41,7 +41,7 @@ class SculptTests(unittest.TestCase):
         }
 
     def test_pinna_insertion_is_not_height(self):
-        from morpheion_agentkit.auricle import rings, parameters
+        from morpheion_core.auricle import rings, parameters
 
         for density in (1, 2):
             ref = parameters({"耳高": -6.5})
@@ -352,7 +352,7 @@ class SculptTests(unittest.TestCase):
             main(["雕刻", code, "--耳前顺接", "1.1"])
 
     def test_indexed_and_material_picks_are_distinct(self):
-        from morpheion_agentkit.loft import _before_ears
+        from morpheion_core.loft import _before_ears
 
         self.assertTrue(_before_ears(dict(控点=[dict(定位={"UV": [0.5, 0.6]})])))
         self.assertFalse(_before_ears(dict(控点=[dict(定位=104)])))
@@ -364,7 +364,7 @@ class SculptTests(unittest.TestCase):
         wing = brush["雕刻"][1]
         wing["对侧"] = dict(落点=[7, 1], 笔=[dict(中心=[7, 1], 半径=[2, 2], 深度=0.35)])
         key = main(["雕刻", canonical(self.base), canonical(brush)])[0]["雕刻码"]
-        from morpheion_agentkit.sculpt import anchor
+        from morpheion_core.sculpt import anchor
 
         raw = self.act("--移", "翼", "1", "2", "--配方", key=key)
         row = raw["部件"][0]["形体"]["修形"][0]["雕刻"][1]

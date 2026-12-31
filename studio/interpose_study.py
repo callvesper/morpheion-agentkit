@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from paint_study import module
 from storage import canonical, digest, sha
 
@@ -111,7 +111,7 @@ def edit_guard(c, scene, o, errors):
 def actual(c, objects):
     import hashlib
 
-    from morpheion_agentkit.live import array
+    from morpheion_core.live import array
 
     old = c.scene.frame_current, c.scene.frame_subframe
     h = hashlib.sha256()

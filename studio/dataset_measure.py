@@ -5,9 +5,9 @@ from hashlib import sha256
 import numpy as np
 
 from figure_io import keys, label, number
-from morpheion_agentkit.body_scan import component
-from morpheion_agentkit.core import check
-from morpheion_agentkit.profile_field import segments
+from morpheion_core.body_scan import component
+from morpheion_core.core import check
+from morpheion_core.profile_field import segments
 from storage import digest
 
 ANGLES = (0, 45, 90, -45)

@@ -10,8 +10,8 @@ import bpy
 import numpy as np
 from mathutils import Euler
 
-from morpheion_agentkit.live import array
-from morpheion_agentkit.workbench import fingerprint
+from morpheion_core.live import array
+from morpheion_core.workbench import fingerprint
 from review_desktop import click
 
 
@@ -106,8 +106,8 @@ def exercise(c, kit, area, ui, raw, send, shot):
     choose(trial)
     before = link.measure(c)
     assert before["相交候选对"] and before["负向点数"]
-    from morpheion_agentkit.cloth import Cloth
-    from morpheion_agentkit.continuity import self_crossings
+    from morpheion_core.cloth import Cloth
+    from morpheion_core.continuity import self_crossings
 
     support = link.support(c, trial, trial[link.GUIDE], 1000.0, True)
     cloth = Cloth(form)
@@ -154,7 +154,7 @@ def exercise(c, kit, area, ui, raw, send, shot):
         assert "法向" in str(ex)
     else:
         raise AssertionError("部分反向的承载面未拦下")
-    from morpheion_agentkit.motion_frames import quaternion, rotation
+    from morpheion_core.motion_frames import quaternion, rotation
 
     r = rotation(quaternion([10.0, 18.0, -4.0]))
     delta = np.array([-20.0, 34.0, 4.0])
@@ -180,7 +180,7 @@ def exercise(c, kit, area, ui, raw, send, shot):
     assert abs(slide.at(support.p @ r.T + delta, anchor, 0.54) - anchor).max() < 1.0e-7
     grid_module = importlib.import_module(kit.__name__ + ".flow_grid")
     mesh_module = importlib.import_module(kit.__name__ + ".grid_mesh")
-    from morpheion_agentkit.lock_guard import evaluated
+    from morpheion_core.lock_guard import evaluated
 
     lattice = grid_module.Grid([-45.0, -54.0, -10.0], [45.0, 0.0, 65.0], [5, 4, 5])
     stage = mesh_module.install(c, lattice, [lattice.rest, lattice.rest + [2.0, 0.0, 1.0]], [trial], "试摆")

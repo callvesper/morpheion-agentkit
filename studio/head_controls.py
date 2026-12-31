@@ -5,10 +5,10 @@ Only operates on validated passive function surfaces, never evaluates source cod
 import copy
 import numpy as np
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.function_mesh import load
-from morpheion_agentkit.projection import intersections, bounds
-from morpheion_agentkit.routes import number
+from morpheion_core.core import check
+from morpheion_core.function_mesh import load
+from morpheion_core.projection import intersections, bounds
+from morpheion_core.routes import number
 
 EYE = {"眼窝", "眼球面", "眉弓", "上睑", "下睑"}
 LIP = {"上唇", "下唇", "口周", "唇缝"}

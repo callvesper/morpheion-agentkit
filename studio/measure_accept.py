@@ -1,6 +1,6 @@
 """Mechanical dimensional standards for two independent movable blocks."""
 
-from morpheion_agentkit.pose import stamp
+from morpheion_core.pose import stamp
 from pose_accept import example as blocks
 
 
@@ -30,7 +30,7 @@ def example():
 
 def socket():
     from pose_accept import block
-    from morpheion_agentkit.pose import sparse
+    from morpheion_core.pose import sparse
     import numpy as np
 
     a, b = block("滑块", [0.0, 0.0, 0.0]), block("座", [5.0, 0.0, 0.0])
@@ -68,7 +68,7 @@ def socket():
 def verify(quiet=True, photos=False):
     from copy import deepcopy
     from pathlib import Path
-    from morpheion_agentkit.core import check
+    from morpheion_core.core import check
     from measure_cli import run
     from seat_cli import fit
     from loft_payload import read
@@ -135,7 +135,7 @@ def verify(quiet=True, photos=False):
         已取回原件=True,
     )
     from skin_accept import demo
-    from morpheion_agentkit.skinfield import Binding, migrate
+    from morpheion_core.skinfield import Binding, migrate
 
     pad, bones = demo()
     _, passed, _ = migrate(pad, Binding(pad.source, pad.program, bones))
@@ -174,7 +174,7 @@ def verify(quiet=True, photos=False):
 def desktop():
     from adaptive_desktop import run
     from measure_cli import run as measure
-    from morpheion_agentkit.core import check
+    from morpheion_core.core import check
 
     doc, request, ctrl = example()
     report, rc = measure(doc, request, ctrl, verbose=True)

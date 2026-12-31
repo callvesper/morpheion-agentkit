@@ -2,14 +2,14 @@
 
 import numpy as np
 
-from morpheion_agentkit.actuator import install
-from morpheion_agentkit.core import check
-from morpheion_agentkit.live import Frame, array
-from morpheion_agentkit.density import compare_facets
-from morpheion_agentkit.pose import plan
-from morpheion_agentkit.stencil import Transfer
+from morpheion_core.actuator import install
+from morpheion_core.core import check
+from morpheion_core.live import Frame, array
+from morpheion_core.density import compare_facets
+from morpheion_core.pose import plan
+from morpheion_core.stencil import Transfer
 from loft_payload import restore, wire
-from morpheion_agentkit.peak import request, score, build_layer
+from morpheion_core.peak import request, score, build_layer
 from loft_studio import evaluate, separate, snapshot
 from pose_studio import exercise
 
@@ -74,7 +74,7 @@ def confirm(c, payload, name, progress):
     path = Transfer.from_data(restore(payload["权重"]))
     kept = None
     if "留点" in payload:
-        from morpheion_agentkit.retention import retained_rows
+        from morpheion_core.retention import retained_rows
 
         rows, kept, pins = retained_rows(restore(payload["留点"]), path)
     options = payload.get("峰值")
@@ -258,9 +258,9 @@ def confirm(c, payload, name, progress):
             # Both disposable scenes live only for the duration of this request.
             # Keep one measured rest per side; never infer rest from an intermediate pose.
             from contextlib import ExitStack
-            from morpheion_agentkit.pursuit import Schedule, sample_grid
-            from morpheion_agentkit.density import failures_at
-            from morpheion_agentkit.routes import number
+            from morpheion_core.pursuit import Schedule, sample_grid
+            from morpheion_core.density import failures_at
+            from morpheion_core.routes import number
 
             check(
                 type(sweep) is dict
@@ -284,7 +284,7 @@ def confirm(c, payload, name, progress):
                     group = stack.enter_context(separate(c, doc, transient=True))
                     targets.append((group.scene, prepare(side, doc, program, group), {}))
                 steps = sweep["每段步数"]
-                from morpheion_agentkit.segmented import Segmented
+                from morpheion_core.segmented import Segmented
 
                 planner = Segmented if sweep.get("分段") else Schedule
                 schedule = planner(sample_grid(old_cases, steps), steps)

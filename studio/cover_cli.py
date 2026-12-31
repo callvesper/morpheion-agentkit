@@ -1,8 +1,8 @@
 """Explicit numeric and cold-open camera occlusion studies."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.photo_cover import measure
-from morpheion_agentkit.photo_recipe import example as cameras
+from morpheion_core.core import check
+from morpheion_core.photo_cover import measure
+from morpheion_core.photo_recipe import example as cameras
 from station import read_recipe
 
 
@@ -53,7 +53,7 @@ def command(args, detail):
 
 
 def verify():
-    from morpheion_agentkit.photo_recipe import recipe
+    from morpheion_core.photo_recipe import recipe
     from photo_study import export
 
     doc = cameras()

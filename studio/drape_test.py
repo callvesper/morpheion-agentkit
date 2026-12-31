@@ -5,12 +5,12 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.band_metric import measure
-from morpheion_agentkit.bend_probe import Window
-from morpheion_agentkit.cloth import Cloth
-from morpheion_agentkit.drape import Plan, ordered
-from morpheion_agentkit.drape_case import example, upper
-from morpheion_agentkit.hem_case import motion, pattern
+from morpheion_core.band_metric import measure
+from morpheion_core.bend_probe import Window
+from morpheion_core.cloth import Cloth
+from morpheion_core.drape import Plan, ordered
+from morpheion_core.drape_case import example, upper
+from morpheion_core.hem_case import motion, pattern
 
 
 class Cases(unittest.TestCase):

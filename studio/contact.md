@@ -114,7 +114,7 @@
 ## 自动化
 
 ```python
-from morpheion_agentkit import contact_scene, response_scene
+from morpheion_core import contact_scene, response_scene
 
 audit = contact_scene.native(context, objects, spec)
 report = audit.inspect()
@@ -173,11 +173,11 @@ response_scene.evaluate(context, rig, motion, install=True, validator=validate)
 - 刚件用对象局部系，指定 `bone` 时用姿态骨局部系。骨架的 `bind:true` 改用静置骨架空间。偏移以毫米计。不给半轴时视为质点。均匀椭球用三个半轴，或用 `axes_mm` 填三个已定向的半轴向量各除以 √5，按行展平为九个数。挂点随求值变换，刚件体量和骨架缩放需自行核实。
 - 变形面组按首帧三角面积分配固定质量。相邻材料点用线性三角形的精确二次积分计入自转力矩。需稳定的顶点与面角对应，沿用首帧三角剖分。会拒绝可检测的点数或面序变化，不推断重拓扑后的材料身份。开口、内外双层和装饰的面积均计入。未列物件不参与。
 - 支撑点按 meshes 顺序合并，同一网格不能重复归入多个支撑组。取近地带内的真实顶点。网格过疏、接地处只有大面中段或错误选区会漏测。静止试摆也须给足差分窗口。
-- 插件 Python 入口为 `morpheion_agentkit.balance_scene.read(bpy.context, manifest, detail=True)`。在显式场景采样并恢复时刻。命令从独立进程加载安装包，禁用自动执行。需要脚本驱动的工程须先核实求值条件。
+- 插件 Python 入口为 `morpheion_core.balance_scene.read(bpy.context, manifest, detail=True)`。在显式场景采样并恢复时刻。命令从独立进程加载安装包，禁用自动执行。需要脚本驱动的工程须先核实求值条件。
 
 ### 轨迹输入与模态
 
-离线使用 [托盘配方](samples/balance.json) 或 `morpheion_agentkit.balance.solve(data, detail=True)`。与工程清单共用条件。另给帧率 fps，将各质量组换成 kg 及 T×3 的 `center_mm`，各支撑组给 T 组 `points_mm`，每组为 N×3。时变点集需平行提供 `ids` 逐帧材料编号，首帧、离地后或无共同点时不将滑移缺测记成零。
+离线使用 [托盘配方](samples/balance.json) 或 `morpheion_core.balance.solve(data, detail=True)`。与工程清单共用条件。另给帧率 fps，将各质量组换成 kg 及 T×3 的 `center_mm`，各支撑组给 T 组 `points_mm`，每组为 N×3。时变点集需平行提供 `ids` 逐帧材料编号，首帧、离地后或无共同点时不将滑移缺测记成零。
 
 - 用 T×K×3 的 `axes_mm` 表示随材料运动的协方差因子，每行是一个材料向量。禁止逐帧独立换向。若已预积分表面，可改给 T×3 的 `cross_mm2`。每项为前一差分时刻与当前时刻相对质心向量叉积的质量平均。前 stride 项归零。
 - `modes` 接受预载平衡位置沿各方向的导数 `basis_mm`，形状为 T×(1+K)×3×模态数。第一行对应中心，后续行对应材料向量。输入 `nominal_kg`、频率数组 hz、阻尼比数组 damping。固定标称刚度和阻尼，保留基底转动、速度耦合及基底加速度。以零初值用隐式梯形法积分，将位移重新计入整体受力。无量纲增量轨迹留在结果 modes 内。只适用于小变形独立基，需采样足够密。已在 Blender 播放的附件直接取实际变形，避免重复叠加。

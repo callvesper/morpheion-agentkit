@@ -6,10 +6,10 @@ import unittest
 import numpy as np
 
 from cloth_cli import command, example
-from morpheion_agentkit.cloth import Cloth
-from morpheion_agentkit.cloth_contact import Spheres, closest
-from morpheion_agentkit.cloth_motion import simulate
-from morpheion_agentkit.core import check
+from morpheion_core.cloth import Cloth
+from morpheion_core.cloth_contact import Spheres, closest
+from morpheion_core.cloth_motion import simulate
+from morpheion_core.core import check
 
 
 def strip():
@@ -60,7 +60,7 @@ class Test(unittest.TestCase):
             np.testing.assert_allclose(np.linalg.norm(skin[fabric.n :] - skin[: fabric.n], axis=1), 0.23)
 
     def test_moving_frame(self):
-        from morpheion_agentkit.cloth_relax import Relax
+        from morpheion_core.cloth_relax import Relax
 
         c = Cloth(strip())
         target = c.rest.copy()
@@ -76,7 +76,7 @@ class Test(unittest.TestCase):
         self.assertFalse(np.shares_memory(a, target))
 
     def test_protect_and_fail(self):
-        from morpheion_agentkit.cloth_relax import Relax
+        from morpheion_core.cloth_relax import Relax
 
         c = Cloth(strip())
         for bad in (
@@ -107,7 +107,7 @@ class Test(unittest.TestCase):
             Relax(c, {}).solve(dirty)
 
     def test_rewrite(self):
-        from morpheion_agentkit.cloth_relax import fit
+        from morpheion_core.cloth_relax import fit
 
         edited = strip()
         edited["裁片"][0]["引导"][-1][1][2] -= 2.0
@@ -138,7 +138,7 @@ class Test(unittest.TestCase):
                 simulate(c, dict(motion, 帧=[pose, broken]))
 
     def test_fixed_count(self):
-        from morpheion_agentkit.cloth_relax import Relax
+        from morpheion_core.cloth_relax import Relax
 
         raw = strip()
         raw["裁片"][0].update(固定行=2, 加密=[3, 1])
@@ -350,7 +350,7 @@ class Test(unittest.TestCase):
         np.testing.assert_array_equal(item.uv[:n, ::2], item.uv[n : n * 2, ::2])
 
     def test_rings(self):
-        from morpheion_agentkit.cloth_radial import Rings, tension
+        from morpheion_core.cloth_radial import Rings, tension
 
         ring = Rings([1.0, 2.0, 0.0], [0.0, 0.0, 2.0], [0.0, -1.0, 0.0], [0.0, 1.0, 2.0], 8)
         sample = np.full((3, 8), 2.0)
@@ -369,7 +369,7 @@ class Test(unittest.TestCase):
             ring.sample(field, 3.0, 0.0)
 
     def test_spread(self):
-        from morpheion_agentkit.cloth_pressure import Scatter
+        from morpheion_core.cloth_pressure import Scatter
 
         c = Cloth(strip())
         step = Scatter(c.rest, 5.0)
@@ -392,7 +392,7 @@ class Test(unittest.TestCase):
         np.testing.assert_array_equal(p[0], p[-1])
 
     def test_whole_triangle_counterexample(self):
-        from morpheion_agentkit.cloth_clearance import clearance, tessellations
+        from morpheion_core.cloth_clearance import clearance, tessellations
         from recut_examples import face_example
 
         spec, _ = face_example()
@@ -408,7 +408,7 @@ class Test(unittest.TestCase):
         )
 
     def test_bounds(self):
-        from morpheion_agentkit.cloth_clearance import cover
+        from morpheion_core.cloth_clearance import cover
 
         # The distance to a plane has an exact minimum on any triangle lying on one side.
         p = np.random.default_rng(71).normal(size=(128, 3, 3))
@@ -419,7 +419,7 @@ class Test(unittest.TestCase):
         self.assertTrue((r >= 0.0).all())
 
     def test_inconclusive(self):
-        from morpheion_agentkit.cloth_clearance import clearance
+        from morpheion_core.cloth_clearance import clearance
         from recut_examples import face_example
 
         p = Cloth(face_example()[0])
@@ -431,7 +431,7 @@ class Test(unittest.TestCase):
             clearance(Ball(), p.skin, p.tri, 1.0, limit=12)
 
     def test_whole_solve(self):
-        from morpheion_agentkit.cloth_clearance import relieve
+        from morpheion_core.cloth_clearance import relieve
         from recut_examples import face_example
 
         piece = Cloth(face_example()[0])
@@ -452,7 +452,7 @@ class Test(unittest.TestCase):
         np.testing.assert_array_equal(original, piece.rest)
 
     def test_grade(self):
-        from morpheion_agentkit.cloth_grade import EaseField
+        from morpheion_core.cloth_grade import EaseField
         from recut_examples import ease_example
 
         raw, data = ease_example()
@@ -468,7 +468,7 @@ class Test(unittest.TestCase):
         np.testing.assert_array_equal(Cloth(frozen).rest, before.rest)
 
     def test_refused_grade(self):
-        from morpheion_agentkit.cloth_grade import EaseField
+        from morpheion_core.cloth_grade import EaseField
         from recut_examples import ease_example
 
         raw, data = ease_example()

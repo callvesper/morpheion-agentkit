@@ -1,8 +1,8 @@
 """Portable one-port pieces and reversible same-topology installations."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.stock import Port, decode, preview
+from morpheion_core.core import check
+from morpheion_core.pose import stamp
+from morpheion_core.stock import Port, decode, preview
 from loft_payload import publish
 from station import read_recipe
 

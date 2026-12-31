@@ -4,10 +4,10 @@ from copy import deepcopy
 import importlib
 
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.actuator import install
-from morpheion_agentkit.pose import plan
-from morpheion_agentkit.review_data import checked, seal
+from morpheion_core.core import check
+from morpheion_core.actuator import install
+from morpheion_core.pose import plan
+from morpheion_core.review_data import checked, seal
 from loft_studio import snapshot, separate
 from plugin_test import installed, array_selection
 

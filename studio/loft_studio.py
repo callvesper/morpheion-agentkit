@@ -11,13 +11,13 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 from storage import atomic, digest
 from session_client import CACHE
-from morpheion_agentkit.live import array, tree
-from morpheion_agentkit.workbench import Assembly
-from morpheion_agentkit import function_mesh
+from morpheion_core.live import array, tree
+from morpheion_core.workbench import Assembly
+from morpheion_core import function_mesh
 
 
 def snapshot(c):
@@ -233,7 +233,7 @@ def pick_one(index, camera, x, y, options=None):
                     )
                 answer.update(entry)
     if options and answer["命中"] != "背景":
-        from morpheion_agentkit.depth import measure
+        from morpheion_core.depth import measure
 
         mesh, origin, rot = chosen
         ref = depth_reference(index, options, answer["部件"] if answer["命中"] == "主体" else None)
@@ -257,7 +257,7 @@ def pick_pixels(c, recipe, previous, mode):
     check(type(points) is list and 1 <= len(points) <= 64, "图点需 1–64 对坐标")
     options = None
     if "深度" in mode:
-        from morpheion_agentkit.routes import depth_options, check_grids
+        from morpheion_core.routes import depth_options, check_grids
 
         options = depth_options(mode["深度"])
         check_grids([options] * len(points))
@@ -421,7 +421,7 @@ def evaluate(c, assembly, material_readback=False, *, distances=True, outline=Fa
             warnings.extend(name + " " + w for w in labels["提示"])
         if hits:
             if labels.get("面组") and not ob.modifiers:
-                from morpheion_agentkit.cage import grouped_hits
+                from morpheion_core.cage import grouped_hits
 
                 owner = array(data.loop_triangles, "polygon_index", 1, "i").ravel()
                 item["自交分区"] = grouped_hits(v, tri, owner, hits, labels["面组"])
@@ -532,9 +532,9 @@ def evaluate(c, assembly, material_readback=False, *, distances=True, outline=Fa
 
 
 def measure_part(c, raw, mode):
-    from morpheion_agentkit.atelier import component
-    from morpheion_agentkit.depth import measure
-    from morpheion_agentkit.routes import depth_options, number
+    from morpheion_core.atelier import component
+    from morpheion_core.depth import measure
+    from morpheion_core.routes import depth_options, number
 
     options = depth_options(mode["深度"]) if "深度" in mode else {}
     name = component(raw, mode["部件"])["名称"]
@@ -544,13 +544,13 @@ def measure_part(c, raw, mode):
         data = obj.evaluated_get(dg).data
         mesh = evaluated_mesh(data, group.unit)
         if "总览" in mode:
-            from morpheion_agentkit.continuity import overview
-            from morpheion_agentkit.routes import overview_options
+            from morpheion_core.continuity import overview
+            from morpheion_core.routes import overview_options
 
             result = overview(mesh, overview_options(mode["总览"]))
             mapping = material_map(data, obj, group)
             for point in result["问题区"]:
-                from morpheion_agentkit.depth import nearest
+                from morpheion_core.depth import nearest
 
                 position, idx, _ = nearest(mesh, point["位置mm"])
                 face = mesh["f"][idx]
@@ -576,7 +576,7 @@ def measure_part(c, raw, mode):
         ids = [int(j) for j in candidates if mapping(j).get("点") == i and mapping(j).get("层") == "外面"]
         check(len(ids) == 1, "材料点无法在求值外面唯一定位")
         if "曲率" in mode:
-            from morpheion_agentkit.curvature import rebuild
+            from morpheion_core.curvature import rebuild
 
             mesh["e"] = array(data.edges, "vertices", 2, "i")
             stats, _ = rebuild(mesh, dict(定位=ids[0], 半径=number(mode["曲率"], 0.05, 250, "半径")))
@@ -630,7 +630,7 @@ def study(recipe, previous, mode, progress):
         check(previous is None, "动作不收原稿")
         return check_action(c, recipe, mode["动作"], progress)
     if type(mode) is dict and set(mode) == {"组检"}:
-        from morpheion_agentkit.assembly_check import examples
+        from morpheion_core.assembly_check import examples
 
         check(previous is None, "组检不收原稿")
         return examples(c, recipe, mode["组检"])
@@ -696,7 +696,7 @@ def study(recipe, previous, mode, progress):
     angles = None
     ev = fill = 0
     if type(mode) is dict:
-        from morpheion_agentkit.routes import number, vec
+        from morpheion_core.routes import number, vec
 
         check(
             set(mode) - {"补光"} == {"局部", "部件", "着色", "视角", "曝光"}
@@ -854,7 +854,7 @@ def bounds(group):
 
 
 def orientation(angles):
-    from morpheion_agentkit.routes import vec
+    from morpheion_core.routes import vec
 
     yaw, pitch, *roll = vec(
         angles, 3 if isinstance(angles, (list, tuple)) and len(angles) == 3 else 2, 360, "视角"
@@ -866,11 +866,11 @@ def orientation(angles):
 
 
 def local_frame(recipe, name, focus):
-    from morpheion_agentkit.atelier import probe
-    from morpheion_agentkit.routes import number
+    from morpheion_core.atelier import probe
+    from morpheion_core.routes import number
 
     if type(focus) is dict:
-        from morpheion_agentkit.routes import vec
+        from morpheion_core.routes import vec
 
         check(set(focus) == {"中心与视野", "观察角"}, "定窗需给固定中心、视野和观察角")
         x, y, z, w = vec(focus["中心与视野"], 4, 1e5, "中心与视野")
@@ -1150,7 +1150,7 @@ def picture(group, recipe, previous, progress, closeup, shade, angles, ev, head=
 
 def verify_library(path, group, sampler=None, reference=None):
     """Append just the generated scene, evaluate it, and dispose only the blocks imported here."""
-    from morpheion_agentkit.workbench import fingerprint
+    from morpheion_core.workbench import fingerprint
 
     c = bpy.context
     source, view = c.window.scene, c.window.view_layer

@@ -4,11 +4,11 @@ import unittest
 import numpy as np
 from itertools import combinations
 
-from morpheion_agentkit.clearance import Tree, pairs, measure, barycentric
-from morpheion_agentkit.measures import Landmarks, validate
-from morpheion_agentkit.sections import fit_section_axes, section, solid
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.function_mesh import unpack
+from morpheion_core.clearance import Tree, pairs, measure, barycentric
+from morpheion_core.measures import Landmarks, validate
+from morpheion_core.sections import fit_section_axes, section, solid
+from morpheion_core.pose import stamp
+from morpheion_core.function_mesh import unpack
 from measure_accept import example
 
 
@@ -165,7 +165,7 @@ class Gauge(unittest.TestCase):
 
 class Seats(unittest.TestCase):
     def test_move(self):
-        from morpheion_agentkit.seating import seat
+        from morpheion_core.seating import seat
         from measure_accept import socket
 
         doc, program, r = socket()
@@ -178,7 +178,7 @@ class Seats(unittest.TestCase):
         np.testing.assert_allclose(dst["滑块"]["v"][4:, 0], 3.84, atol=1.0e-6)
 
     def test_deny(self):
-        from morpheion_agentkit.seating import seat
+        from morpheion_core.seating import seat
         from measure_accept import socket
 
         doc, program, r = socket()

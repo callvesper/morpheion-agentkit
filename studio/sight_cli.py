@@ -1,8 +1,8 @@
 from station import read_recipe
 from region_cli import independent
 from session_client import study
-from morpheion_agentkit.core import check
-from morpheion_agentkit.sight import prepare
+from morpheion_core.core import check
+from morpheion_core.sight import prepare
 
 USAGE = "视窗 assembly.json --标尺 view.json [--对照 旧配方] [--明细]"
 

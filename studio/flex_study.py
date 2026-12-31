@@ -9,7 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from paint_study import module
 from storage import atomic, digest, sha
 

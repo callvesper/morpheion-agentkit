@@ -5,11 +5,11 @@ import unittest
 
 import numpy as np
 
-from morpheion_agentkit import stretch_relay
-from morpheion_agentkit.coupled import activation, cross_edge, fold_gradient, turn
-from morpheion_agentkit.lod_guard import hinges
-from morpheion_agentkit.coupled_case import material, run, strip
-from morpheion_agentkit.coupled_fit import Rows, Sample, parameters
+from morpheion_core import stretch_relay
+from morpheion_core.coupled import activation, cross_edge, fold_gradient, turn
+from morpheion_core.lod_guard import hinges
+from morpheion_core.coupled_case import material, run, strip
+from morpheion_core.coupled_fit import Rows, Sample, parameters
 from coupled_cli import command
 
 

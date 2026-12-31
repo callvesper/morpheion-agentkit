@@ -2,7 +2,7 @@
 
 from time import perf_counter
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 from cpp_runner import generate
 from head_accept import STUDIES, Round, exercise, read
@@ -13,7 +13,7 @@ from portrait_gauge import outline
 from region_scan import scan
 from session_client import CACHE
 from shape_check import diagnose
-from morpheion_agentkit.routes import canonical
+from morpheion_core.routes import canonical
 
 
 def timed_build(code, params, density):

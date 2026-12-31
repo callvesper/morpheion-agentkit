@@ -9,14 +9,14 @@ from unittest.mock import patch
 
 import numpy as np
 
-from morpheion_agentkit.cage import direct, subdivide, Cage
-from morpheion_agentkit.function_mesh import unpack, load
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.pose import stamp, plan, projected
-from morpheion_agentkit.retopology import Draft, edit
-from morpheion_agentkit.stencil import Transfer
-from morpheion_agentkit.topology import Surface
-from morpheion_agentkit.routes import canonical
+from morpheion_core.cage import direct, subdivide, Cage
+from morpheion_core.function_mesh import unpack, load
+from morpheion_core.loft import build
+from morpheion_core.pose import stamp, plan, projected
+from morpheion_core.retopology import Draft, edit
+from morpheion_core.stencil import Transfer
+from morpheion_core.topology import Surface
+from morpheion_core.routes import canonical
 from topology_accept import grid, strip, example, torus
 from topology_cli import command
 from pose_accept import example as blocks
@@ -301,7 +301,7 @@ class TestTransfer(unittest.TestCase):
             d.back(fine)
 
     def test_index_staleness(self):
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         src = grid()
         d = Draft(src)
@@ -369,8 +369,8 @@ class TestHistory(unittest.TestCase):
 
 class TestCoverage(unittest.TestCase):
     def test_density_keeps_source_stations(self):
-        from morpheion_agentkit.density import compare
-        from morpheion_agentkit.landform import inspect
+        from morpheion_core.density import compare
+        from morpheion_core.landform import inspect
 
         d = Draft(grid(31, 31)).run([dict(操作="细分", 定位=480, 半径=6, 保面=True)])
         spec = dict(定位=480, 半径=6)
@@ -388,7 +388,7 @@ class TestCoverage(unittest.TestCase):
     def test_no_silent_drop(self):
         a = Draft(grid(31, 31))
         b = a.run([dict(操作="细分", 定位=480, 半径=3, 保面=True)])
-        from morpheion_agentkit.density import compare
+        from morpheion_core.density import compare
 
         z = compare(b, [dict(定位=480, 半径=3)], True)[0]
         for view in ("原窗口", "逐站沿面"):
@@ -414,7 +414,7 @@ class TestCoverage(unittest.TestCase):
         d = Draft(src, name).run(ops, pens, ctrl)
         new = deepcopy(d.after)
         item = new["部件"][0]
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         stack = Stack(build(item["形体"])[0])
         entry = stack.stroke(dict(半径=4, 控点=[dict(定位=220, 法向=0.001)]))
@@ -430,7 +430,7 @@ class TestCoverage(unittest.TestCase):
         d = Draft(doc)
         p = d.original.p.copy()
         p[41] = p[42]
-        from morpheion_agentkit.retopology import validate
+        from morpheion_core.retopology import validate
 
         with self.assertRaisesRegex(ValueError, "重合"):
             validate(d.original, p)
@@ -446,7 +446,7 @@ class TestGuards(unittest.TestCase):
             edit(b, [dict(操作="细分", 面=[0])])
 
     def test_pin_on_interpolated_vertex(self):
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.series import Stack
 
         d = Draft(grid()).run([dict(操作="细分", 半径=3.4, 定位=84, 保面=True)])
         item = deepcopy(d.after)
@@ -533,7 +533,7 @@ class LocalRings(unittest.TestCase):
         self.assertEqual([s["停止"] for s in r["两侧"]], ["UV缝", "UV缝"])
 
     def test_groups_and_uv(self):
-        from morpheion_agentkit.edge_run import routes
+        from morpheion_core.edge_run import routes
 
         s = Draft(grid()).original
         tags = np.zeros(len(s.faces), int)
@@ -592,8 +592,8 @@ class LocalRings(unittest.TestCase):
 
 class TestGridLOD(unittest.TestCase):
     def test_quads_and_crossings(self):
-        from morpheion_agentkit.grid_lod import reduce_grid
-        from morpheion_agentkit.material_error import coefficients
+        from morpheion_core.grid_lod import reduce_grid
+        from morpheion_core.material_error import coefficients
 
         # A separate barycentric projection checks every integer sample and cell
         # centre against the emitted faces, including alternate source diagonals.
@@ -621,7 +621,7 @@ class TestGridLOD(unittest.TestCase):
             self.assertAlmostEqual(err["positions"], max(errors), places=10)
 
     def test_wrapped_motion(self):
-        from morpheion_agentkit.grid_lod import reduce_grid
+        from morpheion_core.grid_lod import reduce_grid
 
         i, j = np.indices((17, 32))
         a = j * 2 * np.pi / 32
@@ -681,7 +681,7 @@ class TestPoseLOD(unittest.TestCase):
         return data, limits
 
     def test_one_bad_pose_vetoes_a_static_choice(self):
-        from morpheion_agentkit.patch_lod import Samples, simplify, audit
+        from morpheion_core.patch_lod import Samples, simplify, audit
 
         raw, params = self.fan()
         raw["positions"][1] += [2, 5, 8]
@@ -702,8 +702,8 @@ class TestPoseLOD(unittest.TestCase):
                 audit(new, mesh)
 
     def test_whole_fan_interior_and_tangent_stretch(self):
-        from morpheion_agentkit.patch_lod import Samples, rebuild, audit
-        from morpheion_agentkit.material_error import coefficients, crossings
+        from morpheion_core.patch_lod import Samples, rebuild, audit
+        from morpheion_core.material_error import coefficients, crossings
 
         raw, spec = self.fan(7)
         spec.update(positions=1.0, motion=1.0, strain=0.5, face_angle=50.0)
@@ -721,7 +721,7 @@ class TestPoseLOD(unittest.TestCase):
         self.assertGreater(dist.max(), dist[0])
         self.assertAlmostEqual(measured["positions"], dist.max(), places=10)
         # Check the two singular values of a uniform linear shear independently.
-        from morpheion_agentkit.patch_lod import deformation, geometry, flatten
+        from morpheion_core.patch_lod import deformation, geometry, flatten
 
         tri = np.array([[0, 1, 2]])
         p = np.array([[[0.0, 0, 0], [1.0, 0, 0], [0, 1.0, 0]]])
@@ -733,7 +733,7 @@ class TestPoseLOD(unittest.TestCase):
         self.assertAlmostEqual(angle[0], 0.0)
 
     def test_preserve_material_uv_boundaries_and_attributes(self):
-        from morpheion_agentkit.patch_lod import Samples, simplify, audit
+        from morpheion_core.patch_lod import Samples, simplify, audit
 
         data, params = self.fan()
         f = data["triangles"]
@@ -756,7 +756,7 @@ class TestPoseLOD(unittest.TestCase):
             audit(obj, fixed)
 
     def test_reject_malformed_source(self):
-        from morpheion_agentkit.patch_lod import Samples
+        from morpheion_core.patch_lod import Samples
 
         data, params = self.fan()
         f = data["triangles"]
@@ -785,7 +785,7 @@ class TestPoseLOD(unittest.TestCase):
             Samples(data, params)
 
     def test_post_install_recheck(self):
-        from morpheion_agentkit.patch_lod import Samples, simplify, audit
+        from morpheion_core.patch_lod import Samples, simplify, audit
 
         data, params = self.fan()
         data["normals"] = np.tile([0.0, 0.0, 1.0], (2, 7, 1))
@@ -828,7 +828,7 @@ class TestPoseLOD(unittest.TestCase):
             self.assertEqual(dst.read_bytes(), saved)
 
     def test_grid_motion_recheck(self):
-        from morpheion_agentkit.grid_lod import reduce_grid
+        from morpheion_core.grid_lod import reduce_grid
 
         x, y = np.indices((9, 9))
         p = np.stack((x, y, x * 0), axis=-1).astype(float)
@@ -850,7 +850,7 @@ class TestPoseLOD(unittest.TestCase):
 
 class TestMotionIntervals(unittest.TestCase):
     def test_intermediate_failure_despite_legal_endpoints(self):
-        from morpheion_agentkit.patch_lod import Samples, simplify, audit, repair
+        from morpheion_core.patch_lod import Samples, simplify, audit, repair
 
         raw, spec = TestPoseLOD.fan()
         angle = np.deg2rad(179)
@@ -873,7 +873,7 @@ class TestMotionIntervals(unittest.TestCase):
         np.testing.assert_array_equal(recovered["triangles"], raw["triangles"])
 
     def test_angle_peak_and_conservative_subdivision(self):
-        from morpheion_agentkit.lod_motion import certify
+        from morpheion_core.lod_motion import certify
 
         j = np.eye(3, 2)[None]
         r = j.copy()
@@ -893,7 +893,7 @@ class TestMotionIntervals(unittest.TestCase):
         self.assertFalse(certify(j, r, j, r + (a - j), 0.2, 3)[0][0])
 
     def test_speed_and_minimal_rollback(self):
-        from morpheion_agentkit.patch_lod import Samples, audit, repair, simplify
+        from morpheion_core.patch_lod import Samples, audit, repair, simplify
 
         raw, spec = TestPoseLOD.fan()
         p = raw["positions"]
@@ -922,7 +922,7 @@ class TestMotionIntervals(unittest.TestCase):
             repair(tightened, corrupt)
 
     def test_clock_validation_and_roundtrip(self):
-        from morpheion_agentkit.patch_lod import Samples, audit, simplify
+        from morpheion_core.patch_lod import Samples, audit, simplify
 
         raw, spec = TestPoseLOD.fan()
         spec.update(velocity=0.04, max_gap=1.0)
@@ -945,7 +945,7 @@ class TestMotionIntervals(unittest.TestCase):
             audit(data, mesh, actual)
 
     def test_swept_separation_and_parallel_slide(self):
-        from morpheion_agentkit.lod_contact import interval_pairs, sweep_contacts
+        from morpheion_core.lod_contact import interval_pairs, sweep_contacts
 
         tri = np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0]])
         f = np.arange(6).reshape(2, 3)
@@ -964,7 +964,7 @@ class TestMotionIntervals(unittest.TestCase):
         self.assertEqual(stat["细分次数"], 0)
 
     def test_swept_pair_clearance(self):
-        from morpheion_agentkit.lod_contact import candidates, interval_pairs, spatial_order, sweep_contacts
+        from morpheion_core.lod_contact import candidates, interval_pairs, spatial_order, sweep_contacts
 
         tri = np.array([[0.0, 0, 0], [2, 0, 0], [0, 1, 0]])
         a = np.stack([tri, tri + [2.5, -1, 0]])
@@ -993,7 +993,7 @@ class TestMotionIntervals(unittest.TestCase):
                 interval_pairs(a[None], b[None], clearance=value)
 
     def test_shared_corner_crossing_and_motion(self):
-        from morpheion_agentkit.lod_contact import fan_batches, interval_fans, sweep_contacts, verify_fans
+        from morpheion_core.lod_contact import fan_batches, interval_fans, sweep_contacts, verify_fans
 
         # Two faces touch at the origin. The second sweeps through the first
         # between both input poses. Neither face collapses in this example.
@@ -1020,7 +1020,7 @@ class TestMotionIntervals(unittest.TestCase):
         self.assertEqual(verify_fans(r[None], f, np.arange(3), [(0, 0)], static=True), (1, 0))
 
     def test_fans_match_incidence(self):
-        from morpheion_agentkit.lod_contact import fan_batches
+        from morpheion_core.lod_contact import fan_batches
 
         f = np.array([[i + 1, 0, (i + 1) % 12 + 1] for i in range(12)]) * 123
         for active in (np.arange(12), np.arange(3, 12), np.array([], int)):
@@ -1030,7 +1030,7 @@ class TestMotionIntervals(unittest.TestCase):
             self.assertEqual(sorted(pairs), sorted(expected))
 
     def test_swept_tree_against_exhaustive_boxes(self):
-        from morpheion_agentkit.lod_contact import candidates, spatial_order
+        from morpheion_core.lod_contact import candidates, spatial_order
 
         rng = np.random.default_rng(824)
         for n in (3, 7, 32, 39):
@@ -1073,7 +1073,7 @@ class TestMotionIntervals(unittest.TestCase):
             self.assertEqual(original, first.read_bytes())
 
     def test_accepted_intervals_against_dense_svd(self):
-        from morpheion_agentkit.lod_motion import certify
+        from morpheion_core.lod_motion import certify
 
         rng = np.random.default_rng(7049)
         a = np.eye(3, 2) + rng.normal(size=(240, 3, 2)) * 0.06
@@ -1096,7 +1096,7 @@ class TestMotionIntervals(unittest.TestCase):
         self.assertGreaterEqual((normals(old) * normals(new)).sum(-1).min(), np.cos(np.deg2rad(4)))
 
     def test_grid_local_restore_keeps_existing_sites(self):
-        from morpheion_agentkit.grid_lod import reduce_grid
+        from morpheion_core.grid_lod import reduce_grid
 
         x, y = np.indices((17, 17))
         pos = np.stack([x, y, x * 0], -1).astype(float)
@@ -1121,7 +1121,7 @@ class TestMotionIntervals(unittest.TestCase):
 
 class TestLODPortability(unittest.TestCase):
     def test_component_local_scale_permutation_and_reflection(self):
-        from morpheion_agentkit.patch_lod import Samples, audit, simplify
+        from morpheion_core.patch_lod import Samples, audit, simplify
 
         raw, spec = TestPoseLOD.fan(7)
         size = raw["positions"].shape[1]
@@ -1150,7 +1150,7 @@ class TestLODPortability(unittest.TestCase):
             Samples(dict(positions=p, triangles=f), spec)
 
     def test_multiple_uv_maps_are_independent(self):
-        from morpheion_agentkit.patch_lod import Samples, audit, simplify
+        from morpheion_core.patch_lod import Samples, audit, simplify
 
         raw, spec = TestPoseLOD.fan()
         uv = raw["positions"][0, :, :2]
@@ -1178,7 +1178,7 @@ class TestLODPortability(unittest.TestCase):
                 solve(bad)
 
     def test_interleaved_clips_never_share_motion_velocity_or_intervals(self):
-        from morpheion_agentkit.patch_lod import Samples, audit, repair, simplify
+        from morpheion_core.patch_lod import Samples, audit, repair, simplify
 
         raw, spec = TestPoseLOD.fan()
         v = raw["positions"][0]
@@ -1213,7 +1213,7 @@ class TestLODPortability(unittest.TestCase):
         self.assertEqual(details["撤回"][0]["原因"], "velocity")
 
     def test_invalid_clips_and_gaps(self):
-        from morpheion_agentkit.patch_lod import Samples
+        from morpheion_core.patch_lod import Samples
 
         raw, spec = TestPoseLOD.fan()
         for clips in ([1, 2], [0, -1], [1.0, 1.0], [2], [[0, 0]]):
@@ -1227,8 +1227,8 @@ class TestLODPortability(unittest.TestCase):
                 Samples(dict(named, times=np.array(times)), dict(spec, max_gap=1, velocity=0.1))
 
     def test_odd_grid_full_fringe_and_no_cracks(self):
-        from morpheion_agentkit.grid_lod import reduce_grid
-        from morpheion_agentkit.patch_lod import topology
+        from morpheion_core.grid_lod import reduce_grid
+        from morpheion_core.patch_lod import topology
 
         for rows, cols in [(2, 3), (8, 5), (10, 11), (18, 23), (21, 24), (27, 33)]:
             for wrap, tile in product([True, False], [2, 8, 64]):
@@ -1252,7 +1252,7 @@ class TestLODPortability(unittest.TestCase):
                     self.assertLess(len(plan["ids"]), x.size)
 
     def test_grid_clip_references_are_local(self):
-        from morpheion_agentkit.grid_lod import reduce_grid
+        from morpheion_core.grid_lod import reduce_grid
 
         x, y = np.indices((9, 9))
         p = np.stack((x, y, x * 0), -1).astype(float)
@@ -1270,7 +1270,7 @@ class TestLODPortability(unittest.TestCase):
         self.assertIn(30, restored["ids"])
 
     def test_post_install_normal_rollback_is_local(self):
-        from morpheion_agentkit.patch_lod import Samples, audit, simplify, restore_shading
+        from morpheion_core.patch_lod import Samples, audit, simplify, restore_shading
 
         raw, spec = TestPoseLOD.fan()
         p = raw["positions"]
@@ -1305,7 +1305,7 @@ class TestLODPortability(unittest.TestCase):
             restore_shading(data, mesh, observed)
 
     def test_contact_classification_across_units_and_world_origins(self):
-        from morpheion_agentkit.lod_contact import interval_pairs
+        from morpheion_core.lod_contact import interval_pairs
 
         tri = np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0]])
         for s in (1.0e-10, 1.0, 1.0e7):
@@ -1316,7 +1316,7 @@ class TestLODPortability(unittest.TestCase):
                 self.assertEqual(bool(interval_pairs(a[None], b[None])[0][0]), separate)
 
     def test_closed_components_without_new_diagonals(self):
-        from morpheion_agentkit.patch_lod import Samples, audit, simplify
+        from morpheion_core.patch_lod import Samples, audit, simplify
 
         raw, spec = TestPoseLOD.fan(3)
         p = raw["positions"]
@@ -1342,7 +1342,7 @@ class TestLODPortability(unittest.TestCase):
 
 class TestLODGuard(unittest.TestCase):
     def test_shear_and_world_motion(self):
-        from morpheion_agentkit.lod_guard import Guard, options
+        from morpheion_core.lod_guard import Guard, options
 
         p = np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]])
         tri = np.array([[0, 1, 2], [2, 1, 3]])
@@ -1362,7 +1362,7 @@ class TestLODGuard(unittest.TestCase):
             self.assertEqual(guard.flags.tolist(), [1] * len(p))
 
     def test_signed_hinge_and_wrapping(self):
-        from morpheion_agentkit.lod_guard import Guard, options
+        from morpheion_core.lod_guard import Guard, options
 
         def hinge(angle):
             a = np.deg2rad(angle)
@@ -1379,7 +1379,7 @@ class TestLODGuard(unittest.TestCase):
             self.assertEqual(bool(q.blocked.all()), expected >= 20)
 
     def test_disjoint_areas_and_postcheck(self):
-        from morpheion_agentkit.patch_lod import Samples, audit, simplify, repair
+        from morpheion_core.patch_lod import Samples, audit, simplify, repair
 
         raw, spec = TestPoseLOD.fan()
         f = raw["triangles"]
@@ -1410,8 +1410,8 @@ class TestLODGuard(unittest.TestCase):
         audit(locked, unchanged)
 
     def test_grid_keeps_affected_quads_even_when_error_budget_is_loose(self):
-        from morpheion_agentkit.grid_lod import Grid, reduce_grid
-        from morpheion_agentkit.lod_guard import grid_guard, options
+        from morpheion_core.grid_lod import Grid, reduce_grid
+        from morpheion_core.lod_guard import grid_guard, options
 
         x, y = np.indices((19, 23))
         v = np.stack([x, y, x * 0], -1).astype(float)
@@ -1442,7 +1442,7 @@ class TestLODGuard(unittest.TestCase):
         self.assertEqual(len(original["quads"]), 18 * 22)
 
     def test_invalid_policy(self):
-        from morpheion_agentkit.lod_guard import options
+        from morpheion_core.lod_guard import options
 
         for value in (
             1,
@@ -1460,7 +1460,7 @@ class TestLODGuard(unittest.TestCase):
                 options(value)
 
     def test_guard_metadata_cannot_silently_disable_recheck(self):
-        from morpheion_agentkit.grid_lod import reduce_grid
+        from morpheion_core.grid_lod import reduce_grid
 
         x, y = np.indices((13, 17))
         p = np.stack((x, y, 0 * x), -1).astype(float)
@@ -1477,7 +1477,7 @@ class TestLODGuard(unittest.TestCase):
             reduce_grid(inp, positions=0.6, guard=dict(bend=32), verify=mesh)
 
     def test_rigid_wrapped_grid_does_not_create_fold(self):
-        from morpheion_agentkit.grid_lod import reduce_grid
+        from morpheion_core.grid_lod import reduce_grid
 
         x, y = np.indices((11, 13))
         t = y * 2 * np.pi / 13
@@ -1493,9 +1493,9 @@ class TestLODGuard(unittest.TestCase):
 
 class TestLODSearch(unittest.TestCase):
     def test_all_small_triangulations_against_independent_overlay(self):
-        from morpheion_agentkit.lod_patterns import patterns
-        from morpheion_agentkit.material_error import coefficients, crossings
-        from morpheion_agentkit.patch_lod import Samples, audit, rebuild
+        from morpheion_core.lod_patterns import patterns
+        from morpheion_core.material_error import coefficients, crossings
+        from morpheion_core.patch_lod import Samples, audit, rebuild
 
         rng = np.random.default_rng(143)
         for k, count in ((6, 8), (7, 35), (8, 124)):
@@ -1522,8 +1522,8 @@ class TestLODSearch(unittest.TestCase):
             self.assertEqual(len(distinct), count)
 
     def test_nonfan_only_then_new_expression_requires_rollback(self):
-        from morpheion_agentkit.patch_lod import Samples, audit, filter_changes, proposals, repair, replay
-        from morpheion_agentkit.lod_packing import candidate_map, pack
+        from morpheion_core.patch_lod import Samples, audit, filter_changes, proposals, repair, replay
+        from morpheion_core.lod_packing import candidate_map, pack
 
         raw, spec = TestPoseLOD.fan(8)
         raw["attributes"] = np.array([-0.8, 0.01, -0.24, -0.50, 0.45, 0.1, 0.54, 0.38, -0.78])[:, None]
@@ -1557,8 +1557,8 @@ class TestLODSearch(unittest.TestCase):
         audit(new, fixed)
 
     def test_peak_curves_use_clip_local_predecessors_and_static_fields(self):
-        from morpheion_agentkit.lod_envelope import envelope, violations
-        from morpheion_agentkit.patch_lod import Samples, rebuild, audit
+        from morpheion_core.lod_envelope import envelope, violations
+        from morpheion_core.patch_lod import Samples, rebuild, audit
 
         raw, spec = TestPoseLOD.fan(6)
         p = np.repeat(raw["positions"][:1], 4, axis=0)
@@ -1588,7 +1588,7 @@ class TestLODSearch(unittest.TestCase):
                 self.assertEqual(violations(data, tighter, change), set(change))
 
     def test_distance_inside_edge_outside_and_degenerate(self):
-        from morpheion_agentkit.lod_distance import closest
+        from morpheion_core.lod_distance import closest
 
         tri = np.array([[[[0.0, 0, 0], [1, 0, 0], [0, 1, 0]]]])
         p = np.array([[[0.2, 0.2, 0.5]], [[0.7, 0.7, 0]], [[1, 2, 0]], [[-3, 0, 4]], [[0, 0, 0]]])
@@ -1597,7 +1597,7 @@ class TestLODSearch(unittest.TestCase):
         np.testing.assert_allclose(closest(p, f), [0.5, 0.4 / np.sqrt(2), np.sqrt(2), 5, np.inf])
 
     def test_independent_set_cardinality_and_cost(self):
-        from morpheion_agentkit.lod_packing import exact, approximate
+        from morpheion_core.lod_packing import exact, approximate
 
         rng = np.random.default_rng(63)
         for n in range(1, 12):

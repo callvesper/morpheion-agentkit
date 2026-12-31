@@ -2,10 +2,10 @@
 
 import numpy as np
 
-from morpheion_agentkit.bend_pack import lengths
-from morpheion_agentkit.core import check
-from morpheion_agentkit.hinge import Hinge, options
-from morpheion_agentkit.hinge_case import KINDS, Study, example
+from morpheion_core.bend_pack import lengths
+from morpheion_core.core import check
+from morpheion_core.hinge import Hinge, options
+from morpheion_core.hinge_case import KINDS, Study, example
 
 
 def edge(angle):

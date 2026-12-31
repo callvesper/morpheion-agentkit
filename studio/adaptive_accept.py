@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from morpheion_agentkit.cage import Cage
+from morpheion_core.cage import Cage
 
 
 def specimen(n=81, angle=0.0, skew=1.0, bend=1.0, uneven=True):
@@ -35,10 +35,10 @@ def run(verbose=False, quiet=False):
 
     from adaptive_cli import run as adapt
     from batch_accept import gauges, trial
-    from morpheion_agentkit.adaptive import Trial
-    from morpheion_agentkit.banding import compare
-    from morpheion_agentkit.core import check
-    from morpheion_agentkit.loft import build
+    from morpheion_core.adaptive import Trial
+    from morpheion_core.banding import compare
+    from morpheion_core.core import check
+    from morpheion_core.loft import build
     from loft_payload import publish, read
     from addon_reference import verified
     from region_cli import evaluate

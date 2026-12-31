@@ -7,9 +7,9 @@ import subprocess
 import tempfile
 from time import monotonic
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import plan, stamp
-from morpheion_agentkit.routes import number, vec
+from morpheion_core.core import check
+from morpheion_core.pose import plan, stamp
+from morpheion_core.routes import number, vec
 from station import read_recipe
 from storage import ROOT, CACHE, sha, canonical
 
@@ -192,7 +192,7 @@ def run(doc, inputs, program, verbose, raw=None, mapping=None):
     check(raw is not None or mapping is None, "随面映射需要绑定")
     binding = None
     if raw is not None:
-        from morpheion_agentkit.skinfield import Binding
+        from morpheion_core.skinfield import Binding
 
         binding = Binding(doc, program, raw)
     views = normalize(doc, inputs, program, binding)
@@ -200,8 +200,8 @@ def run(doc, inputs, program, verbose, raw=None, mapping=None):
     if raw is not None:
         request["绑定"] = raw
     if mapping is not None:
-        from morpheion_agentkit.stencil import Transfer
-        from morpheion_agentkit.follow_mesh import supports
+        from morpheion_core.stencil import Transfer
+        from morpheion_core.follow_mesh import supports
 
         path = Transfer.from_data(mapping)
         check(path.count == binding.count, "随面映射和绑定点数不符")

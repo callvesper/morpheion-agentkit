@@ -2,9 +2,9 @@
 
 import numpy as np
 
-from morpheion_agentkit.skinfield import pack
-from morpheion_agentkit.retopology import Draft
-from morpheion_agentkit.pose import stamp
+from morpheion_core.skinfield import pack
+from morpheion_core.retopology import Draft
+from morpheion_core.pose import stamp
 from topology_accept import example
 
 
@@ -33,7 +33,7 @@ def demo():
 
 
 def inverse_demo():
-    from morpheion_agentkit.skinfield import Binding
+    from morpheion_core.skinfield import Binding
 
     d, spec = demo()
     doc, ctrl, rest = d.source, d.program, d.original.p
@@ -73,8 +73,8 @@ def comparison_demo(weight=True, key=True):
         调权档=["校准摆动"],
         补形=dict(名称="承压", 姿势="反向", 同用={"复合": 0.5}, 限移mm=0.5),
     )
-    from morpheion_agentkit.skinfield import Binding
-    from morpheion_agentkit.function_mesh import unpack
+    from morpheion_core.skinfield import Binding
+    from morpheion_core.function_mesh import unpack
 
     rest = unpack(doc["部件"][0]["形体"]["函数面"])[1]
     rig = Binding(doc, ctrl, demo()[1] if weight else raw)
@@ -92,9 +92,9 @@ def comparison_demo(weight=True, key=True):
 
 
 def verify(quiet=True, export=False):
-    from morpheion_agentkit.core import check
+    from morpheion_core.core import check
     from skin_cli import run
-    from morpheion_agentkit.skinfield import Binding
+    from morpheion_core.skinfield import Binding
     from loft_payload import read
     from storage import sha
     from pathlib import Path

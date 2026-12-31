@@ -6,7 +6,7 @@ from time import perf_counter
 from zipfile import ZipFile
 import numpy as np
 from figure_io import keys, label, number, output, read, save
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from rank_geometry import Graph, areas, unit
 from rank_infer import archive, load_pack, propose_at, evaluate, gauges, gate, vote, locality
 from storage import sha

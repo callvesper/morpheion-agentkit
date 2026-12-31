@@ -3,7 +3,7 @@
 import struct
 import zlib
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import atomic, sha
 
 

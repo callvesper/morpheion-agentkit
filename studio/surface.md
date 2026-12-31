@@ -31,11 +31,11 @@
 - 中心或任一端点缺失、多层重叠时，该方向无效。未测齐的整档标为缺测，范围只统计有效方向。弦高描述抽样点，不保证整条弦中途没有缺口，也不判定美术缺陷。
 - 侧光图出现三角格时，同机位对照求值网格的平滑着色，核对锐边与法线。高度场差分能显示三角面转折，单靠格纹无法判断有坑。
 
-Python 可调用 `morpheion_agentkit.sections.fit_section_axes(stations, contours, planar=False)`。先隔离被测部件，以局部 Y 为初始纵轴，输入至少三道严格递增或递减的 Y 坐标和对应的 XZ 轮廓点数组。各截面用同一原点，按包络中心拟合直线，避免顶点疏密改变权重。返回矩阵的列依次为横向、朝正 Y 的拟合轴、厚度方向。用 `points @ axes` 变换坐标后重新切片。设置 `planar=True` 可保留偏航、去除俯仰。对明显弯曲的部件分段拟合，轮廓混有邻件时须先分开。
+Python 可调用 `morpheion_core.sections.fit_section_axes(stations, contours, planar=False)`。先隔离被测部件，以局部 Y 为初始纵轴，输入至少三道严格递增或递减的 Y 坐标和对应的 XZ 轮廓点数组。各截面用同一原点，按包络中心拟合直线，避免顶点疏密改变权重。返回矩阵的列依次为横向、朝正 Y 的拟合轴、厚度方向。用 `points @ axes` 变换坐标后重新切片。设置 `planar=True` 可保留偏航、去除俯仰。对明显弯曲的部件分段拟合，轮廓混有邻件时须先分开。
 
 ## 原网格截面变形
 
-在已有形体的「修形」数组中加入一笔 [截面变形](samples/section-fit.json)。可用于放样或函数面。Python 入口为 `morpheion_agentkit.forms.deform_sections(mesh, spec)`，返回报告和独立的新坐标数组。输入网格给毫米坐标 `v` 和三角面索引 `f`，有原多边面时同时提供 `faces` 以保护完整边界面。模型绑定和写回由调用方处理。
+在已有形体的「修形」数组中加入一笔 [截面变形](samples/section-fit.json)。可用于放样或函数面。Python 入口为 `morpheion_core.forms.deform_sections(mesh, spec)`，返回报告和独立的新坐标数组。输入网格给毫米坐标 `v` 和三角面索引 `f`，有原多边面时同时提供 `faces` 以保护完整边界面。模型绑定和写回由调用方处理。
 
 ```sh
 ./cli loft samples/section-fit.json --verbose

@@ -3,9 +3,9 @@
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.cohort import Roster
-from morpheion_agentkit.cohort_case import example
-from morpheion_agentkit.core import check
+from morpheion_core.cohort import Roster
+from morpheion_core.cohort_case import example
+from morpheion_core.core import check
 from interpose_cli import file_run
 from loft_payload import publish
 from station import read_recipe

@@ -3,9 +3,9 @@
 import unittest
 import numpy as np
 
-from morpheion_agentkit import shape_check, jaw_check
-from morpheion_agentkit import inspect_surface as kernel
-from morpheion_agentkit.depth import radial_sag
+from morpheion_core import shape_check, jaw_check
+from morpheion_core import inspect_surface as kernel
+from morpheion_core.depth import radial_sag
 
 
 def patch(n=33, turn=0.0, slide=0.0, size=1.0, mode="smooth"):

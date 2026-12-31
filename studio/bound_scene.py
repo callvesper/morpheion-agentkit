@@ -11,9 +11,9 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
-from morpheion_agentkit.live import array
-from morpheion_agentkit.lock_guard import evaluated
+from morpheion_core.core import check
+from morpheion_core.live import array
+from morpheion_core.lock_guard import evaluated
 from storage import canonical
 
 INDEX = "FormKit.source_index"

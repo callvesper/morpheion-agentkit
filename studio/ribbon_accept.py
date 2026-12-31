@@ -1,7 +1,7 @@
 """Independent curved-sheet coupon with a short ridge."""
 
 import numpy as np
-from morpheion_agentkit.cage import Cage
+from morpheion_core.cage import Cage
 
 
 def specimen(size=51, phi=0.0, amplitude=0.32):
@@ -33,7 +33,7 @@ def specimen(size=51, phi=0.0, amplitude=0.32):
 
 
 def verify(quiet):
-    from morpheion_agentkit.core import check
+    from morpheion_core.core import check
     from series_cli import run
 
     doc, ops = specimen()

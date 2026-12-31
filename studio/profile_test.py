@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from morpheion_agentkit.profile_field import crossings, field, segments
+from morpheion_core.profile_field import crossings, field, segments
 
 controls = np.arange(8.0)[:, None]
 t = np.linspace(1, 6, 501)

@@ -7,9 +7,9 @@ import tempfile
 from pathlib import Path
 from uuid import uuid4
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.interpose import Recipe
-from morpheion_agentkit.interpose_case import example
+from morpheion_core.core import check
+from morpheion_core.interpose import Recipe
+from morpheion_core.interpose_case import example
 from loft_payload import publish
 from station import read_recipe
 from storage import ROOT, sha

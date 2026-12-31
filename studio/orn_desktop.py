@@ -8,8 +8,8 @@ import bpy
 import numpy as np
 from mathutils import Euler
 
-from morpheion_agentkit.live import array
-from morpheion_agentkit.workbench import fingerprint
+from morpheion_core.live import array
+from morpheion_core.workbench import fingerprint
 from orn_cli import bowed, example, laminate, placements, radial
 from orn_test import collision
 from review_desktop import click
@@ -355,8 +355,8 @@ def exercise(c, kit, area, ui, raw, send, shot):
     from unittest.mock import patch
 
     from branch_study import make_support
-    from morpheion_agentkit.orn_branch_plan import example as branch_spec
-    from morpheion_agentkit.orn_branch_plan import parse
+    from morpheion_core.orn_branch_plan import example as branch_spec
+    from morpheion_core.orn_branch_plan import parse
 
     raw_demo = branch_spec()
     c.window.scene = bpy.data.scenes.new("原骨与子摆")

@@ -2,13 +2,13 @@ import json
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.routes import number
-from morpheion_agentkit.silhouette import against, compare, drawing
+from morpheion_core.core import check
+from morpheion_core.routes import number
+from morpheion_core.silhouette import against, compare, drawing
 from station import read_recipe
 from region_cli import independent, evaluate
-from morpheion_agentkit.atelier import component
-from morpheion_agentkit.loft import build
+from morpheion_core.atelier import component
+from morpheion_core.loft import build
 
 
 def fit(views):

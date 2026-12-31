@@ -7,9 +7,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from morpheion_agentkit.core import check
-from morpheion_agentkit.lock_motion import simulate
-from morpheion_agentkit.locks import describe
+from morpheion_core.core import check
+from morpheion_core.lock_motion import simulate
+from morpheion_core.locks import describe
 from storage import atomic, canonical, digest, sha
 
 
@@ -34,7 +34,7 @@ def create(c, panel, spec, motion, model, field):
     import bpy
     from mathutils import Euler
 
-    from morpheion_agentkit.lock_mesh import bake
+    from morpheion_core.lock_mesh import bake
 
     pairs = panel.import_data(c, spec)
     scene = c.scene
@@ -44,7 +44,7 @@ def create(c, panel, spec, motion, model, field):
         scene.frame_end = len(motion[1]) if field else len(next(iter(motion.values())))
         scene.render.fps = 24
         if field:
-            from morpheion_agentkit.grid_mesh import install
+            from morpheion_core.grid_mesh import install
 
             install(c, *motion, [o for group in pairs.values() for o in group], "发层格架")
         else:
@@ -52,7 +52,7 @@ def create(c, panel, spec, motion, model, field):
                 bake(pairs[name][0], seq, unit)
         scene.frame_set(1)
     center = []
-    from morpheion_agentkit.live import array
+    from morpheion_core.live import array
 
     for obj, _ in pairs.values():
         center.append(array(obj.data.vertices, "co", 3))
@@ -86,9 +86,9 @@ def create(c, panel, spec, motion, model, field):
 def audit(c, model, kit, spec, layers, motion, dynamic, field):
     import bpy
 
-    from morpheion_agentkit.live import array
-    from morpheion_agentkit.lock_guard import inspected
-    from morpheion_agentkit.lock_mesh import CHECK, GUIDE, SOURCE, UV, buffers, enc, status, take
+    from morpheion_core.live import array
+    from morpheion_core.lock_guard import inspected
+    from morpheion_core.lock_mesh import CHECK, GUIDE, SOURCE, UV, buffers, enc, status, take
 
     check(
         Path(bpy.data.filepath).samefile(model)
@@ -194,7 +194,7 @@ def main():
     layers = describe(spec)
     field = raw["格架"]
     if field:
-        from morpheion_agentkit.flow_grid import plan, rigged
+        from morpheion_core.flow_grid import plan, rigged
 
         grid, roots, seq, _ = plan(dynamic)
         motion = grid, rigged(grid, roots, seq)

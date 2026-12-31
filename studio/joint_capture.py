@@ -6,7 +6,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from storage import sha, canonical
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 
 def launch(args):
@@ -60,7 +60,7 @@ def capture(spec, out):
 
 def sample(spec, folder):
     import bpy
-    from morpheion_agentkit.lock_guard import evaluated
+    from morpheion_core.lock_guard import evaluated
 
     cfg = json.loads(spec.read_text())
     path = (spec.parent / cfg["装配"]).resolve()

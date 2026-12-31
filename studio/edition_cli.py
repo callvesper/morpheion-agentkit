@@ -3,9 +3,9 @@
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.grade import Adjustment
-from morpheion_agentkit.grade_case import accent, example
+from morpheion_core.core import check
+from morpheion_core.grade import Adjustment
+from morpheion_core.grade_case import accent, example
 from grade_cli import draw
 from interpose_cli import file_run
 from loft_payload import publish

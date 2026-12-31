@@ -6,9 +6,9 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.flex_case import example as sample
-from morpheion_agentkit.phase import chain_plan, compare, tracked
-from morpheion_agentkit.pose import stamp
+from morpheion_core.flex_case import example as sample
+from morpheion_core.phase import chain_plan, compare, tracked
+from morpheion_core.pose import stamp
 from phase_cli import command, example, measured
 
 

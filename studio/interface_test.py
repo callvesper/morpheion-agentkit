@@ -73,7 +73,7 @@ class InterfaceTest(unittest.TestCase):
     def test_face_fields(self):
         import numpy as np
         from figure.query import run
-        from morpheion_agentkit.pigment import recipe
+        from morpheion_core.pigment import recipe
 
         plan, rc = dispatch(["plan", "eye-layers"], main)
         self.assertEqual(rc, 0)

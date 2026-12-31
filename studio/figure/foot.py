@@ -10,10 +10,10 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from figure_io import keys, number
-from morpheion_agentkit.bend import selected
-from morpheion_agentkit.core import check, components
-from morpheion_agentkit.hinge import adjacency, angles, points, vectors
-from morpheion_agentkit.profile_field import cut_edges, ring_edges, ring_paths
+from morpheion_core.bend import selected
+from morpheion_core.core import check, components
+from morpheion_core.hinge import adjacency, angles, points, vectors
+from morpheion_core.profile_field import cut_edges, ring_edges, ring_paths
 from storage import sha
 
 FIELDS = (
@@ -433,7 +433,7 @@ def summary(report):
 
 
 def capture(cfg, c, obj, scale, info, frame):
-    from morpheion_agentkit.lock_guard import evaluated
+    from morpheion_core.lock_guard import evaluated
 
     times = cfg.get("帧")
     check(type(times) is list and 1 <= len(times) <= 1000, "给出 1 至 1000 个升序时刻")

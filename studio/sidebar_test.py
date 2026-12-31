@@ -12,7 +12,7 @@ def verify(desktop):
         from adaptive_desktop import run
 
         return run(review=("导航", {}, ["起稿", "角色", "量体", "碰撞", "保护", "衣装"]))
-    from morpheion_agentkit.core import check
+    from morpheion_core.core import check
     from addon_reference import verified
 
     verified()
@@ -56,7 +56,7 @@ def panels(kit):
 def probe():
     import bpy
 
-    from morpheion_agentkit.pages import PARENT, TABS
+    from morpheion_core.pages import PARENT, TABS
     from plugin_test import installed
 
     c = bpy.context

@@ -12,11 +12,11 @@ import numpy as np
 from adaptive_accept import specimen
 from adaptive_cli import command, run
 from batch_accept import gauges, pen, sheet, trial
-from morpheion_agentkit.adaptive import Trial, replay, verify_live
-from morpheion_agentkit.brush_walk import Reach
-from morpheion_agentkit.detail import material_normals
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.strain import Meter
+from morpheion_core.adaptive import Trial, replay, verify_live
+from morpheion_core.brush_walk import Reach
+from morpheion_core.detail import material_normals
+from morpheion_core.loft import build
+from morpheion_core.strain import Meter
 
 
 class TestWalk(unittest.TestCase):
@@ -435,7 +435,7 @@ class TestBrushMotion(unittest.TestCase):
 
     def test_leaking_domains_only_allow_diagnostic(self):
         from pose_accept import paired_example
-        from morpheion_agentkit.pose import plan
+        from morpheion_core.pose import plan
 
         doc, program, _ = paired_example(leak=True)
         with self.assertRaisesRegex(ValueError, "误动 1 点"):
@@ -447,8 +447,8 @@ class TestBrushMotion(unittest.TestCase):
 
     def test_moving_brush_and_fault_injection(self):
         from pose_accept import paired_example
-        from morpheion_agentkit.pose_brush import PosePair
-        from morpheion_agentkit.pose import plan, matrices
+        from morpheion_core.pose_brush import PosePair
+        from morpheion_core.pose import plan, matrices
 
         doc, program, pen = paired_example()
         pair = PosePair(doc["部件"][0], pen, [dict(名称="两轴", 长=[220, 221], 宽=[220, 241])])
@@ -472,10 +472,10 @@ class TestBrushMotion(unittest.TestCase):
         self.assertEqual(c["保护"]["点号"], [225])
 
     def test_bad_gauges_and_no_export(self):
-        from morpheion_agentkit.pose_brush import gauge, drift
+        from morpheion_core.pose_brush import gauge, drift
         from pose_accept import paired_example
         from pose_cli import command
-        from morpheion_agentkit.routes import canonical
+        from morpheion_core.routes import canonical
 
         for pair in ([0, 0], [-1, 1], [0, 6], [1, False], [1.25, 0]):
             with self.assertRaises(ValueError):
@@ -502,8 +502,8 @@ class TestBrushMotion(unittest.TestCase):
 
 class TestLiveSelection(unittest.TestCase):
     def test_rotated_support_excludes_back_sheet(self):
-        from morpheion_agentkit.banding import compare, selections
-        from morpheion_agentkit.packet import unpack
+        from morpheion_core.banding import compare, selections
+        from morpheion_core.packet import unpack
 
         for angle in (0.0, 33.0):
             part = sheet(41, angle)
@@ -535,7 +535,7 @@ class TestLiveSelection(unittest.TestCase):
             self.assertEqual([], selections(compare(p, f, missing, (ref, f), locate=True), (p, f)))
 
     def test_bad_report_keeps_indices_out(self):
-        from morpheion_agentkit.packet import ticket, unpack, surface_id
+        from morpheion_core.packet import ticket, unpack, surface_id
 
         p = np.eye(3)
         f = np.array([[0, 1, 2]])

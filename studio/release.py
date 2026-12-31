@@ -40,7 +40,7 @@ def inputs():
         "*.py",
         "cpp/*.cpp",
         "cpp/*.hpp",
-        "morpheion_agentkit/*.py",
+        "morpheion_core/*.py",
         "samples/*.json",
         "samples/*.cpp",
         "figure/cli",

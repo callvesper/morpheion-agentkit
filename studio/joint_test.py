@@ -6,8 +6,8 @@ import tempfile
 from xml.etree import ElementTree
 import numpy as np
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.sections import profile_span
+from morpheion_core.core import check
+from morpheion_core.sections import profile_span
 from storage import canonical
 from joint_sections import run, load, validate, axes, curvature, measure, peaks, matched
 

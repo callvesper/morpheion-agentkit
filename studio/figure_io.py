@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import canonical, sha
 
 JOINTS = "肩 肘 腕 髋 膝 踝 指尖 食指根 中指根 小指根"

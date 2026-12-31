@@ -2,12 +2,12 @@
 
 import numpy as np
 from batch_accept import sheet, pen, gauges
-from morpheion_agentkit.surface import handles
-from morpheion_agentkit.function_mesh import load
-from morpheion_agentkit.loft import brush_for
-from morpheion_agentkit.banding import compare
-from morpheion_agentkit.patch_distance import connected
-from morpheion_agentkit.core import check
+from morpheion_core.surface import handles
+from morpheion_core.function_mesh import load
+from morpheion_core.loft import brush_for
+from morpheion_core.banding import compare
+from morpheion_core.patch_distance import connected
+from morpheion_core.core import check
 
 
 def run(verbose=False):

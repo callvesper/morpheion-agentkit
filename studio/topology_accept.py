@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 
 import numpy as np
-from morpheion_agentkit.cage import direct
-from morpheion_agentkit.core import check
-from morpheion_agentkit.routes import canonical
+from morpheion_core.cage import direct
+from morpheion_core.core import check
+from morpheion_core.routes import canonical
 
 
 def grid(cols=13, rows=13, skew=0.18):
@@ -32,8 +32,8 @@ def strip():
 def example(kind="细分"):
     if kind in ("迁移", "段中", "多级", "局部环切"):
         from pose_accept import paired_example
-        from morpheion_agentkit.blend_curves import fit
-        from morpheion_agentkit.function_mesh import unpack
+        from morpheion_core.blend_curves import fit
+        from morpheion_core.function_mesh import unpack
 
         doc, control, pen = paired_example()
         base = unpack(doc["部件"][0]["形体"]["函数面"])[1]
@@ -86,10 +86,10 @@ def torus(u, v):
 
 def varied(run):
     """Change orientation, sampling and topology while keeping the physical unit fixed."""
-    from morpheion_agentkit.function_mesh import unpack
+    from morpheion_core.function_mesh import unpack
     from precision_accept import disk
     from pose_accept import example as boxes
-    from morpheion_agentkit.pose import stamp
+    from morpheion_core.pose import stamp
 
     scans = []
     for n in (13, 21, 37):
@@ -130,7 +130,7 @@ def verify(quiet=True, wide=False):
     from pose_accept import paired_example
     from addon_reference import verified
     from session_client import study
-    from morpheion_agentkit.pose import plan
+    from morpheion_core.pose import plan
 
     verified()
     panel, meta = study(grid(), "安装包布线", quiet)

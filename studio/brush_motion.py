@@ -2,14 +2,14 @@
 
 import numpy as np
 
-from morpheion_agentkit.actuator import install
-from morpheion_agentkit.core import check
-from morpheion_agentkit.live import Frame, array, self_hits, tree
-from morpheion_agentkit.packet import surface_id
-from morpheion_agentkit.pose import plan
-from morpheion_agentkit.pose_brush import PosePair, drift
-from morpheion_agentkit.sight import inspect, prepare
-from morpheion_agentkit.surface import mesh_key
+from morpheion_core.actuator import install
+from morpheion_core.core import check
+from morpheion_core.live import Frame, array, self_hits, tree
+from morpheion_core.packet import surface_id
+from morpheion_core.pose import plan
+from morpheion_core.pose_brush import PosePair, drift
+from morpheion_core.sight import inspect, prepare
+from morpheion_core.surface import mesh_key
 from loft_payload import restore
 from loft_studio import separate, snapshot, evaluate
 

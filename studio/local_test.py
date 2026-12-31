@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from local_compare import analyze, contributions, layers
 from figure_io import read, save
-from morpheion_agentkit.local_guard import Protection, world_corners
+from morpheion_core.local_guard import Protection, world_corners
 from storage import sha
 
 

@@ -5,9 +5,9 @@ from pathlib import Path
 
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from loft_cli import exposure
-from morpheion_agentkit.routes import canonical
+from morpheion_core.routes import canonical
 
 D = Path(__file__).resolve().parent / "samples"
 

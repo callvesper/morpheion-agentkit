@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from morpheion_agentkit.photo_recipe import example, lamp, lens, matrix, recipe, setup
+from morpheion_core.photo_recipe import example, lamp, lens, matrix, recipe, setup
 
 
 class Calibration(unittest.TestCase):

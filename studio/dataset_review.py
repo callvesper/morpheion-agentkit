@@ -9,7 +9,7 @@ import numpy as np
 
 from dataset_measure import ANGLES
 from figure_io import keys, label
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import canonical, digest
 
 

@@ -2,12 +2,12 @@
 
 import hashlib
 import numpy as np
-from morpheion_agentkit.pose import plan, projected
-from morpheion_agentkit.core import check
-from morpheion_agentkit.routes import number
-from morpheion_agentkit.live import Frame, tree, array
-from morpheion_agentkit.actuator import apply, install, reset
-from morpheion_agentkit.cage import grouped_hits
+from morpheion_core.pose import plan, projected
+from morpheion_core.core import check
+from morpheion_core.routes import number
+from morpheion_core.live import Frame, tree, array
+from morpheion_core.actuator import apply, install, reset
+from morpheion_core.cage import grouped_hits
 from loft_payload import restore
 from loft_studio import separate, snapshot, evaluate, save_study
 
@@ -50,7 +50,7 @@ def exercise(c, scene, doc, program, expected, settings, *, observe=None, rest=N
                     stay = float(np.linalg.norm((p - rest[name])[fixed], axis=1).max(initial=0))
                     if stay >= 0.001:
                         check(observe is not None, f"{title} 的 {name} 静区偏移 {stay:.6f} mm")
-                        from morpheion_agentkit.pose_brush import drift
+                        from morpheion_core.pose_brush import drift
 
                         detail.setdefault("静区超差", {})[name] = drift(p - rest[name], fixed, 0.001)
                     detail["静区峰移mm"] = max(detail["静区峰移mm"], round(stay, 8))
@@ -62,7 +62,7 @@ def exercise(c, scene, doc, program, expected, settings, *, observe=None, rest=N
                     f"{title} 的 {name} 控制求值超差 {maxerr:.6f} mm",
                 )
                 if maxerr >= 0.001:
-                    from morpheion_agentkit.pose_brush import drift
+                    from morpheion_core.pose_brush import drift
 
                     detail.setdefault("求值超差", {})[name] = drift(
                         p - target[name], np.ones(len(p), bool), 0.001
@@ -113,7 +113,7 @@ def exercise(c, scene, doc, program, expected, settings, *, observe=None, rest=N
 def bake(c, group, source, program, settings, titles):
     """Bake the evaluated polygon split, never re-tessellate a posed quad."""
     from loft_payload import publish
-    from morpheion_agentkit.cage import direct
+    from morpheion_core.cage import direct
 
     centers, edits, cases = settings
     files = {}
@@ -172,7 +172,7 @@ def check_action(c, data, options, progress):
         and set(titles) <= {k for k, _, _ in cases},
         "静帧档位无效",
     )
-    from morpheion_agentkit.sight import series, inspect
+    from morpheion_core.sight import series, inspect
 
     windows = {}
     if options.get("视窗") is not None:
@@ -194,12 +194,12 @@ def check_action(c, data, options, progress):
             seal_report = []
             verifying = options.get("测隙", False)
             if "合缝" in options:
-                from morpheion_agentkit.seam import preflight
+                from morpheion_core.seam import preflight
 
                 check(corners and type(verifying) is bool, "合缝需要面角读数")
                 seams = preflight(options["合缝"], original, edits, cases)
                 seal_report = [None] * len(options["合缝"])
-            from morpheion_agentkit.imprint import gauges, profiles
+            from morpheion_core.imprint import gauges, profiles
 
             sections = gauges(options.get("定形轮廓"), {label for label, _, _ in cases})
             check(not sections or "定形" in options, "定形轮廓只用于定形")
@@ -220,7 +220,7 @@ def check_action(c, data, options, progress):
             audits = {}
 
             def identify(frame, boxes, trees, row, *_):
-                from morpheion_agentkit.packet import surface_id
+                from morpheion_core.packet import surface_id
 
                 if not addresses:
                     for name, obj in group.parts.items():
@@ -229,7 +229,7 @@ def check_action(c, data, options, progress):
                 if row["名称"] in windows:
                     row["视窗"] = inspect(windows[row["名称"]], boxes, trees)
                 if corners:
-                    from morpheion_agentkit.quad_audit import QuadAudit
+                    from morpheion_core.quad_audit import QuadAudit
 
                     row["面角"] = {}
                     for name, obj in group.parts.items():
@@ -256,7 +256,7 @@ def check_action(c, data, options, progress):
                         row["面角"][name] = audits[name].read(data["v"], data["f"], owners)
 
                 for index, name, request in seams.get(row["名称"], []):
-                    from morpheion_agentkit.seam import adjust, lines, sheet_topology
+                    from morpheion_core.seam import adjust, lines, sheet_topology
 
                     geom = frame.surface(group.parts[name].name)
                     faces = audits[name].q
@@ -303,7 +303,7 @@ def check_action(c, data, options, progress):
                         if rec["状态"] not in ("可见", "遮挡") or rec["边界截到目标"]:
                             out["未过"].append(dict(名称=title, 视窗=key, 原因="视窗缺测、共深或截断"))
             if corners:
-                from morpheion_agentkit.quad_audit import summarize
+                from morpheion_core.quad_audit import summarize
 
                 out.update(
                     面角=summarize(report),
@@ -337,7 +337,7 @@ def check_action(c, data, options, progress):
 
 
 def read_windows(c, source, specs):
-    from morpheion_agentkit.sight import inspect, prepare
+    from morpheion_core.sight import inspect, prepare
 
     before = snapshot(c)
     try:

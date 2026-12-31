@@ -9,7 +9,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from review_accept import specimen_name
 from plugin_test import installed, array_selection
-from morpheion_agentkit.recall_pose import signatures
+from morpheion_core.recall_pose import signatures
 
 
 def verify():

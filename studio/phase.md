@@ -62,4 +62,4 @@ b=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["工程"])' 
 ./cli verify phase --desktop
 ```
 
-自动化入口为 `morpheion_agentkit.phase.compare(数字表, detail=True)` 和 `morpheion_agentkit.phase.tracked(量链表, 当前记录, 原记录, detail=True)`。后者要求带逐帧数据的完整量链记录。两者共享编号核对、列定义、时间和统计口径。明细各行的数值次序见返回的「列序」，逐条误差的次序见「参照编号」。
+自动化入口为 `morpheion_core.phase.compare(数字表, detail=True)` 和 `morpheion_core.phase.tracked(量链表, 当前记录, 原记录, detail=True)`。后者要求带逐帧数据的完整量链记录。两者共享编号核对、列定义、时间和统计口径。明细各行的数值次序见返回的「列序」，逐条误差的次序见「参照编号」。

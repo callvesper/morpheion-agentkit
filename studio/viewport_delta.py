@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 
 # Both the capture and the later audit use the same pixels in the private 1600x1000 display.

@@ -6,9 +6,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from blend_job import invoke, source
-from morpheion_agentkit.contact_plan import name
-from morpheion_agentkit.core import check
-from morpheion_agentkit.routes import number
+from morpheion_core.contact_plan import name
+from morpheion_core.core import check
+from morpheion_core.routes import number
 from storage import canonical, sha
 
 

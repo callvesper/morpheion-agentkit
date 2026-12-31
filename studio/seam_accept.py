@@ -2,9 +2,9 @@
 
 import numpy as np
 
-from morpheion_agentkit.cage import Cage
-from morpheion_agentkit.pose import stamp, sparse
-from morpheion_agentkit.core import check
+from morpheion_core.cage import Cage
+from morpheion_core.pose import stamp, sparse
+from morpheion_core.core import check
 from pose_accept import block
 
 

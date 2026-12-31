@@ -3,10 +3,10 @@
 import unittest
 import numpy as np
 from batch_accept import sheet, pen, gauges, trial, readings
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.banding import compare
-from morpheion_agentkit.patch_distance import radial
-from morpheion_agentkit.relief_field import DepthField
+from morpheion_core.loft import build
+from morpheion_core.banding import compare
+from morpheion_core.patch_distance import radial
+from morpheion_core.relief_field import DepthField
 
 
 class TestPatch(unittest.TestCase):

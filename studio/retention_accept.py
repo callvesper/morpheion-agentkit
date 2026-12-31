@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import plan, stamp
-from morpheion_agentkit.review_data import checked, read_file
+from morpheion_core.core import check
+from morpheion_core.pose import plan, stamp
+from morpheion_core.review_data import checked, read_file
 from loft_payload import read
 from review_accept import returns
 from retention_cli import command
@@ -141,8 +141,8 @@ def verify(quiet=True, desktop=False):
 
 def disjoint(quiet, pid):
     """Six disjoint candidate patches. Treating them as one search exhausts the budget."""
-    from morpheion_agentkit.routes import canonical
-    from morpheion_agentkit.retention import material_pairs
+    from morpheion_core.routes import canonical
+    from morpheion_core.retention import material_pairs
     from series_cli import command as stroke
     from topology_accept import grid
     from topology_cli import command as topology, replay

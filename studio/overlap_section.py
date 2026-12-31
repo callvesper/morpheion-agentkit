@@ -1,8 +1,8 @@
 """Raw cuts of actual evaluated triangles in the parent frame, in millimetres."""
 
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.profile_field import crossings, segments
+from morpheion_core.core import check
+from morpheion_core.profile_field import crossings, segments
 
 
 def coords(pb, region):

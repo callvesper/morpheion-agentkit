@@ -5,9 +5,9 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.cloth import Cloth
-from morpheion_agentkit.flare import Plan, Shape, direction, sector
-from morpheion_agentkit.flare_case import example, motion, pattern
+from morpheion_core.cloth import Cloth
+from morpheion_core.flare import Plan, Shape, direction, sector
+from morpheion_core.flare_case import example, motion, pattern
 
 
 class Cases(unittest.TestCase):

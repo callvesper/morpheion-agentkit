@@ -1,10 +1,10 @@
 """No asset dependency. Exercise a four-handle push on a planar quad patch."""
 
 import numpy as np
-from morpheion_agentkit.banding import compare
-from morpheion_agentkit.cage import Cage
-from morpheion_agentkit.core import check
-from morpheion_agentkit.loft import build
+from morpheion_core.banding import compare
+from morpheion_core.cage import Cage
+from morpheion_core.core import check
+from morpheion_core.loft import build
 from loft_payload import publish
 from region_cli import evaluate
 

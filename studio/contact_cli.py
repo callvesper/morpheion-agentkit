@@ -6,9 +6,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.contact_case import NAMES, example
-from morpheion_agentkit.contact_plan import whole_links
-from morpheion_agentkit.core import check
+from morpheion_core.contact_case import NAMES, example
+from morpheion_core.contact_plan import whole_links
+from morpheion_core.core import check
 from loft_payload import publish
 from storage import ROOT, sha
 
@@ -127,7 +127,7 @@ def command(args, detail=False):
         )
     balance = args[:1] == ["--受力"]
     if balance and len(args) == 2:
-        from morpheion_agentkit.balance import solve
+        from morpheion_core.balance import solve
         from station import read_recipe
         from storage import digest
 

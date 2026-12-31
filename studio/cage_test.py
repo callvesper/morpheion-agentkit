@@ -2,17 +2,17 @@
 
 import base64, copy, hashlib, unittest
 import numpy as np
-from morpheion_agentkit.cage import Cage, branch_rows, subdivide, stitch, grouped_hits, boundary
-from morpheion_agentkit.pose import plan, projected, from_pair, stamp, sparse, expansion
-from morpheion_agentkit.function_mesh import unpack
-from morpheion_agentkit.atelier import samples
-from morpheion_agentkit.sight import prepare, longest
+from morpheion_core.cage import Cage, branch_rows, subdivide, stitch, grouped_hits, boundary
+from morpheion_core.pose import plan, projected, from_pair, stamp, sparse, expansion
+from morpheion_core.function_mesh import unpack
+from morpheion_core.atelier import samples
+from morpheion_core.sight import prepare, longest
 from pose_accept import example, block
 
 
 class TestProjectionPitch(unittest.TestCase):
     def test_orthographic_sections(self):
-        from morpheion_agentkit.continuity import project
+        from morpheion_core.continuity import project
 
         v = np.array([[0, 0, 0], [4, 0, 8], [0, 6, 6]], float)
         f = np.array([[0, 1, 2]])
@@ -31,7 +31,7 @@ class TestProjectionPitch(unittest.TestCase):
 
 class TestCage(unittest.TestCase):
     def test_shorthand(self):
-        from morpheion_agentkit.atelier import components
+        from morpheion_core.atelier import components
 
         item = block("放样", [0, 0, 0]).recipe()[0]
         bare = item["形体"]
@@ -104,7 +104,7 @@ class TestCage(unittest.TestCase):
 
 class TestPose(unittest.TestCase):
     def test_arc_targets(self):
-        from morpheion_agentkit.blend_curves import fit
+        from morpheion_core.blend_curves import fit
 
         src, prog = example()
         points = {x["名称"]: unpack(x["形体"]["函数面"])[1] for x in src["部件"]}
@@ -140,7 +140,7 @@ class TestPose(unittest.TestCase):
             fit("甲", ["伸展"], p, prog["形态"], lambda x: p + 1.0)
 
     def test_scoped_action(self):
-        from morpheion_agentkit.pose import protected_points
+        from morpheion_core.pose import protected_points
 
         src, prog = example()
         item = src["部件"][0]
@@ -175,7 +175,7 @@ class TestPose(unittest.TestCase):
                 plan(src, dict(prog, 作用域=bad))
 
     def test_protected_triangle_padding(self):
-        from morpheion_agentkit.pose import protected_points
+        from morpheion_core.pose import protected_points
 
         item = {"面组": [[0, 1, "A", "灰模"], [1, 2, "B", "灰模"]]}
         tab = np.array([[3, 0, 1, 2, 0], [3, 1, 2, 3, 0]])
@@ -255,7 +255,7 @@ class TestPose(unittest.TestCase):
 
 class TestMeridians(unittest.TestCase):
     def test_material_rims_with_unequal_turns(self):
-        from morpheion_agentkit.aperture import edge_strip, rim_strip, visibility
+        from morpheion_core.aperture import edge_strip, rim_strip, visibility
 
         upper, lower = [0, 1, 2], [5, 6, 7]
         paths = dict(upper=[0, 3, 1, 4, 2], lower=lower)
@@ -278,7 +278,7 @@ class TestMeridians(unittest.TestCase):
                 edge_strip(upper, lower, len(v), f, dict(upper=top, lower=lower))
 
     def test_rim_corners_reuse_only_the_common_endpoints(self):
-        from morpheion_agentkit.aperture import edge_strip
+        from morpheion_core.aperture import edge_strip
 
         f = np.array([[0, 4, 5], [4, 1, 5], [1, 5, 2], [2, 5, 3], [3, 5, 0]])
         paths = dict(upper=[0, 4, 1, 2], lower=[0, 3, 2])
@@ -288,7 +288,7 @@ class TestMeridians(unittest.TestCase):
         self.assertEqual(set(t.ravel()), {0, 1, 2, 3, 4})
 
     def test_reaim(self):
-        from morpheion_agentkit.aperture import close_meridians
+        from morpheion_core.aperture import close_meridians
 
         y = np.array([[-14.0, -16.0, -18.0], [-19.0, -20.0, -17.0], [-13.0, -14.0, -15.0]])
         z = np.array([[12.0, 11.0, 9.0], [7.0, -3.0, 11.0], [-4.0, -3.0, -8.0]])
@@ -306,7 +306,7 @@ class TestMeridians(unittest.TestCase):
             close_meridians(y, z, seam * 10, 1, weight, **args)
 
     def test_graduated_patch(self):
-        from morpheion_agentkit.relief_field import fair
+        from morpheion_core.relief_field import fair
 
         rng = np.random.default_rng(10)
         xy = rng.normal(size=(126, 2))

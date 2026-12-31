@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import gallery
-from morpheion_agentkit.photo_recipe import example
+from morpheion_core.photo_recipe import example
 from gallery_cli import command, file_spec
 from storage import canonical, sha
 

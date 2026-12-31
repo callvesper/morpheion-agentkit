@@ -2,10 +2,10 @@
 
 import json
 from pathlib import Path
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import plan
-from morpheion_agentkit.routes import canonical
-from morpheion_agentkit.review_data import checked, read_file
+from morpheion_core.core import check
+from morpheion_core.pose import plan
+from morpheion_core.routes import canonical
+from morpheion_core.review_data import checked, read_file
 
 
 def read(report, field):
@@ -110,7 +110,7 @@ def verify(quiet=True, desktop=False, sample=False):
     from review_cli import command
     from session_client import study
     from pose_accept import example as blocks
-    from morpheion_agentkit.peak import score
+    from morpheion_core.peak import score
     from addon_reference import verified
 
     verified()

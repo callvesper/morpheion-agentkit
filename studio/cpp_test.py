@@ -11,10 +11,10 @@ import numpy as np
 import cpp_runner as runner
 import loft_payload
 from cli import main
-from morpheion_agentkit import function_mesh
-from morpheion_agentkit.atelier import change, probe, samples
-from morpheion_agentkit.loft import material_point
-from morpheion_agentkit.routes import canonical
+from morpheion_core import function_mesh
+from morpheion_core.atelier import change, probe, samples
+from morpheion_core.loft import material_point
+from morpheion_core.routes import canonical
 
 D = Path(__file__).resolve().parent / "samples"
 # The sandbox fixture attempts to read its own executable. Opening even that file is disallowed.

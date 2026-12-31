@@ -18,7 +18,7 @@ import numpy as np
 from dataset_measure import points
 from dataset_mesh import load
 from figure_io import keys, label, number, output, read, save
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import CACHE, ROOT, canonical, digest, sha
 
 SOURCE = ROOT / "cpp/quickview.cpp"

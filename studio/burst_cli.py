@@ -10,9 +10,9 @@ from collections import deque
 from pathlib import Path
 
 import burst_archive as archive
-from morpheion_agentkit import burst
-from morpheion_agentkit.core import check
-from morpheion_agentkit.locks import count
+from morpheion_core import burst
+from morpheion_core.core import check
+from morpheion_core.locks import count
 from station import read_recipe
 from storage import CACHE, ROOT, atomic, digest, sha
 

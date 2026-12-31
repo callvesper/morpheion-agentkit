@@ -4,10 +4,10 @@ import unittest
 
 import numpy as np
 
-from morpheion_agentkit.cohort import Group, Roster, fit, solve
-from morpheion_agentkit.cohort_case import example
-from morpheion_agentkit.flow_grid import apply
-from morpheion_agentkit.orn_mount import hinge
+from morpheion_core.cohort import Group, Roster, fit, solve
+from morpheion_core.cohort_case import example
+from morpheion_core.flow_grid import apply
+from morpheion_core.orn_mount import hinge
 
 
 class TestCohort(unittest.TestCase):

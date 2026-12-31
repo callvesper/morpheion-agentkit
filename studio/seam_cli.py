@@ -2,10 +2,10 @@
 
 from copy import deepcopy
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.function_mesh import unpack
-from morpheion_agentkit.pose import expansion, plan, sparse, stamp
-from morpheion_agentkit.quad_relief import unresolved
+from morpheion_core.core import check
+from morpheion_core.function_mesh import unpack
+from morpheion_core.pose import expansion, plan, sparse, stamp
+from morpheion_core.quad_relief import unresolved
 from loft_payload import publish, wire
 from quad_cli import compare
 from session_client import study

@@ -3,10 +3,10 @@
 import unittest
 from copy import deepcopy
 
-from morpheion_agentkit.glass_case import example
-from morpheion_agentkit.grade import Adjustment
-from morpheion_agentkit.pigment import recipe
-from morpheion_agentkit.transmission import options
+from morpheion_core.glass_case import example
+from morpheion_core.grade import Adjustment
+from morpheion_core.pigment import recipe
+from morpheion_core.transmission import options
 from glass_study import contrast
 
 

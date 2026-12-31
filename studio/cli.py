@@ -1,7 +1,7 @@
 """Generic stand-alone CLI. It has no project selection or character path."""
 
 import sys
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import canonical
 
 

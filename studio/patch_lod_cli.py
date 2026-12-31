@@ -4,10 +4,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.lod_guard import policy_for_plan
-from morpheion_agentkit.lod_patterns import decode
-from morpheion_agentkit.patch_lod import Samples, audit, rebuild, repair, simplify
+from morpheion_core.core import check
+from morpheion_core.lod_guard import policy_for_plan
+from morpheion_core.lod_patterns import decode
+from morpheion_core.patch_lod import Samples, audit, rebuild, repair, simplify
 
 
 def example():
@@ -28,7 +28,7 @@ def example():
 
 def verify_self(data, mesh):
     from blend_job import invoke
-    from morpheion_agentkit.lod_contact import verify_fans
+    from morpheion_core.lod_contact import verify_fans
 
     with TemporaryDirectory() as tmp:
         ids = mesh["ids"]
@@ -128,7 +128,7 @@ def command(data, params, files, verify, contacts, dest=None, *, optimize=False,
     if samples.guard is not None and not optimize:
         if verify and dest is None:
             # An untrusted disk map must pass replay before the BVH uses it.
-            from morpheion_agentkit.patch_lod import replay
+            from morpheion_core.patch_lod import replay
 
             replay(samples, mesh)
             samples.guard.verify(samples.f, mesh)
@@ -164,7 +164,7 @@ def command(data, params, files, verify, contacts, dest=None, *, optimize=False,
     if contacts:
         report.update(verify_self(samples, mesh))
         if samples.times is not None:
-            from morpheion_agentkit.lod_contact import changed_faces, sweep_contacts
+            from morpheion_core.lod_contact import changed_faces, sweep_contacts
 
             active = changed_faces(samples.f, mesh)
             checks = []

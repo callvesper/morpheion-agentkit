@@ -1,8 +1,8 @@
 """Live, independently sampled peaks on a curved pad, a contact and a rotating block."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.routes import canonical
+from morpheion_core.core import check
+from morpheion_core.pose import stamp
+from morpheion_core.routes import canonical
 from topology_cli import command as topology
 from review_cli import command
 from pose_accept import example as blocks, block
@@ -145,7 +145,7 @@ def verify(quiet=True, desktop=False):
 
 def crossings(quiet, pid):
     """Translate a block across a fixed surface, then repeat with an offset near miss."""
-    from morpheion_agentkit.pose import sparse
+    from morpheion_core.pose import sparse
     import numpy as np
 
     result = {}

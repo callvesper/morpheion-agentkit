@@ -2,8 +2,8 @@
 
 from pathlib import Path
 import json
-from morpheion_agentkit.core import check
-from morpheion_agentkit.workflow import GROUPS, STAGES, guide
+from morpheion_core.core import check
+from morpheion_core.workflow import GROUPS, STAGES, guide
 from station import read_recipe
 
 USAGE = "init [general | character] [--new project-dir | --manifest progress.json | --done STAGE ...] [--verbose]"

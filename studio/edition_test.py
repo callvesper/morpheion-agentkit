@@ -3,11 +3,11 @@
 import unittest
 from copy import deepcopy
 
-from morpheion_agentkit.grade import Adjustment
-from morpheion_agentkit.grade_accent import aperture_settings, root_settings
-from morpheion_agentkit.grade_case import accent, example, sample
-from morpheion_agentkit.paint_case import programs
-from morpheion_agentkit.pigment import recipe
+from morpheion_core.grade import Adjustment
+from morpheion_core.grade_accent import aperture_settings, root_settings
+from morpheion_core.grade_case import accent, example, sample
+from morpheion_core.paint_case import programs
+from morpheion_core.pigment import recipe
 
 
 class Multi(unittest.TestCase):

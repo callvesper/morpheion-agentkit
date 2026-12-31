@@ -2,10 +2,10 @@
 
 from station import read_recipe
 from region_cli import independent, evaluate
-from morpheion_agentkit.atelier import component
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.banding import compare, selections
-from morpheion_agentkit.core import check
+from morpheion_core.atelier import component
+from morpheion_core.loft import build
+from morpheion_core.banding import compare, selections
+from morpheion_core.core import check
 
 USAGE = "格纹 配方 --标尺 window.json [--部件 名称] [--对照 旧配方] [--回装] [--明细]"
 

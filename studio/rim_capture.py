@@ -7,9 +7,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bpy
-from morpheion_agentkit.core import check
-from morpheion_agentkit.photo_cover import evaluated
-from morpheion_agentkit.routes import number
+from morpheion_core.core import check
+from morpheion_core.photo_cover import evaluated
+from morpheion_core.routes import number
 from rim_cli import measure
 from storage import canonical
 

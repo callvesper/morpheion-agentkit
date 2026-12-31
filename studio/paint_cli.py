@@ -6,9 +6,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.paint_case import example, programs
-from morpheion_agentkit.pigment import PAINTS
+from morpheion_core.core import check
+from morpheion_core.paint_case import example, programs
+from morpheion_core.pigment import PAINTS
 from loft_payload import publish
 from station import read_recipe
 from storage import ROOT, atomic, sha
@@ -113,11 +113,11 @@ def command(args, detail):
     if opening:
         args.remove("--工程")
     if args in (["--示例", "--细纹"], ["--细纹", "--示例"]):
-        from morpheion_agentkit.paint_detail import example as samples
+        from morpheion_core.paint_detail import example as samples
 
         spec = samples()
     elif args in (["--示例", "--沿线"], ["--沿线", "--示例"]):
-        from morpheion_agentkit.band_case import example as samples
+        from morpheion_core.band_case import example as samples
 
         spec = samples()
     else:
@@ -207,7 +207,7 @@ def desktop(line=False, detail=False):
             )
         )
     if line:
-        from morpheion_agentkit.band_case import example as samples
+        from morpheion_core.band_case import example as samples
 
         row = samples()["试片"]["双线布"]
         return run(

@@ -11,10 +11,10 @@ import numpy as np
 from figure_capture import frame
 from figure_io import read, save
 from fit_gauges import gauges, judge, readings
-from morpheion_agentkit.core import check
-from morpheion_agentkit.live import array
-from morpheion_agentkit.local_guard import Protection
-from morpheion_agentkit.proxy_fit import solve
+from morpheion_core.core import check
+from morpheion_core.live import array
+from morpheion_core.local_guard import Protection
+from morpheion_core.proxy_fit import solve
 from local_capture import change, controls, error, pose, positions, select, topology
 from local_compare import layers
 from storage import atomic, digest, sha
@@ -173,8 +173,8 @@ def signature(points):
 
 def crossings(mesh, points, guard):
     # Keep the original identities of the polygons even if Blender flips a quad diagonal.
-    from morpheion_agentkit.continuity import intersection_segment
-    from morpheion_agentkit.live import tree
+    from morpheion_core.continuity import intersection_segment
+    from morpheion_core.live import tree
 
     c, obj, _, _ = mesh
     m = obj.evaluated_get(c.evaluated_depsgraph_get()).data

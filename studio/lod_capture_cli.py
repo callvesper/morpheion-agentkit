@@ -6,9 +6,9 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from blend_job import invoke, source
 from figure_io import keys, number, output, read, save
-from morpheion_agentkit.core import check
-from morpheion_agentkit.lod_guard import options
-from morpheion_agentkit.patch_lod import Samples, indices, limit, restore_shading
+from morpheion_core.core import check
+from morpheion_core.lod_guard import options
+from morpheion_core.patch_lod import Samples, indices, limit, restore_shading
 from patch_lod_cli import command, preserve_contacts
 from storage import sha
 
@@ -164,7 +164,7 @@ def capture(path, dest, contacts, guarded=False, *, optimize=False, strict=False
             np.savez(plan, **mesh)
             del actual
         if strict:
-            from morpheion_agentkit.lod_envelope import envelope, exceed
+            from morpheion_core.lod_envelope import envelope, exceed
 
             reference = proposal["扩展搜索"].pop("逐姿参考")
             measured = envelope(samples, mesh, actual)

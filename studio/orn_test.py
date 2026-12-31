@@ -6,16 +6,16 @@ from copy import deepcopy
 
 import numpy as np
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.flow_grid import apply
-from morpheion_agentkit.orn_bend import DepthMap
-from morpheion_agentkit.orn_float import hull_gap, suspend
-from morpheion_agentkit.orn_motion import animate, pendulum, protect
-from morpheion_agentkit.orn_mount import Mounts, arrange, hinge, transform_item
-from morpheion_agentkit.orn_path import along, trace
-from morpheion_agentkit.orn_route import Passage, route
-from morpheion_agentkit.orn_stack import stack
-from morpheion_agentkit.ornament import Assembly, Part
+from morpheion_core.core import check
+from morpheion_core.flow_grid import apply
+from morpheion_core.orn_bend import DepthMap
+from morpheion_core.orn_float import hull_gap, suspend
+from morpheion_core.orn_motion import animate, pendulum, protect
+from morpheion_core.orn_mount import Mounts, arrange, hinge, transform_item
+from morpheion_core.orn_path import along, trace
+from morpheion_core.orn_route import Passage, route
+from morpheion_core.orn_stack import stack
+from morpheion_core.ornament import Assembly, Part
 from orn_cli import (
     bowed,
     chain,
@@ -523,7 +523,7 @@ class Lamination(unittest.TestCase):
 
 class Patch(unittest.TestCase):
     def test_material_edges(self):
-        from morpheion_agentkit.orn_patch import neighborhood
+        from morpheion_core.orn_patch import neighborhood
 
         p = np.array(
             [
@@ -548,7 +548,7 @@ class Patch(unittest.TestCase):
             neighborhood(p, e, [0, 1, 2], 6.0, cap=3)
 
     def test_rigid(self):
-        from morpheion_agentkit.orn_patch import anchor, fit
+        from morpheion_core.orn_patch import anchor, fit
 
         p = np.array([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 4.0, 0.0], [1.0, 1.0, 0.0]])
         m = hinge([3.0, 2.0, 0.5], [0.5, 1.0, 0.2], 34.0)
@@ -581,7 +581,7 @@ class Patch(unittest.TestCase):
         self.assertLess(face["最大单步转角度"], a["关节"]["挂1"]["最大单步转角度"] * 0.8)
         self.assertTrue(np.allclose(seq[0], seq[-1]))
         self.assertTrue(np.allclose(np.linalg.det(tracks["挂1"][:, :3, :3]), 1.0))
-        from morpheion_agentkit.orn_patch import plate
+        from morpheion_core.orn_patch import plate
 
         center = np.mean(np.array(local["邻域轨"])[:, :4, :], axis=1)
         self.assertTrue(np.allclose(center, plate(local["邻域轨"], 4).mean(1)))
@@ -618,7 +618,7 @@ class Patch(unittest.TestCase):
 
 class Thread(unittest.TestCase):
     def test_strand(self):
-        from morpheion_agentkit.orn_lace import groups
+        from morpheion_core.orn_lace import groups
         from orn_cli import lace
 
         raw, run = lace()
@@ -669,7 +669,7 @@ class Thread(unittest.TestCase):
                 animate(g, m)
 
     def test_flexible_edges(self):
-        from morpheion_agentkit.orn_lace import EdgeAudit
+        from morpheion_core.orn_lace import EdgeAudit
         from orn_cli import lace
 
         raw, run = lace()
@@ -696,8 +696,8 @@ class Thread(unittest.TestCase):
 
 class Swing(unittest.TestCase):
     def test_fan(self):
-        from morpheion_agentkit.orn_swing import free_angles, gaps
-        from morpheion_agentkit.sweep import normalized
+        from morpheion_core.orn_swing import free_angles, gaps
+        from morpheion_core.sweep import normalized
 
         rng = np.random.default_rng(932)
         theta = np.linspace(0.0, np.deg2rad(158.0), 205)
@@ -715,7 +715,7 @@ class Swing(unittest.TestCase):
             self.assertTrue(np.array_equal(guess, ref))
 
     def test_cover(self):
-        from morpheion_agentkit.orn_swing import balls
+        from morpheion_core.orn_swing import balls
 
         q = np.array([[0.0, 0.0, 0.0], [8.0, 0.0, 0.0], [0.0, 10.0, 0.0]])
         b = balls(q, [[0, 1, 2]], radius=1.0)
@@ -795,8 +795,8 @@ class Swing(unittest.TestCase):
 
 class Branch(unittest.TestCase):
     def test_follow(self):
-        from morpheion_agentkit.orn_branch_plan import example as source
-        from morpheion_agentkit.orn_branch_plan import parse
+        from morpheion_core.orn_branch_plan import example as source
+        from morpheion_core.orn_branch_plan import parse
 
         group, mats, cfg, report = parse(source())
         self.assertEqual(len(mats), 25)
@@ -805,8 +805,8 @@ class Branch(unittest.TestCase):
         self.assertAlmostEqual(report["相对静止峰角度"], 26.0)
 
     def test_bad_source(self):
-        from morpheion_agentkit.orn_branch_plan import example as source
-        from morpheion_agentkit.orn_branch_plan import parse
+        from morpheion_core.orn_branch_plan import example as source
+        from morpheion_core.orn_branch_plan import parse
 
         for k, x in [
             ("帧率", 0),
@@ -821,8 +821,8 @@ class Branch(unittest.TestCase):
                 parse(rec)
 
     def test_bad_settings(self):
-        from morpheion_agentkit.orn_branch_plan import example as source
-        from morpheion_agentkit.orn_branch_plan import parse
+        from morpheion_core.orn_branch_plan import example as source
+        from morpheion_core.orn_branch_plan import parse
 
         for k, x in [
             ("摆长mm", -4),
@@ -838,8 +838,8 @@ class Branch(unittest.TestCase):
                 parse(rec)
 
     def test_bad_links(self):
-        from morpheion_agentkit.orn_branch_plan import example as source
-        from morpheion_agentkit.orn_branch_plan import parse
+        from morpheion_core.orn_branch_plan import example as source
+        from morpheion_core.orn_branch_plan import parse
 
         for x in [["灯芯", "灯芯", 0.0], ["灯芯", "空位", 0.0], ["灯芯", "光环", -0.2], ["灯芯"]]:
             rec = source()

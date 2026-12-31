@@ -1,7 +1,7 @@
 """Only passive, explicitly supplied input is accepted by the cockpit."""
 
-from morpheion_agentkit.bend_case import Case, example
-from morpheion_agentkit.core import check
+from morpheion_core.bend_case import Case, example
+from morpheion_core.core import check
 from loft_payload import publish
 from station import read_recipe
 

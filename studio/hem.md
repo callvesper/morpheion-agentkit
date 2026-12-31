@@ -41,4 +41,4 @@
 
 实测自穿按求值三角面查非邻接交段，略过共点面、擦边、共面和极小接触。相邻物件需另外用[多件碰撞](contact.md)核对。这一层不会自动移动身体和挂件。采样不保证连续时间内无穿插。
 
-自动化入口为 `morpheion_agentkit.hem_scene.evaluate(c, o, spec, install=False, expected=None, validator=None, progress=None)`。试算返回的批次可作为装入时的 expected。只读联查回调接收上下文、衣件和方案，返回 False 阻止装入。另可用 verify 核对修改层，replay 逐时刻复算几何，revoke 单撤。进度回调接收序号与时刻，抛出异常则恢复原衣。
+自动化入口为 `morpheion_core.hem_scene.evaluate(c, o, spec, install=False, expected=None, validator=None, progress=None)`。试算返回的批次可作为装入时的 expected。只读联查回调接收上下文、衣件和方案，返回 False 阻止装入。另可用 verify 核对修改层，replay 逐时刻复算几何，revoke 单撤。进度回调接收序号与时刻，抛出异常则恢复原衣。

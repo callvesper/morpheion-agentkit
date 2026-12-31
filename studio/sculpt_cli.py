@@ -7,17 +7,17 @@ from pathlib import Path
 
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 from loft_payload import publish, read
 from storage import atomic, digest
 from region_cli import evaluate, independent
 from session_client import CACHE
-from morpheion_agentkit.atelier import change, component
-from morpheion_agentkit.auricle import SITES, adjust, parameters
-from morpheion_agentkit.loft import build
-from morpheion_agentkit.routes import number
-from morpheion_agentkit.sculpt import anchor, frame, locked_weight, readings
+from morpheion_core.atelier import change, component
+from morpheion_core.auricle import SITES, adjust, parameters
+from morpheion_core.loft import build
+from morpheion_core.routes import number
+from morpheion_core.sculpt import anchor, frame, locked_weight, readings
 
 INDEX = CACHE / "sculpts"
 D = Path(__file__).resolve().parent
@@ -26,7 +26,7 @@ D = Path(__file__).resolve().parent
 def revision():
     return digest(
         [
-            sha(D / "morpheion_agentkit" / (m + ".py"))
+            sha(D / "morpheion_core" / (m + ".py"))
             for m in (
                 "sculpt",
                 "inspect_surface",
@@ -152,7 +152,7 @@ def unmasked(raw):
 
 def window(p, q, tri, pen, ops, initial, radius, verbose, mesh):
     """Compare the same incident triangle pairs in a fixed physical window."""
-    from morpheion_agentkit.surface import hinges
+    from morpheion_core.surface import hinges
 
     locations = []
     for chart in mesh["函数网格"].get("耳廓", []):
@@ -289,7 +289,7 @@ def command(args, verbose, quiet):
     if structure:
         check("立耳" in shape, "请先使用 --立耳 或雕刻头面")
         if "耳高" in structure:
-            from morpheion_agentkit.loft import _before_ears
+            from morpheion_core.loft import _before_ears
 
             edits = shape.get("修形", [])
             check(
@@ -375,7 +375,7 @@ def command(args, verbose, quiet):
     if listing:
         out["层名"] = [item["名称"] for item in pen["雕刻"]] if pen else []
         if "立耳" in shape:
-            from morpheion_agentkit.auricle import landmarks
+            from morpheion_core.auricle import landmarks
 
             out["耳部坐标mm"] = landmarks(p, mesh["函数网格"]["耳廓"])
             out["耳位"] = list(SITES)

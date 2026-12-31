@@ -3,7 +3,7 @@
 from pathlib import Path
 import tempfile
 import numpy as np
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import canonical, sha
 from joint_sections import run
 from overlap_section import cuts

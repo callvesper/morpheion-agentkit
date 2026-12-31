@@ -5,8 +5,8 @@ import json
 import tempfile
 import numpy as np
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.sections import paired_spans
+from morpheion_core.core import check
+from morpheion_core.sections import paired_spans
 from storage import sha, canonical
 from overlap_section import cuts, ray_distances
 from joint_charts import panel, viewer

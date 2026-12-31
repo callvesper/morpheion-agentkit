@@ -1,9 +1,9 @@
 """Transfer bone weights through a topology transaction and measure both real armatures."""
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.routes import number, vec
-from morpheion_agentkit.skinfield import Binding, migrate
+from morpheion_core.core import check
+from morpheion_core.pose import stamp
+from morpheion_core.routes import number, vec
+from morpheion_core.skinfield import Binding, migrate
 from loft_payload import publish, wire
 from session_client import study
 from station import read_recipe
@@ -61,7 +61,7 @@ def run(
     angle = number(angle, 0.0, 180.0, "法向上限")
     orig = Binding(d.source, d.program, spec)
     if follow:
-        from morpheion_agentkit.follow_mesh import supports
+        from morpheion_core.follow_mesh import supports
 
         supports(d.transfer)
     naive, after, info = migrate(d, orig, fit)
@@ -134,7 +134,7 @@ def run(
 
 
 def inverse(doc, ctrl, raw, task, **kwargs):
-    from morpheion_agentkit.skinfield import refit
+    from morpheion_core.skinfield import refit
     from rig_cli import run as verify
 
     candidate, note = refit(doc, ctrl, raw, task)
@@ -156,7 +156,7 @@ def inverse(doc, ctrl, raw, task, **kwargs):
 
 
 def comparison(doc, ctrl, raw, task, *, quiet=True, verbose=False, export=False, focus=None):
-    from morpheion_agentkit.skin_compare import compare
+    from morpheion_core.skin_compare import compare
     from rig_cli import deliver, evaluate
 
     evidence = {}

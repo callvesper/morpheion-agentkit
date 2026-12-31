@@ -12,7 +12,7 @@ import zlib
 
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 from storage import atomic, digest
 from session_client import CACHE

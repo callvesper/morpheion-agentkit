@@ -15,8 +15,8 @@ def serve(info):
     from figure_io import read
     from fit_cli import validate
     from fit_native import run
-    from morpheion_agentkit import activity, bridge
-    from morpheion_agentkit.core import check
+    from morpheion_core import activity, bridge
+    from morpheion_core.core import check
     from storage import ROOT, digest, sha
 
     endpoint = info["endpoint"]

@@ -2,13 +2,13 @@
 
 import math
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.orn_motion import animate
-from morpheion_agentkit.orn_mount import arrange
-from morpheion_agentkit.orn_path import along
-from morpheion_agentkit.orn_route import route
-from morpheion_agentkit.orn_stack import stack
-from morpheion_agentkit.ornament import Assembly
+from morpheion_core.core import check
+from morpheion_core.orn_motion import animate
+from morpheion_core.orn_mount import arrange
+from morpheion_core.orn_path import along
+from morpheion_core.orn_route import route
+from morpheion_core.orn_stack import stack
+from morpheion_core.ornament import Assembly
 from loft_payload import publish
 from station import read_recipe
 
@@ -365,7 +365,7 @@ def lace():
     """A silver thread spans three rigid bodies. Middle stone follows a moving mount."""
     import numpy as np
 
-    from morpheion_agentkit.orn_lace import lengths
+    from morpheion_core.orn_lace import lengths
 
     p = np.array(
         [[-26.0, 0.0, 0.0], [-13.0, 0.0, -6.0], [0.0, 0.0, -9.0], [13.0, 0.0, -6.0], [26.0, 0.0, 0.0]]
@@ -426,9 +426,9 @@ def patched():
     """One corner ripples on top of a turning plate. Resolve its orientation over adjacent rings."""
     import numpy as np
 
-    from morpheion_agentkit.orn_follow import follow
-    from morpheion_agentkit.orn_mount import hinge
-    from morpheion_agentkit.orn_patch import neighborhood, payload, plate
+    from morpheion_core.orn_follow import follow
+    from morpheion_core.orn_mount import hinge
+    from morpheion_core.orn_patch import neighborhood, payload, plate
 
     grid = np.arange(64).reshape(8, 8)
     p = np.asarray([[(i - 3.5) * 4.0, (j - 3.5) * 4.0, 0.0] for i in range(8) for j in range(8)])
@@ -450,7 +450,7 @@ def patched():
 def wrapping():
     import numpy as np
 
-    from morpheion_agentkit.orn_follow import follow
+    from morpheion_core.orn_follow import follow
 
     fixture = placements()
     p = np.array(fixture["承载面"]["点"])
@@ -581,8 +581,8 @@ def command(args, detail=False):
     if save:
         todo.remove("--工程")
     if "--随骨摆" in todo:
-        from morpheion_agentkit.orn_branch_plan import example as branch
-        from morpheion_agentkit.orn_branch_plan import parse
+        from morpheion_core.orn_branch_plan import example as branch
+        from morpheion_core.orn_branch_plan import parse
 
         check(len(todo) == 2 and todo[-1] == "--随骨摆" and todo[0] != "--随骨摆", USAGE)
         data = branch() if todo[0] == "--示例" else read_recipe(todo[0])

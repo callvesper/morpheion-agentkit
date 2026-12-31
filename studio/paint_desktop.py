@@ -37,7 +37,7 @@ def exercise(c, kit, area, ui, raw, send, shot):
     from pathlib import Path
     from tempfile import TemporaryDirectory
 
-    from morpheion_agentkit.swatch import hexcode
+    from morpheion_core.swatch import hexcode
     from swatch_fixture import fixture
 
     with TemporaryDirectory() as tmp:
@@ -70,7 +70,7 @@ def exercise(c, kit, area, ui, raw, send, shot):
     ), "未应用配色"
     assert track == demo.timeline(c, brushes) and twin.material_slots[0].material == source
     if line:
-        from morpheion_agentkit.band_metric import UV
+        from morpheion_core.band_metric import UV
 
         assert UV in primary.data.uv_layers and UV not in twin.data.uv_layers
     if has_detail:

@@ -6,13 +6,13 @@ from copy import deepcopy
 import numpy as np
 
 from cover_cli import square
-from morpheion_agentkit import locks
-from morpheion_agentkit.ornament import Assembly
-from morpheion_agentkit.photo_cover import _project, clip_limits
-from morpheion_agentkit.photo_pick import capture
-from morpheion_agentkit.photo_profile import nearest
-from morpheion_agentkit.photo_recipe import lens, matrix
-from morpheion_agentkit.pick_parts import describe
+from morpheion_core import locks
+from morpheion_core.ornament import Assembly
+from morpheion_core.photo_cover import _project, clip_limits
+from morpheion_core.photo_pick import capture
+from morpheion_core.photo_profile import nearest
+from morpheion_core.photo_recipe import lens, matrix
+from morpheion_core.pick_parts import describe
 from pick_cli import example, summary
 
 

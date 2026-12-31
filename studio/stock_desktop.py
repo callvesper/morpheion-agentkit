@@ -8,14 +8,14 @@ import bpy
 import numpy as np
 from mathutils import Euler
 
-from morpheion_agentkit.live import array
-from morpheion_agentkit.routes import canonical
+from morpheion_core.live import array
+from morpheion_core.routes import canonical
 from review_desktop import click
 
 
 def split_test(c, kit, panel, bench, source):
-    from morpheion_agentkit.pose import stamp
-    from morpheion_agentkit.stock import encode, pack
+    from morpheion_core.pose import stamp
+    from morpheion_core.stock import encode, pack
 
     # One arm of a concave polygon and a second, independent folded strip.
     stock = c.scene.morpheion_agentkit_stock

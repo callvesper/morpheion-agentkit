@@ -6,7 +6,7 @@ from pathlib import Path
 from dataset_measure import measure
 from dataset_mesh import inspect, load
 from figure_io import keys, label, output, read, save
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import canonical, digest, sha
 
 VERSION = "formkit-preference-1"

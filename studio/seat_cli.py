@@ -2,11 +2,11 @@
 
 import numpy as np
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.pose import stamp
-from morpheion_agentkit.routes import vec
-from morpheion_agentkit.seating import seat
-from morpheion_agentkit.skinfield import unpack
+from morpheion_core.core import check
+from morpheion_core.pose import stamp
+from morpheion_core.routes import vec
+from morpheion_core.seating import seat
+from morpheion_core.skinfield import unpack
 from loft_payload import publish
 from measure_cli import run as measure
 from pose_cli import interpolate

@@ -9,8 +9,8 @@ import time
 import uuid
 
 from command_catalog import COMMANDS, GROUPS, SESSION
-from morpheion_agentkit.activity import directory, emit
-from morpheion_agentkit.core import check
+from morpheion_core.activity import directory, emit
+from morpheion_core.core import check
 from storage import digest
 
 

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import figure_io as io
 import numpy as np
-from morpheion_agentkit.core import check
-from morpheion_agentkit.fair_patch import fair
+from morpheion_core.core import check
+from morpheion_core.fair_patch import fair
 from storage import sha
 
 USAGE = "detail --surface recipe.json [--trial] [--output new-dir] | --check"

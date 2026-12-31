@@ -8,9 +8,9 @@ from pathlib import Path
 import chord_cli as cli
 import numpy as np
 from cli import main
-from morpheion_agentkit import chord
-from morpheion_agentkit.landform import inspect
-from morpheion_agentkit.projection import rays
+from morpheion_core import chord
+from morpheion_core.landform import inspect
+from morpheion_core.projection import rays
 from interface import dispatch
 from precision_test import specimen
 

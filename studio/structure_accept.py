@@ -2,14 +2,14 @@
 
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from cpp_runner import generate
 from loft_payload import publish
 from sculpt_cli import current, recall
 from shape_check import diagnose, gauges
-from morpheion_agentkit.atelier import change
-from morpheion_agentkit.projection import rays
-from morpheion_agentkit.surface import hinges
+from morpheion_core.atelier import change
+from morpheion_core.projection import rays
+from morpheion_core.surface import hinges
 
 
 def pressed_snapshot(pressed, initial):
@@ -21,8 +21,8 @@ def pressed_snapshot(pressed, initial):
     import copy
     from hashlib import sha256
 
-    from morpheion_agentkit.atelier import component
-    from morpheion_agentkit.function_mesh import pack, unpack
+    from morpheion_core.atelier import component
+    from morpheion_core.function_mesh import pack, unpack
 
     frozen = copy.deepcopy(pressed)
     shape = component(frozen)["形体"]

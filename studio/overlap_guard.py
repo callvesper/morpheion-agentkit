@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 
 def materials(doc, archive, n, ids=None):
@@ -33,8 +33,8 @@ def materials(doc, archive, n, ids=None):
 
 def separated(v, f, pairs, ids=None):
     """Check complete triangles from different materials, regardless of fold allowances."""
-    from morpheion_agentkit.continuity import intersection_segment
-    from morpheion_agentkit.lock_guard import tree
+    from morpheion_core.continuity import intersection_segment
+    from morpheion_core.lock_guard import tree
 
     report = []
     for names, first, second in pairs:
@@ -190,8 +190,8 @@ def point_region(spec, rest, archive, name):
 
 def strict_contacts(points, faces):
     """Static, two-sided proper intersections. Include nonadjacent triangles sharing a single corner."""
-    from morpheion_agentkit.continuity import intersection_segment
-    from morpheion_agentkit.lod_contact import candidates, spatial_order, fan_batches
+    from morpheion_core.continuity import intersection_segment
+    from morpheion_core.lod_contact import candidates, spatial_order, fan_batches
 
     tri = points[faces]
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
@@ -327,7 +327,7 @@ class Regions:
                 witness[label] = dict(面号=[i, j], 原点号=ids.tolist(), 交段mm=line.tolist(), 原因=why)
         out = dict(面对=counts, 首例=witness)
         if self.gap:
-            from morpheion_agentkit.clearance import Tree, measure
+            from morpheion_core.clearance import Tree, measure
 
             out["间隙"] = measure(*(Tree(p[tri]) for tri in self.gap))
         return out

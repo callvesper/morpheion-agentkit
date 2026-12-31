@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import CACHE, atomic, digest, sha
 from loft_payload import publish, read
 from session_client import worker_key
@@ -137,11 +137,11 @@ def export(doc, control, raw, rows, focus=None, transfer=None, timeline=None, ru
 
 def build(data, model, code):
     import bpy, numpy as np
-    from morpheion_agentkit.pose import plan
-    from morpheion_agentkit.skinfield import Binding
-    from morpheion_agentkit.stencil import Transfer
-    from morpheion_agentkit import actuator, armature, follow_mesh, rig_presets
-    from morpheion_agentkit.recall_pose import signatures
+    from morpheion_core.pose import plan
+    from morpheion_core.skinfield import Binding
+    from morpheion_core.stencil import Transfer
+    from morpheion_core import actuator, armature, follow_mesh, rig_presets
+    from morpheion_core.recall_pose import signatures
     from loft_studio import Assembly, bounds, camera_light
     from project_export import layout
 
@@ -203,9 +203,9 @@ def build(data, model, code):
 
 def reopen(data, model, code):
     import bpy
-    from morpheion_agentkit.skinfield import Binding
-    from morpheion_agentkit import armature, rig_presets
-    from morpheion_agentkit.recall_pose import signatures
+    from morpheion_core.skinfield import Binding
+    from morpheion_core import armature, rig_presets
+    from morpheion_core.recall_pose import signatures
     from plugin_test import installed
 
     c = bpy.context

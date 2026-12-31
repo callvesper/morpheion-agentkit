@@ -5,9 +5,9 @@ from math import comb
 import unittest
 
 import numpy as np
-from morpheion_agentkit.quad_audit import QuadAudit, angle_field
-from morpheion_agentkit.quad_relief import adjust, bernstein, gradient, unresolved
-from morpheion_agentkit.pose import expansion, matrices
+from morpheion_core.quad_audit import QuadAudit, angle_field
+from morpheion_core.quad_relief import adjust, bernstein, gradient, unresolved
+from morpheion_core.pose import expansion, matrices
 from quad_accept import example
 
 
@@ -145,7 +145,7 @@ class Repair(unittest.TestCase):
 
 class Strip(unittest.TestCase):
     def test_angles(self):
-        from morpheion_agentkit.sight import prepare, series
+        from morpheion_core.sight import prepare, series
 
         sample = dict(
             名称="弧口",
@@ -171,7 +171,7 @@ class Strip(unittest.TestCase):
             series([dict(sample, 姿势=["未知"])], ["甲"], ["合", "开"])
 
     def test_strip(self):
-        from morpheion_agentkit.sight import prepare, inspect
+        from morpheion_core.sight import prepare, inspect
 
         class Plate:
             def __init__(self, cover):
@@ -199,7 +199,7 @@ class Strip(unittest.TestCase):
         self.assertTrue(r["边界截到目标"])
 
     def test_shared_return(self):
-        from morpheion_agentkit.underlap import back_bend
+        from morpheion_core.underlap import back_bend
 
         g = np.array([[-2.0, 0.0, 0.0], [2.0, 0.0, 0.0]])
         xy = np.array(
@@ -224,7 +224,7 @@ class Strip(unittest.TestCase):
 
 class ProfileFairing(unittest.TestCase):
     def test_zero_detail(self):
-        from morpheion_agentkit.ribbon import fit
+        from morpheion_core.ribbon import fit
 
         rng = np.random.default_rng(981)
         x, y = rng.uniform(-1.15, 1.15, (2, 600))
@@ -234,7 +234,7 @@ class ProfileFairing(unittest.TestCase):
         np.testing.assert_allclose(z, actual, atol=1.0e-12)
 
     def test_local_derivative(self):
-        from morpheion_agentkit.ribbon import curvature
+        from morpheion_core.ribbon import curvature
 
         x = np.linspace(-2.0, 2.0, 41)
         step = x[1] - x[0]
@@ -246,7 +246,7 @@ class ProfileFairing(unittest.TestCase):
         np.testing.assert_allclose(k2, k / 3.0, atol=1.0e-11)
 
     def test_height_overlap_and_gap(self):
-        from morpheion_agentkit.ribbon import heights
+        from morpheion_core.ribbon import heights
 
         p = np.array([[0.0, 0.0, 1.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.5]])
         f = np.arange(3)[None]
@@ -258,8 +258,8 @@ class ProfileFairing(unittest.TestCase):
             heights(np.vstack((p, p + [0.0, 0.0, 1.0])), np.vstack((f, f + 3)), s)
 
     def test_density_rotation_and_undo(self):
-        from morpheion_agentkit.loft import build
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.loft import build
+        from morpheion_core.series import Stack
         from ribbon_accept import specimen
 
         for size in (35, 51, 81, 101):
@@ -287,8 +287,8 @@ class ProfileFairing(unittest.TestCase):
             np.testing.assert_allclose(spin[0], spin[1], rtol=1.0e-3, atol=1.0e-5)
 
     def test_controls(self):
-        from morpheion_agentkit.loft import build
-        from morpheion_agentkit.series import Stack
+        from morpheion_core.loft import build
+        from morpheion_core.series import Stack
         from ribbon_accept import specimen
 
         doc, ops = specimen(51)
@@ -309,8 +309,8 @@ class ProfileFairing(unittest.TestCase):
 class Seam(unittest.TestCase):
     def test_sheets(self):
         from seam_accept import example
-        from morpheion_agentkit.function_mesh import unpack
-        from morpheion_agentkit.seam import data, sheet_topology
+        from morpheion_core.function_mesh import unpack
+        from morpheion_core.seam import data, sheet_topology
 
         doc, program, req, _ = example()
         _, p, f = unpack(doc["部件"][0]["形体"]["函数面"])
@@ -326,7 +326,7 @@ class Seam(unittest.TestCase):
             data(dict(req[0], 可动=[len(p) - 1, len(p) - 1]), len(p))
 
     def test_vertex_face(self):
-        from morpheion_agentkit.seam import obstacles
+        from morpheion_core.seam import obstacles
 
         p = np.array(
             [
@@ -346,7 +346,7 @@ class Seam(unittest.TestCase):
         np.testing.assert_allclose(coeff.sum(1), 0, atol=1.0e-12)
 
     def test_crossing_edges(self):
-        from morpheion_agentkit.seam import obstacles
+        from morpheion_core.seam import obstacles
 
         p = np.array(
             [
@@ -372,8 +372,8 @@ class Imprint(unittest.TestCase):
         self.doc, self.ctrl, self.ops = example()
 
     def test_index_order_and_repeat(self):
-        from morpheion_agentkit.imprint import imprint
-        from morpheion_agentkit.pose import stamp
+        from morpheion_core.imprint import imprint
+        from morpheion_core.pose import stamp
 
         orig = stamp(self.doc)
         new, program, moved, note = imprint(self.doc, self.ctrl, self.ops)
@@ -390,8 +390,8 @@ class Imprint(unittest.TestCase):
             imprint(self.doc, self.ctrl, self.ops[:-1])
 
     def test_compensation(self):
-        from morpheion_agentkit.imprint import imprint
-        from morpheion_agentkit.function_mesh import unpack
+        from morpheion_core.imprint import imprint
+        from morpheion_core.function_mesh import unpack
 
         raw = self.ops[0]
         args = dict(方向=[1, 0, 0], 起止mm=[-4, 4])
@@ -414,7 +414,7 @@ class Imprint(unittest.TestCase):
                 imprint(self.doc, self.ctrl, [dict(op, **change)])
 
     def test_clearance(self):
-        from morpheion_agentkit.local_depth import clearance
+        from morpheion_core.local_depth import clearance
 
         # The shortest route must follow the connecting edges, not jump a slit.
         p = np.array([[0.0, 0, 0], [1, 0, 0], [2, 0, 0], [2, 1, 0], [1, 0.001, 0], [1, 0.002, 0]])
@@ -425,9 +425,9 @@ class Imprint(unittest.TestCase):
         self.assertEqual(d[5], 6.0)
 
     def test_turns(self):
-        from morpheion_agentkit.silhouette import turns, camera, compare
-        from morpheion_agentkit.imprint import difference, gauges, profiles
-        from morpheion_agentkit.loft import build
+        from morpheion_core.silhouette import turns, camera, compare
+        from morpheion_core.imprint import difference, gauges, profiles
+        from morpheion_core.loft import build
 
         a, b, _, _ = camera(dict(转屏度=90))
         np.testing.assert_allclose(a, [0, 0, 1], atol=1.0e-14)

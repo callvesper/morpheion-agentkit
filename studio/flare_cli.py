@@ -1,9 +1,9 @@
 """Reversible axial opening on explicitly supplied moving sheets."""
 
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.flare import Plan
-from morpheion_agentkit.flare_case import example
+from morpheion_core.core import check
+from morpheion_core.flare import Plan
+from morpheion_core.flare_case import example
 from interpose_cli import file_run, verify_copy
 from loft_payload import publish
 from station import read_recipe

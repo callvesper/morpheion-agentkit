@@ -4,10 +4,10 @@ import unittest
 
 import numpy as np
 
-from morpheion_agentkit.paint_case import example, programs
-from morpheion_agentkit.pigment import PAINTS, recipe
-from morpheion_agentkit.swatch import color, hexcode, linear, palette, srgb
-from morpheion_agentkit.uv_metric import measure
+from morpheion_core.paint_case import example, programs
+from morpheion_core.pigment import PAINTS, recipe
+from morpheion_core.swatch import color, hexcode, linear, palette, srgb
+from morpheion_core.uv_metric import measure
 
 
 class UVTest(unittest.TestCase):
@@ -194,13 +194,13 @@ class ColorTest(unittest.TestCase):
 
 class BandTest(unittest.TestCase):
     def setUp(self):
-        from morpheion_agentkit.band_case import geometry
+        from morpheion_core.band_case import geometry
 
         self.cloth = geometry(False)
         self.vane = geometry(True)
 
     def test_four(self):
-        from morpheion_agentkit.band_metric import measure
+        from morpheion_core.band_metric import measure
 
         p, f, u = self.cloth
         for mode in ("上缘", "下缘", "左缘", "右缘"):
@@ -210,7 +210,7 @@ class BandTest(unittest.TestCase):
             self.assertTrue(np.all(uv >= 0))
 
     def test_axis(self):
-        from morpheion_agentkit.band_metric import measure
+        from morpheion_core.band_metric import measure
 
         p, f, u = self.vane
         dest, r = measure(p, f.ravel(), np.full(len(f), 4), u, "片轴")
@@ -219,7 +219,7 @@ class BandTest(unittest.TestCase):
         self.assertLess(r["沿线"]["毫米峰差"], 0.0001)
 
     def test_combined(self):
-        from morpheion_agentkit.band_metric import measure
+        from morpheion_core.band_metric import measure
 
         p, f, u = self.cloth
         tri = np.array([0, 1, 7])
@@ -235,7 +235,7 @@ class BandTest(unittest.TestCase):
         np.testing.assert_array_equal(x[: len(u)], x[len(u) : -3])
 
     def test_shuffle(self):
-        from morpheion_agentkit.band_metric import measure
+        from morpheion_core.band_metric import measure
 
         p, f, u = self.cloth
         idx = np.random.default_rng(322).permutation(len(f))
@@ -246,7 +246,7 @@ class BandTest(unittest.TestCase):
         np.testing.assert_array_equal(a.reshape(-1, 4, 2)[idx], b.reshape(-1, 4, 2))
 
     def test_bad(self):
-        from morpheion_agentkit.band_metric import measure, options
+        from morpheion_core.band_metric import measure, options
 
         p, f, u = self.cloth
         size = np.full(len(f), 4)
@@ -270,7 +270,7 @@ class BandTest(unittest.TestCase):
 
 class Details(unittest.TestCase):
     def test_defaults(self):
-        from morpheion_agentkit.paint_detail import example as sample
+        from morpheion_core.paint_detail import example as sample
 
         rows = programs(sample())
         self.assertEqual(len(rows), 5)

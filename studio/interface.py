@@ -4,7 +4,7 @@ import re
 import sys
 from functools import cache
 from command_catalog import COMMANDS, GROUPS, SESSION, TESTS, checks, guide, overview, pairs
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 FLAGS = pairs("""
     resume:续测 log:日志 days:天数 isolated:独立进程 status:后台状态 stop:停试修

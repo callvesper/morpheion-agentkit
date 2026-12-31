@@ -6,9 +6,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.glass_case import example
-from morpheion_agentkit.grade import Adjustment
+from morpheion_core.core import check
+from morpheion_core.glass_case import example
+from morpheion_core.grade import Adjustment
 from loft_payload import publish
 from station import read_recipe
 from storage import ROOT, sha

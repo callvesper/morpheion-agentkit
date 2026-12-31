@@ -5,8 +5,8 @@ from collections import Counter
 import numpy as np
 
 from figure_io import keys, number
-from morpheion_agentkit.core import check
-from morpheion_agentkit.local_guard import indices
+from morpheion_core.core import check
+from morpheion_core.local_guard import indices
 
 
 def station(item, n):

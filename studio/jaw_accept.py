@@ -6,7 +6,7 @@ from time import perf_counter
 
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import sha
 from cpp_runner import generate, load_source
 from head_accept import SOURCE, STUDIES, Round, exercise, read
@@ -17,8 +17,8 @@ from region_cli import evaluate
 from sculpt_cli import recall
 from session_client import CACHE
 from shape_check import diagnose, gauges
-from morpheion_agentkit.projection import rays
-from morpheion_agentkit.surface import hinges
+from morpheion_core.projection import rays
+from morpheion_core.surface import hinges
 
 
 def score_mark(row, p, tri, marks):

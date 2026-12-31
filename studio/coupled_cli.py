@@ -6,8 +6,8 @@ import tempfile
 
 import numpy as np
 
-from morpheion_agentkit.core import check
-from morpheion_agentkit.coupled_case import material, run, strip
+from morpheion_core.core import check
+from morpheion_core.coupled_case import material, run, strip
 from station import read_recipe
 from storage import atomic, canonical, sha
 
@@ -78,7 +78,7 @@ def command(args, detail=False):
     results["source"] = identity
     results["mode"] = "measure" if measure else "replay" if replay else "solve"
     if envelope:
-        from morpheion_agentkit.coupled_cover import screen
+        from morpheion_core.coupled_cover import screen
         control = read_recipe(str(envelope))
         check(type(control) is dict, "区间核查需要 JSON 参数文件")
         extra = {}

@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from morpheion_agentkit.silhouette import against, compare, drawing, mask_edges, measure
+from morpheion_core.silhouette import against, compare, drawing, mask_edges, measure
 
 
 class GaugeTest(unittest.TestCase):
@@ -8,7 +8,7 @@ class GaugeTest(unittest.TestCase):
     f = np.array([[0, 1, 2], [0, 2, 3]])
 
     def test_mask_to_loft(self):
-        from morpheion_agentkit.loft import build
+        from morpheion_core.loft import build
 
         channel = np.zeros((10, 20))
         channel[2, 5:11] = 1
@@ -76,7 +76,7 @@ class GaugeTest(unittest.TestCase):
         self.assertEqual(r["横坐标px"], [0, 5])
 
     def test_internal_gaps_and_occlusion(self):
-        from morpheion_agentkit.imprint import profiles, difference
+        from morpheion_core.imprint import profiles, difference
 
         # Nested segment, touching edges, two openings and a mirrored triangle order.
         intervals = [(0, 2), (0.25, 1), (2, 3), (4, 5), (7, 8)]

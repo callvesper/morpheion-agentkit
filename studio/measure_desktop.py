@@ -3,7 +3,7 @@
 from copy import deepcopy
 import importlib
 from mathutils import Euler
-from morpheion_agentkit.routes import canonical
+from morpheion_core.routes import canonical
 from review_desktop import click
 
 

@@ -1,7 +1,7 @@
 """Shared help index and lazy dispatch for regular command families."""
 
 from importlib import import_module
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 
 
 # One public spelling per operation. The values are internal dispatch IDs, also

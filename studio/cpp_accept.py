@@ -5,12 +5,12 @@ from pathlib import Path
 
 import numpy as np
 
-from morpheion_agentkit.core import check
+from morpheion_core.core import check
 from storage import atomic, digest
 from session_client import CACHE
-from morpheion_agentkit.atelier import samples
-from morpheion_agentkit.routes import canonical
-from morpheion_agentkit.surface import hinges
+from morpheion_core.atelier import samples
+from morpheion_core.routes import canonical
+from morpheion_core.surface import hinges
 
 D = Path(__file__).resolve().parent / "samples"
 

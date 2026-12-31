@@ -3,8 +3,8 @@ import unittest
 
 import numpy as np
 
-from morpheion_agentkit.body_scan import component
-from morpheion_agentkit.profile_field import _candidate_pairs, crossings, has_crossings
+from morpheion_core.body_scan import component
+from morpheion_core.profile_field import _candidate_pairs, crossings, has_crossings
 
 
 def ring(p):
