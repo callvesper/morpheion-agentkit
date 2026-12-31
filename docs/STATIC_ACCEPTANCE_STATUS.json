@@ -11,54 +11,54 @@
         580
       ]
     },
-    "zilian-angle.png": {
+    "character-angle.png": {
       "pixel_provenance": "FITTED",
-      "source": "Zilian character study, EEVEE, closed lips, wings and halo hidden, transparent film",
+      "source": "Test character, EEVEE, closed lips, wings and halo hidden, transparent film",
       "sha256": "6fdbfef49e77e7f64bc26cd3cc561c9d2ef217eb3304dffa1e59fe5371a1a7cb",
       "size": [
         2160,
         2592
       ]
     },
-    "zilian-back.png": {
+    "character-back.png": {
       "pixel_provenance": "FITTED",
-      "source": "Zilian character study, EEVEE, closed lips, wings and halo hidden, transparent film",
+      "source": "Test character, EEVEE, closed lips, wings and halo hidden, transparent film",
       "sha256": "e84ee30dc744a4f09c778e521adf35c6d2f2846c180815f26a4614ebb6bd33fd",
       "size": [
         2160,
         2592
       ]
     },
-    "zilian-front.png": {
+    "character-front.png": {
       "pixel_provenance": "FITTED",
-      "source": "Zilian character study, EEVEE, closed lips, wings and halo hidden, transparent film",
+      "source": "Test character, EEVEE, closed lips, wings and halo hidden, transparent film",
       "sha256": "9cf12d15d119d80c3bb7f138e9aba3db0bae4c198a33098d91c59a0ae88fc358",
       "size": [
         2160,
         2592
       ]
     },
-    "zilian-full.png": {
+    "character-full.png": {
       "pixel_provenance": "FITTED",
-      "source": "Zilian character study, EEVEE, closed lips, wings and halo hidden, transparent film",
+      "source": "Test character, EEVEE, closed lips, wings and halo hidden, transparent film",
       "sha256": "71e24ed295c18b8f20906a4ac8793e585fa10fa0b9c8cef301975266012861ea",
       "size": [
         3360,
         2736
       ]
     },
-    "zilian-side.png": {
+    "character-side.png": {
       "pixel_provenance": "FITTED",
-      "source": "Zilian character study, EEVEE, closed lips, wings and halo hidden, transparent film",
+      "source": "Test character, EEVEE, closed lips, wings and halo hidden, transparent film",
       "sha256": "5e4351ed6fe2df9fb11c143567b11a21899dd2a2f9b7466658504774b0553f8a",
       "size": [
         2160,
         2592
       ]
     },
-    "zilian-portrait.png": {
+    "character-portrait.png": {
       "pixel_provenance": "FITTED",
-      "source": "Zilian character study, EEVEE, closed lips, wings and halo hidden, transparent film",
+      "source": "Test character, EEVEE, closed lips, wings and halo hidden, transparent film",
       "sha256": "f92e0b8a50c5179dd64789491b10ee060b1c826aa790df3da6d844d95eadf994",
       "size": [
         2400,

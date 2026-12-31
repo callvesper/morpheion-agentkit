@@ -69,23 +69,23 @@ flowchart TD
 
 造型台可以把[不同姿势的关节剖面](studio/sections.md)对齐到同一尺度，分别检查前侧外弧和[膝窝搭盖](studio/overlap.md)，再对照原蒙皮与修正后的结果。运行 `./studio/cli plan knee` 查看检查步骤，或用 `./studio/cli plan joint-cases knee-arc` 查阅常见误判。两条命令只返回指引，仓库未附图中的绑定工程。
 
-### 紫莲翼使 · 多视角造型复核
+### 测试角色 · 多视角造型复核
 
 角色造型需要同时考虑正面的比例、侧面的体量和背面的层次。以下视图演示如何围绕同一角色检查这些关系。
 
-![紫莲翼使全身展示，长发、垂袖和拖尾裙摆](docs/zilian-full.png)
+![测试角色全身展示，长发、垂袖和拖尾裙摆](docs/character-full.png)
 
-[查看闭唇肖像原图（2400 × 2880）](docs/zilian-portrait.png)
+[查看闭唇肖像原图（2400 × 2880）](docs/character-portrait.png)
 
 全景和上半身视图采用同一姿势。展示时关闭了翅膀、光环与背景幕布，方便观察头发、肩袖和裙摆的轮廓。下方四张图保持同一正交比例，只改变机位。点击图片可查看细节。
 
 | 正面 · 0° | 斜前 · 36° |
 |:---:|:---:|
-| [![正面，发冠与领口](docs/zilian-front.png)](docs/zilian-front.png) | [![斜前，鬓发与肩线](docs/zilian-angle.png)](docs/zilian-angle.png) |
+| [![正面，发冠与领口](docs/character-front.png)](docs/character-front.png) | [![斜前，鬓发与肩线](docs/character-angle.png)](docs/character-angle.png) |
 
 | 侧面 · 90° | 背面 · 180° |
 |:---:|:---:|
-| [![侧面，面部轮廓与发量](docs/zilian-side.png)](docs/zilian-side.png) | [![背面，长发分束](docs/zilian-back.png)](docs/zilian-back.png) |
+| [![侧面，面部轮廓与发量](docs/character-side.png)](docs/character-side.png) | [![背面，长发分束](docs/character-back.png)](docs/character-back.png) |
 
 从正面看发冠与领口的对齐，转到斜前和侧面检查鬓发是否遮住脸部轮廓，再从背面看发束的层次。仓库只提供展示图，不包含角色模型、绑定、贴图或训练数据。
 
@@ -201,4 +201,4 @@ flowchart TD
 
 ## 许可
 
-自有代码、文档与随附的通用样例采用 [MITNC-1.0](LICENSE)，含特定主体使用及再分发限制。膝关节对照图、紫莲翼使的角色设计与展示图不在该工具许可范围内。第三方组件保留各自许可。
+自有代码、文档与随附的通用样例采用 [MITNC-1.0](LICENSE)，含特定主体使用及再分发限制。膝关节对照图、测试角色的设计与展示图不在该工具许可范围内。第三方组件保留各自许可。

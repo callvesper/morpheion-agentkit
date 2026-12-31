@@ -69,21 +69,21 @@ Follow the outer curve from thigh to shin, then compare how the crease behind th
 
 The toolkit can align [joint sections](studio/sections.md) at a common scale, inspect the front contour and [the fold behind the knee](studio/overlap.md) separately, and compare the original skinning with a corrective deformation. Run `./studio/cli plan knee` for the inspection workflow or `./studio/cli plan joint-cases knee-arc` for common pitfalls. Both commands return guidance. The pictured rig is not included.
 
-### Character study · Zilian, the Violet Lotus
+### Test character · Multi-view review
 
-![Full view of Zilian with long hair, layered sleeves and a trailing skirt](docs/zilian-full.png)
+![Full view of the test character with long hair, layered sleeves and a trailing skirt](docs/character-full.png)
 
-[View the full-resolution portrait (2400 × 2880)](docs/zilian-portrait.png)
+[View the full-resolution portrait (2400 × 2880)](docs/character-portrait.png)
 
 The full-length and upper-body views use the same pose. The wings, halo and backdrop are hidden so the hair, sleeves and skirt read clearly against the page. The four upper-body views below use the same orthographic scale. Click any view to inspect it at full resolution.
 
 | Front · 0° | Three-quarter · 36° |
 |:---:|:---:|
-| [![Front view of the crown and neckline](docs/zilian-front.png)](docs/zilian-front.png) | [![Three-quarter view of the hair and shoulder](docs/zilian-angle.png)](docs/zilian-angle.png) |
+| [![Front view of the crown and neckline](docs/character-front.png)](docs/character-front.png) | [![Three-quarter view of the hair and shoulder](docs/character-angle.png)](docs/character-angle.png) |
 
 | Profile · 90° | Back · 180° |
 |:---:|:---:|
-| [![Profile showing the face and hair volume](docs/zilian-side.png)](docs/zilian-side.png) | [![Back view of the layered hair](docs/zilian-back.png)](docs/zilian-back.png) |
+| [![Profile showing the face and hair volume](docs/character-side.png)](docs/character-side.png) | [![Back view of the layered hair](docs/character-back.png)](docs/character-back.png) |
 
 Use the front view to check the alignment of the crown and neckline. Turn to the three-quarter and profile views to see where the hair overlaps the cheek. The back view shows how the locks separate. Only the renders are included. The character model, rig, textures and training data remain outside this repository.
 
@@ -199,4 +199,4 @@ Auxiliary models will initially provide recommendations. We plan to compare the 
 
 ## License
 
-The project's code, documentation and generic examples use [MITNC-1.0](LICENSE), which includes restrictions on use and redistribution by certain parties. The toolkit license excludes the knee comparison image and Zilian's character design and renders. Third-party components retain their own licenses.
+The project's code, documentation and generic examples use [MITNC-1.0](LICENSE), which includes restrictions on use and redistribution by certain parties. The toolkit license excludes the knee comparison image and the test character design and renders. Third-party components retain their own licenses.
