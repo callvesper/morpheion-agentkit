@@ -74,6 +74,45 @@
         1280,
         1193
       ]
+    },
+    "muse-front.png": {
+      "pixel_provenance": "FITTED",
+      "source": "Muse static bust, evaluated in Blender 4.5.16 and rasterized with views --quick, approximate solid colors",
+      "angles": [
+        0,
+        0
+      ],
+      "sha256": "e74b05c9f88bb901bc694a2282ff95e62d05b7b08f341af0bb68c95f6f63c2fe",
+      "size": [
+        640,
+        800
+      ]
+    },
+    "muse-angle.png": {
+      "pixel_provenance": "FITTED",
+      "source": "Muse static bust, evaluated in Blender 4.5.16 and rasterized with views --quick, approximate solid colors",
+      "angles": [
+        -40,
+        0
+      ],
+      "sha256": "9cd6179d5a58dcdb3303d0632319df6c3fa4178d39933955ef89f46fcf529f7e",
+      "size": [
+        640,
+        800
+      ]
+    },
+    "muse-side.png": {
+      "pixel_provenance": "FITTED",
+      "source": "Muse static bust, evaluated in Blender 4.5.16 and rasterized with views --quick, approximate solid colors",
+      "angles": [
+        -90,
+        0
+      ],
+      "sha256": "d27c40334edb2794cfbd2eb140999cc2e626fd7fbdfca4f6cbdddc1479f3d3c8",
+      "size": [
+        640,
+        800
+      ]
     }
   }
 }

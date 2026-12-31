@@ -89,6 +89,18 @@ The full-length and upper-body views use the same pose. The wings, halo and back
 
 Use the front view to check the alignment of the crown and neckline. Turn to the three-quarter and profile views to see where the hair overlaps the cheek. The back view shows how the locks separate. Only the renders are included. The character model, rig, textures and training data remain outside this repository.
 
+### Muse · Four iterations in about six minutes
+
+Using CPU rendering on a four-core VM, Muse went from a first head shape to a static bust with pointed ears, a laurel crown and a lily. The first head was nearly twice as tall as it was wide. Muse adjusted the cross sections from 247 × 126 mm to 207 × 138 mm (height × width), shortened the ears, raised the fringe and moved the lily outward to reveal the petals.
+
+| Front | Three-quarter | Profile |
+|:---:|:---:|:---:|
+| [![Muse from the front](docs/muse-front.png)](docs/muse-front.png) | [![Muse at an angle](docs/muse-angle.png)](docs/muse-angle.png) | [![Muse in profile](docs/muse-side.png)](docs/muse-side.png) |
+
+When the container blocked C++ compilation, Muse used `loft` to shape the head, neck, shoulders, hair and ears. After checking the parts with `export --verify`, Muse wrote a Blender Python script to build the facial features and ornaments, assign materials and assemble the bust. The saved scene contains **48 meshes and 98,240 triangles**.
+
+The six-minute estimate covers four modeling iterations in Muse’s log. It excludes installation, practice with the sample and final verification. We generated the views above later from the delivered scene using [CPU previews](studio/fast_preview.md). This static blockout has no mouth interior, facial rig or animation.
+
 ### Three parametric examples you can run
 
 ![Three included examples, left to right: a teal knob, a cuff with two sliding rings and a violet pendant](docs/showcase.png)
@@ -186,7 +198,7 @@ Use ASCII keys in all new recipes and reports. The [knob example](studio/samples
 
 ## Roadmap
 
-**So far, the project team has run the end-to-end agent modeling workflow successfully only with GPT-6.3 Astra.** Codex and DSH Web provide access to the tools. We still need to verify how well other models can independently build, edit and review geometry through those integrations.
+**GPT-6.3 Astra remains the only model the team has verified across the full agent modeling workflow.** Muse demonstrated lofting, per-part export and scripted assembly. Independent surface refinement and motion review still need testing with other models.
 
 ### 1. Make reliable modeling less dependent on the agent
 
