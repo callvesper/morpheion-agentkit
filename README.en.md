@@ -6,6 +6,24 @@ Build 3D models locally from cross sections or parametric functions, then check 
 
 ![Three included examples, left to right: a teal knob, a cuff with two sliding rings and a violet pendant](docs/showcase.png)
 
+## Where are the Blender add-ons?
+
+Both add-on ZIPs are built in **`studio/plugins/`** under the repository root. Git tracks the source files only, so this directory may be missing in a fresh clone. If you already have the standalone toolkit, extract it and look in its `plugins/` folder for both ZIPs.
+
+| Add-on | Source directory | Installer after building from source |
+|---|---|---|
+| Main modeling tools | [`studio/morpheion_agentkit/`](studio/morpheion_agentkit/) | `studio/plugins/morpheion-agentkit.zip` |
+| Figure guide (can be installed independently) | [`studio/figure/figure_guide/`](studio/figure/figure_guide/) | `studio/plugins/figure_guide.zip` |
+
+**Build from source**　Use Python 3.11 or later from the repository root. The first command builds the main add-on and the second builds the figure guide. Run either or both. On Windows, use `python` in place of `python3` if needed.
+
+```bash
+python3 -B studio/plugin_build.py
+python3 -B studio/figure/build.py
+```
+
+**Install in Blender 4.5**　Open **Edit → Preferences → Add-ons** and choose **Install from Disk** from the top-right menu. Select an add-on ZIP from the table above without extracting it. Check that the add-on is enabled, then press `N` in the 3D Viewport and open the **造型台** tab. Install each ZIP separately if you want both.
+
 ## Three examples you can run
 
 | Example and source | What to try | Measured in Blender 4.5.16 |
@@ -71,7 +89,7 @@ Use the front view to check the alignment of the crown and neckline. Turn to the
 ## Installation and builds
 
 - The [modeling manual](studio/README.md) and [tool roadmap](studio/roadmap.md) describe commands, dependencies and test coverage in Chinese.
-- Run `python3 -B studio/release.py` to build the standalone toolkit. Install the add-ons from `studio/plugins/` in Blender.
+- Run `python3 -B studio/release.py` to build the standalone toolkit with both Blender add-ons at `studio/release/morpheion-agentkit-0.0.1.zip`.
 - The [local Codex plugin](codex-morpheion-agentkit/README.md) and [DSH Web preset](dsh-morpheion-agentkit/README.md) require Node.js 22+ and npm. Run `python3 -B codex-morpheion-agentkit/build.py` to build both packages.
 - The [modeling skill](.agents/skills/morpheion-agentkit-modeling/SKILL.md) guides diagnosis and verification. The tools run with your local user permissions. Use only trusted projects and inputs.
 

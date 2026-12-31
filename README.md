@@ -6,6 +6,24 @@
 
 ![三个自带样件，从左到右为青釉旋钮、双环手镯和紫釉吊坠](docs/showcase.png)
 
+## Blender 插件在哪里？
+
+两个插件的安装包都生成在仓库根目录下的 **`studio/plugins/`**。GitHub 仓库只跟踪源码，刚克隆时看不到这个目录是正常的。已有独立工具包的用户可以解压工具包，直接在里面的 `plugins/` 目录找到这两个 ZIP。
+
+| 插件 | 源码目录 | 从源码构建后的安装包 |
+|---|---|---|
+| 造型台主插件 | [`studio/morpheion_agentkit/`](studio/morpheion_agentkit/) | `studio/plugins/morpheion-agentkit.zip` |
+| 人体结构建议（可独立安装） | [`studio/figure/figure_guide/`](studio/figure/figure_guide/) | `studio/plugins/figure_guide.zip` |
+
+**从源码构建**　用 Python 3.11 或更高版本，在仓库根目录按需运行。第一条命令生成主插件，第二条生成人体结构建议插件。Windows 上可将 `python3` 换成 `python`。
+
+```bash
+python3 -B studio/plugin_build.py
+python3 -B studio/figure/build.py
+```
+
+**安装到 Blender 4.5**　打开「编辑 → 偏好设置 → 插件」，在右上角菜单选择「从磁盘安装」。直接选择上表中的插件 ZIP，无需解压。确认插件已启用后，在 3D 视图按 `N`，打开「造型台」标签页。若要使用两个插件，请分别安装。
+
 ## 三个可以复现的样件
 
 | 样件与源码 | 可以试什么 | Blender 4.5.16 实测 |
@@ -71,7 +89,7 @@
 ## 安装与构建
 
 - [建模与测量手册](studio/README.md)和[工具导航](studio/roadmap.md)介绍命令、依赖和验证范围。
-- 运行 `python3 -B studio/release.py` 构建独立工具包。Blender 插件生成在 `studio/plugins/`，可从磁盘安装。
+- 运行 `python3 -B studio/release.py` 构建包含两个 Blender 插件的独立工具包 `studio/release/morpheion-agentkit-0.0.1.zip`。
 - [Codex 本地插件](codex-morpheion-agentkit/README.md)和 [DSH Web 预设](dsh-morpheion-agentkit/README.md)需要 Node.js 22+ 与 npm。运行 `python3 -B codex-morpheion-agentkit/build.py` 可构建两种发行包。
 - [项目技能](.agents/skills/morpheion-agentkit-modeling/SKILL.md)提供建模诊断和复验步骤。插件和命令行以当前用户权限运行，只处理可信项目和输入。
 
