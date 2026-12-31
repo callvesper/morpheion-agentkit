@@ -26,9 +26,6 @@ def guide():
 
 
 def file_run(args, *, family="interpose"):
-    from plugin_build import verified
-
-    verified()
     source = Path(args[1]).absolute()
     path = Path(args[2]).absolute()
     check(

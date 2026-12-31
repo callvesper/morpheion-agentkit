@@ -12,7 +12,7 @@ from storage import sha
 def verify(folder):
     from figure_cli import command
     from figure_test import rejects, files
-    from plugin_build import ARCHIVE, verified
+    from addon_reference import archive, verified
 
     source = folder / "input"
     command(["局部保护", "--示例", str(source)], False)
@@ -127,7 +127,7 @@ def verify(folder):
             "-P",
             str(Path(__file__).with_name("local_blender_test.py")),
             "--",
-            str(ARCHIVE),
+            str(archive()),
             str(source),
         ],
         text=True,

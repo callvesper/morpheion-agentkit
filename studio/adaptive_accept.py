@@ -40,12 +40,12 @@ def run(verbose=False, quiet=False):
     from morpheion_agentkit.core import check
     from morpheion_agentkit.loft import build
     from loft_payload import publish, read
-    from plugin_build import build as package
+    from addon_reference import verified
     from region_cli import evaluate
     from session_client import study
     from storage import digest
 
-    package()
+    verified()
     meta = {}
     rows = []
 

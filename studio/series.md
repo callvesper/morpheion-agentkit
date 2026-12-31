@@ -21,7 +21,7 @@
 
 ## 在 Blender 里动手
 
-安装 `plugins/morpheion-agentkit.zip`，在物体模式选中无修改器网格。按 N 展开侧栏，切到「连雕」，调整半径后点「开始连雕」。操作在临时求值面上进行，网格和原有选择保持不变。
+安装 [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip)，在物体模式选中无修改器网格。按 N 展开侧栏，切到「连雕」，调整半径后点「开始连雕」。操作在临时求值面上进行，网格和原有选择保持不变。
 
 | 操作 | 结果 |
 |---|---|

@@ -6,23 +6,15 @@ Build 3D models locally from cross sections or parametric functions, then check 
 
 ![Three included examples, left to right: a teal knob, a cuff with two sliding rings and a violet pendant](docs/showcase.png)
 
-## Where are the Blender add-ons?
+## Blender add-ons
 
-Both add-on ZIPs are built in **`studio/plugins/`** under the repository root. Git tracks the source files only, so this directory may be missing in a fresh clone. If you already have the standalone toolkit, extract it and look in its `plugins/` folder for both ZIPs.
+The CLI works independently. Both optional sidebar add-ons are developed, built and released separately in [morpheion-blender-addon](https://github.com/callvesper/morpheion-blender-addon) under GPL-3.0-or-later. Neither this repository nor its distributions include the Blender add-ons.
 
-| Add-on | Source directory | Installer after building from source |
-|---|---|---|
-| Main modeling tools | [`studio/morpheion_agentkit/`](studio/morpheion_agentkit/) | `studio/plugins/morpheion-agentkit.zip` |
-| Figure guide (can be installed independently) | [`studio/figure/figure_guide/`](studio/figure/figure_guide/) | `studio/plugins/figure_guide.zip` |
+[Release 4.5-0.0.1](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) · [Main modeling add-on ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip) · [Figure guide ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/figure-guide-4.5-0.0.1.zip)
 
-**Build from source**　Use Python 3.11 or later from the repository root. The first command builds the main add-on and the second builds the figure guide. Run either or both. On Windows, use `python` in place of `python3` if needed.
+The first number identifies Blender and the second identifies the add-on. In Blender 4.5, open **Edit → Preferences → Add-ons → Install from Disk**, select the desired ZIP without extracting it and enable the add-on. Press N in the 3D Viewport to open the sidebar.
 
-```bash
-python3 -B studio/plugin_build.py
-python3 -B studio/figure/build.py
-```
-
-**Install in Blender 4.5**　Open **Edit → Preferences → Add-ons** and choose **Install from Disk** from the top-right menu. Select an add-on ZIP from the table above without extracting it. Check that the add-on is enabled, then press `N` in the 3D Viewport and open the **造型台** tab. Install each ZIP separately if you want both.
+`./studio/cli plugins` prints download and integration instructions. For sidebar integration tests, set `MORPHEION_AGENTKIT_ADDON` to the absolute path of the main add-on ZIP above and run `./studio/cli verify init`. If a worker is running, first use `./studio/cli stop` so the next worker inherits the setting. Project exports that replay sidebar actions also require this ZIP.
 
 ## Three examples you can run
 
@@ -89,7 +81,7 @@ Use the front view to check the alignment of the crown and neckline. Turn to the
 ## Installation and builds
 
 - The [modeling manual](studio/README.md) and [tool roadmap](studio/roadmap.md) describe commands, dependencies and test coverage in Chinese.
-- Run `python3 -B studio/release.py` to build the standalone toolkit with both Blender add-ons at `studio/release/morpheion-agentkit-0.0.1.zip`.
+- Run `python3 -B studio/release.py` to build the standalone toolkit at `studio/release/morpheion-agentkit-0.0.1.zip`.
 - The [local Codex plugin](codex-morpheion-agentkit/README.md) and [DSH Web preset](dsh-morpheion-agentkit/README.md) require Node.js 22+ and npm. Run `python3 -B codex-morpheion-agentkit/build.py` to build both packages.
 - The [modeling skill](.agents/skills/morpheion-agentkit-modeling/SKILL.md) guides diagnosis and verification. The tools run with your local user permissions. Use only trusted projects and inputs.
 

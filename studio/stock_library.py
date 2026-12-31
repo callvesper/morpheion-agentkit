@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from morpheion_agentkit.core import check
 from morpheion_agentkit.stock import decode, flip, pack, unpack_library, uv_of
-from plugin_build import verified
+from addon_reference import verified
 from storage import CACHE, ROOT, atomic, canonical, digest, sha
 
 

@@ -1,4 +1,4 @@
-"""Read a single, explicit .blend with auto-execution off, and test its installed plug-in."""
+"""Read a single, explicit .blend with auto-execution off, and read the requested mesh directly."""
 
 import json
 import sys
@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from morpheion_agentkit.core import check
 from paint_study import module
-from plugin_test import installed
+import morpheion_agentkit as kit
 from storage import atomic
 
 
@@ -25,12 +25,11 @@ def main():
     )
     args = json.loads(plan.read_bytes())
     c = bpy.context
-    with installed() as kit:
-        pc = module(kit, "pick_scene")
-        before = (c.scene, c.active_object, list(c.selected_objects))
-        data = pc.read(c, args["清单"], args["实拍"])
-        check(before == (c.scene, c.active_object, list(c.selected_objects)), "场景或选择发生变化")
-        atomic(out, data)
+    pc = module(kit, "pick_scene")
+    before = (c.scene, c.active_object, list(c.selected_objects))
+    data = pc.read(c, args["清单"], args["实拍"])
+    check(before == (c.scene, c.active_object, list(c.selected_objects)), "场景或选择发生变化")
+    atomic(out, data)
 
 
 if __name__ == "__main__":

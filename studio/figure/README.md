@@ -2,7 +2,7 @@
 
 [胯部曲面与随动](hip.md) 支持单独导入胯部预制。胯部操作使用 `./studio/cli hip`，复验使用 `./studio/cli verify hip`。
 
-从 Blender 4.5 的偏好设置选「从磁盘安装」，打开 [figure_guide.zip](../plugins/figure_guide.zip)。在 3D 视图侧栏「造型台 → 人体结构建议」选风格、性别、类型、部位、已知尺寸和单位。导入会替换当前场景的建议库，保存场景后保留，可导出或恢复内置库。独立安装，不需要主插件，不会搜索角色或写网格。
+从 Blender 4.5 的偏好设置选「从磁盘安装」，打开 [人体结构建议 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/figure-guide-4.5-0.0.1.zip)。在 3D 视图侧栏「造型台 → 人体结构建议」选风格、性别、类型、部位、已知尺寸和单位。导入会替换当前场景的建议库，保存场景后保留，可导出或恢复内置库。独立安装，不需要主插件，不会搜索角色或写网格。
 
 ## Agent 入口
 
@@ -205,13 +205,10 @@ studio/cli figure query --style anime --sex female --type general --region face 
 ## 验证
 
 ```bash
-j=studio/figure
-python3 "$j/check.py" && python3 "$j/build.py"
-t=$(mktemp -d)
-BLENDER_USER_CONFIG="$t/config" BLENDER_USER_SCRIPTS="$t/scripts" blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$j/install_test.py"
+python3 -B studio/figure/check.py
 ```
 
-回装测试包含一次故意导入空对象，预期报顶层字段错误且保留现有库。
+侧栏安装与回装测试见[Blender 插件仓库](https://github.com/callvesper/morpheion-blender-addon)。
 
 ## 1.1 桥面预制
 

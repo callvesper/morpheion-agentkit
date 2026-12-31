@@ -116,10 +116,10 @@ def run(verbose=False, quiet=False):
     check(rc == 2 and missed["现状"]["观测"]["状态"] == "目标缺测", "缺测误判")
     for row in (report, reuse, rejected, vis, missed):
         check(row["进程"] == report["进程"] and row["已开档"] == 0 and row["回位"], "进程切换或场景污染")
-    from plugin_build import build
+    from addon_reference import verified
     from session_client import study
 
-    build()
+    verified()
     panel, meta = study(dict(基准=source, 控制=program), "安装包动作", quiet)
     check(panel["回位"] and meta["进程"] == report["进程"], "动作面板后台发生变化")
     pairs, leaks = verify_pairs(quiet)

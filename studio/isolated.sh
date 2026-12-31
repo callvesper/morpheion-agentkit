@@ -3,6 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")" && pwd -P)"
 cd "$root"
+python3 -B -c "from addon_reference import verified; verified()"
 binary="$(python3 -B runtime_paths.py --blender-path)"
 test -x "$binary"
 if ! ./cli status | python3 -c "import json,sys;sys.exit(int(json.load(sys.stdin)['后台'] is not None))"; then
@@ -15,6 +16,7 @@ python3 -B release.py
 unzip -qq release/morpheion-agentkit-0.0.1.zip -d "$tmp"
 mkdir "$tmp/release"
 bwrap --die-with-parent --unshare-net --unshare-pid --unshare-ipc --clearenv \
+    --ro-bind "$MORPHEION_AGENTKIT_ADDON" /addon.zip --setenv MORPHEION_AGENTKIT_ADDON /addon.zip \
     --ro-bind /usr /usr --ro-bind /etc /etc --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
     --ro-bind "$(dirname "$binary")" /runtime --dev /dev --proc /proc --tmpfs /tmp --tmpfs /home \
     --bind "$tmp" /work --ro-bind "$root/release/morpheion-agentkit-0.0.1.zip" /work/release/morpheion-agentkit-0.0.1.zip \
@@ -545,7 +547,7 @@ assert gauge["贴合档数"]==5 and abs(gauge["静止体积mm3"]-8.)<1.e-5
 assert all(gauge[k] for k in ("区外不变","未跟随拒收","已取回原件","几何不变","剖面不同","回位","骨架随面量体"))
 print(json.dumps(gauge,ensure_ascii=False))
 rig=report("rig56")
-assert rig["试片包"]["文件数"]==11 and hashlib.sha256(pathlib.Path(rig["试片包"]["文件"]).read_bytes()).hexdigest()==rig["试片包"]["sha256"]
+assert rig["试片包"]["文件数"]==14 and hashlib.sha256(pathlib.Path(rig["试片包"]["文件"]).read_bytes()).hexdigest()==rig["试片包"]["sha256"]
 assert rig["中途拒收"]==[3,7] and rig["冷开"]["时间轴"]["回读帧数"]==19
 assert all(rig[k] for k in ("原始不变","随骨未误带","错误视窗拒收","回位"))
 print(json.dumps(rig,ensure_ascii=False))
@@ -554,7 +556,7 @@ for name in ('rig56','gauge55','skin54','surface53','stations','retain','pursue'
     assert obj['进程']==pid and obj['已开档']==0, name
 arm=report('arm')
 assert arm['回位'] and pathlib.Path(arm['样件']).is_file()
-zipfile=pathlib.Path('plugins/morpheion-agentkit.zip')
+zipfile=pathlib.Path('/addon.zip')
 print(json.dumps(dict(启动=args,用户目录空=True,初始档案数=0,样件回读=True,入口拒收=3,状态=state,
   安装包SHA256=hashlib.sha256(zipfile.read_bytes()).hexdigest(),面检=report('repair'),批量=report('batch'),动作=report('pose'),连雕=s,精修=pr),ensure_ascii=False))
 PY
@@ -568,7 +570,7 @@ PY
     # Only the four explicit, freshly exported specimens are opened by these processes.
     unzip -qq release/review-check.zip -d /tmp/example
     (cd /tmp/example && sha256sum -c SHA256SUMS)
-    cmp /tmp/example/morpheion-agentkit.zip plugins/morpheion-agentkit.zip
+    test -z "$(find /tmp/example -name '*.zip' -print -quit)"
     for name in editable mesh-detail mesh-guard mid; do
         "$BLENDER" --factory-startup -b -Y "/tmp/example/$name.blend" -t 4 --python-exit-code 1 -P /work/review_cold.py
     done

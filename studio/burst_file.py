@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from burst_archive import Record
 from morpheion_agentkit.core import check
 from paint_study import module
-from plugin_test import installed
+import morpheion_agentkit as kit
 from storage import atomic, digest, sha
 
 
@@ -34,7 +34,6 @@ def main():
         if i == 1 or i % 10 == 0 or i == rec.meta["条件"]["取景数"]:
             print("CAPTURE", i, sum(sample["时刻"]), rec.added, flush=True)
 
-    with installed() as kit:
         api = module(kit, "burst_scene")
         result = api.run(c, args["清单"], args["来源"], rec.start, take, limit=args["限张"])
     check(sha(src) == args["来源"], "操作中来源被改")

@@ -20,7 +20,7 @@ def project(d, raw, report, follow, focus):
 
 def export(doc, control, raw, rows, focus=None, transfer=None, timeline=None, rulers=None, audit=None):
     from session_client import locked
-    from plugin_build import verified
+    from addon_reference import verified
 
     verified()
     data = dict(

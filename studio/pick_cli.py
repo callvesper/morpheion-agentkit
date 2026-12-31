@@ -68,9 +68,6 @@ def image_proof(file, source):
 
 
 def native(model, doc, image=None):
-    from plugin_build import verified
-
-    verified()
     src = Path(model).absolute()
     check(src.is_file() and src.suffix.lower() == ".blend" and not src.is_symlink(), "请提供摄影工程")
     key = sha(src)

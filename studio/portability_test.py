@@ -67,6 +67,7 @@ class Portable(unittest.TestCase):
         self.assertEqual(resumed["统计"]["reused"],r["统计"]["fresh"])
         self.assertEqual(resumed["统计"]["fresh"],0)
 
+    @unittest.skipUnless(os.environ.get("MORPHEION_AGENTKIT_ADDON"), "optional Blender sidebar integration")
     def test_install(self):
         r=self.cli("verify","init")
         self.assertTrue(r["卸载复装"])

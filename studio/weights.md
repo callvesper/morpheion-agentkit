@@ -7,7 +7,7 @@
 ```bash
 ./cli test mesh
 ./cli test weights
-./cli plugins
+./cli plugins  # 查看独立插件下载与联测指引
 ./cli mesh --example local-loop --verbose
 ./cli verify weights --project
 ./cli weights --example --follow --project --verbose

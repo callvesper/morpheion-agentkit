@@ -38,7 +38,7 @@ GROUPS = {
     """),
 }
 COMMANDS = {k: v for group in GROUPS.values() for k, v in group.items()}
-SESSION = pairs("start:开始 status:状态 refresh:刷新工具 stop:结束 plugins:插件打包")
+SESSION = pairs("start:开始 status:状态 refresh:刷新工具 stop:结束 plugins:插件指引")
 TESTS = {
     **COMMANDS,
     **pairs("surface:曲面 peak:追峰 faces:面检 head:头坯 polish:精修 batch:批量 shape:量形"),

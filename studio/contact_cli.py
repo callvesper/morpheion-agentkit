@@ -35,9 +35,6 @@ def guide():
 
 
 def run_file(op, model, plan, moment=None, **options):
-    from plugin_build import verified
-
-    verified()
     model = Path(model).absolute()
     plan = Path(plan).absolute()
     check(

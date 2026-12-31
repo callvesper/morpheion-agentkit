@@ -13,9 +13,9 @@ def verify(desktop):
 
         return run(review=("导航", {}, ["起稿", "角色", "量体", "碰撞", "保护", "衣装"]))
     from morpheion_agentkit.core import check
-    from plugin_build import build
+    from addon_reference import verified
 
-    build()
+    verified()
     proc = subprocess.run(
         [
             os.environ["BLENDER"],

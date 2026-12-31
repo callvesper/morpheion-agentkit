@@ -35,7 +35,7 @@
 
 ## Blender 侧栏
 
-安装本机生成的 `plugins/morpheion-agentkit.zip`，在三维视图按 N。页签顶部切换工具，关联按钮跨标签跳转。页选择存于窗口管理器，不写入几何或项目进度。多个视图共用选择。切页不会自动取消正在运行的操作。
+安装 [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip)，在三维视图按 N。页签顶部切换工具，关联按钮跨标签跳转。页选择存于窗口管理器，不写入几何或项目进度。多个视图共用选择。切页不会自动取消正在运行的操作。
 
 | 标签 | 页 |
 |---|---|

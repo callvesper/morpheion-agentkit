@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 from morpheion_agentkit.core import check
-from plugin_build import verified
+from addon_reference import verified
 from storage import CACHE, ROOT, canonical, digest, sha
 
 

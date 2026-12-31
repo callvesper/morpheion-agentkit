@@ -128,11 +128,11 @@ def verify(quiet=True, wide=False):
     from topology_cli import command
     from series_cli import command as stroke
     from pose_accept import paired_example
-    from plugin_build import build
+    from addon_reference import verified
     from session_client import study
     from morpheion_agentkit.pose import plan
 
-    build()
+    verified()
     panel, meta = study(grid(), "安装包布线", quiet)
     check(panel["顶点组一致"] and panel["过期拦截"] and panel["原件未变"], "安装包复验失败")
 

@@ -1,5 +1,7 @@
 # morpheion-agentkit 0.0.1 · 造型台 · 通用建模
 
+可选的 Blender 侧栏由[Blender 插件仓库](https://github.com/callvesper/morpheion-blender-addon)独立维护，采用 GPL-3.0-or-later。请从 [Releases](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) 下载。联测时将 `MORPHEION_AGENTKIT_ADDON` 设为主插件 ZIP 的绝对路径。
+
 [主线与验收范围](roadmap.md) · [工作台与复验](INTEGRATION.md) · [旋钮配方](samples/knob.json) · [角色起稿](#从头开始做角色)
 
 先用 `./cli help --index` 找工具。按症状查 `./cli plan "袖口穿手，皮肤有黑线"`，分别核对「待查」和「未识别子句」。从「实模入口」换入自己的数据。详见[分流、复查和六个侧栏标签](discovery.md)。
@@ -29,7 +31,7 @@
 
 ## 使用许可
 
-造型台及两个插件采用 [MITNC-1.0](LICENSE)（MIT + No Claude，`LicenseRef-MITNC-1.0`）。[上游固定版本](https://github.com/the-shop/mitnc/blob/v1.0/LICENSE)第 2 条排除 Anthropic 及条款列明的相关方。其他用户可按许可商用、修改和再分发，须保留版权声明和完整许可，并遵守转交限制。
+本工具包采用 [MITNC-1.0](LICENSE)（MIT + No Claude，`LicenseRef-MITNC-1.0`）。[上游固定版本](https://github.com/the-shop/mitnc/blob/v1.0/LICENSE)第 2 条排除 Anthropic 及条款列明的相关方。其他用户可按许可商用、修改和再分发，须保留版权声明和完整许可，并遵守转交限制。
 
 本许可仅覆盖本工具自有代码、文档及随附示例。第三方材料保留各自许可。角色工程、模型和原画不在授权范围内。
 
@@ -73,7 +75,7 @@ Windows 原生使用 `cli.cmd`，请读 [Windows 运行与验证](windows.md)。
 ```bash
 ./cli help geometry
 ./cli plan section-fit
-./cli plugins
+./cli plugins  # 查看独立插件下载与联测指引
 ./cli help hip
 ./cli verify hip
 ./cli help protect
@@ -172,11 +174,11 @@ Windows 原生使用 `cli.cmd`，请读 [Windows 运行与验证](windows.md)。
 ./cli status
 ```
 
-Blender 从磁盘安装 `plugins/morpheion-agentkit.zip`，在三维视图侧栏打开「造型台」。一次工作复用一个独立后台。普通代码更新后运行 `./cli refresh`。会话或通信代码变化时结束本轮再启。收尾运行 `./cli stop`，它只向本安装的独立后台发结束请求。常规使用无须先开 Blender 窗口。
+Blender 从磁盘安装 [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip)，在三维视图侧栏打开「造型台」。一次工作复用一个独立后台。普通代码更新后运行 `./cli refresh`。会话或通信代码变化时结束本轮再启。收尾运行 `./cli stop`，它只向本安装的独立后台发结束请求。常规使用无须先开 Blender 窗口。
 
 ## 迁移复查
 
-[可调试片包](release/review-check.zip) 含插件、4 份独立工程与 12 份定位文件。也可运行 `./cli verify compare --sample` 重新生成。
+[可调试片包](release/review-check.zip) 含 4 份独立工程与 12 份定位文件。也可运行 `./cli verify compare --sample` 重新生成。
 
 [5.10.5 轮廓边](camera.md#5105-轮廓边) 对照截面端点、网格开边和投影转向边。支持逐行复查同屏遮挡，`./cli verify rim --desktop` 可实点摄影侧栏。
 

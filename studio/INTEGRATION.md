@@ -1,5 +1,7 @@
 # 造型台整合与复验
 
+可选的 Blender 侧栏由[Blender 插件仓库](https://github.com/callvesper/morpheion-blender-addon)独立维护，采用 GPL-3.0-or-later。请从 [Releases](https://github.com/callvesper/morpheion-blender-addon/releases/tag/4.5-0.0.1) 下载。联测时将 `MORPHEION_AGENTKIT_ADDON` 设为主插件 ZIP 的绝对路径。
+
 从仓库根运行 `./studio/cli help`。下文命令在 `studio` 内执行。目录、可执行文件、命令、选项与随包样例均用 ASCII。中文说明、控制名、角色自有路径和 JSON 数据字段保留原意。已有 JSON 不做批量字符串替换。
 
 [工具索引与侧栏](discovery.md)覆盖各工作台命令、常用子命令和对应复查。用 `./cli help --index` 取短目录，`./cli help --index 减面` 查具体输入。单项帮助的大型配方用 `--verbose` 展开。文字规划中的实模模板和试片分列。
@@ -17,7 +19,7 @@
 | anatomy | 测量与比例参考 | `./cli figure list` |
 | engineering | 起稿、工程、材料与取证 | `./cli help engineering` |
 
-`./cli help --verbose` 给出命令、示例步骤、验证目录。各步骤的内置试片互相独立。处理自己的模型时应提供同一组实测输入。人体建议可单独用 `./figure/cli` 和 `plugins/figure_guide.zip`，建模插件为 `plugins/morpheion-agentkit.zip`。两者均不查找角色。
+`./cli help --verbose` 给出命令、示例步骤、验证目录。各步骤的内置试片互相独立。处理自己的模型时应提供同一组实测输入。人体建议可单独用 `./figure/cli` 和 [人体结构建议 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/figure-guide-4.5-0.0.1.zip)，建模插件为 [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip)。两者均不查找角色。
 
 关节动作先用 `./cli plan joint` 与 `./cli plan joint-cases` 查对应结构，再用 [分区验收](overlap.md) 读取同姿轨迹。用 `./cli verify overlap` 复验正例和弯管、塌陷、过平三个反例。
 
@@ -40,7 +42,7 @@
 在可写空目录保存报告，以下示例使用本安装缓存。比较四组方案时，求值数据与方案按同一姿势顺序关联，选中后复用该方案读数。导出仍须冷开检查。
 
 ```sh
-./cli plugins
+./cli plugins  # 查看独立插件下载与联测指引
 ./cli weights --compare --example --quiet > run.json
 ./cli weights --compare --report run.json --quiet > replay.json
 cmp run.json replay.json

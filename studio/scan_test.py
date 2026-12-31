@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from morpheion_agentkit.body_scan import mesh_reader, analyze, chain, compare, component, side
 from scan_cli import sample
-from plugin_build import verified, ARCHIVE
+from addon_reference import verified, archive
 
 
 def run():
@@ -65,7 +65,7 @@ def run():
             "-P",
             str(Path(__file__).with_name("scan_blender_test.py")),
             "--",
-            str(ARCHIVE),
+            str(archive()),
             str(d),
         ]
         p = subprocess.run(cmd, env=env, text=True, capture_output=True)

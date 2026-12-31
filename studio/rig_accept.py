@@ -11,10 +11,10 @@ from rig_test import automatic_example, joint_proposal, proposal, surface_exampl
 
 
 def verify(quiet=True, export=False, desktop=False):
-    from plugin_build import build
+    from addon_reference import verified
 
     if export or desktop:
-        build()
+        verified()
     doc, ctrl, raw = example()
     input_stamp = stamp([doc, ctrl, raw])
     rulers = dict(
@@ -185,10 +185,8 @@ def specimen(doc, ctrl, raw, spec, rulers, record, collision, mixed, targets):
     from pathlib import Path
 
     from morpheion_agentkit.routes import canonical
-    from plugin_build import ARCHIVE, verified
     from storage import ROOT, sha
 
-    verified()
     directory = ROOT / "release"
     target = directory / "rig-check.zip"
     check(not directory.is_symlink() and not target.is_symlink(), "试片不写入链接")
@@ -198,13 +196,12 @@ def specimen(doc, ctrl, raw, spec, rulers, record, collision, mixed, targets):
     sweep, auto = automatic_example(doc, ctrl, mixed)
     files = {
         "surface.json": canonical(surface_example(doc, ctrl, mixed)).encode(),
-        "morpheion-agentkit.zip": ARCHIVE.read_bytes(),
         "rig.blend": model.read_bytes(),
         "rig.json": Path(record["工程记录"]).read_bytes(),
         "readme.txt": (
             "造型台 · 骨架复查试片\n\n"
             "在 Blender 4.5 打开rig.blend。直接播放 1 至 19 帧即可查看。\n"
-            "需要点选姿势时，安装并启用同包的 morpheion-agentkit.zip。\n"
+            "需要点选姿势时，从 callvesper/morpheion-blender-addon 的 Releases 另行安装主插件。\n"
             "物体模式选「试样 · 甲」，三维视图按 N 切到「骨架复查」。\n"
             "点「旋臂」「复合」切换姿势，点「静止」回位。\n\n"
             "把下列文件路径换为解压路径，在独立工具目录重测。\n"

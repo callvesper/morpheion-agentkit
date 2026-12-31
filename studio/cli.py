@@ -72,12 +72,9 @@ def main(argv):
 
         check(len(args) == 1, "会话命令不接收文件")
         return lifecycle(op), 0
-    if args == ["插件打包"]:
-        from plugin_build import build
-
-        from figure.build import build as guide_plugin
-
-        return dict(安装包=str(build()), 人体建议=str(guide_plugin())), 0
+    if args == ["插件指引"]:
+        from addon_reference import info
+        return info(), 0
     if args == ["帮助", "补点"]:
         from retention_cli import USAGE
 
@@ -294,10 +291,10 @@ def main(argv):
         check(r.wasSuccessful(), "面检自测失败")
         return dict(面检用例=r.testsRun), 0
     if args == ["面检复验"]:
-        from plugin_build import build
+        from addon_reference import verified
         from surface_accept import verify
 
-        build()
+        verified()
         return verify(), 0
     if args and args[0] in ("头坯自测", "头坯复验"):
         if "--侧颌" in args:

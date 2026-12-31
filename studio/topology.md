@@ -287,7 +287,7 @@ study="$(./cli motion "$high" "$ctrl" --sample --quiet)"
 
 ## Blender 侧栏
 
-安装 `plugins/morpheion-agentkit.zip`，选择没有修改器的三角或四边网格，在三维视图按 N 打开「布线」。可在编辑模式选点、边或面后切回物体模式，再点「读取」或选择「已选面」。
+安装 [造型台主插件 ZIP](https://github.com/callvesper/morpheion-blender-addon/releases/download/4.5-0.0.1/morpheion-blender-4.5-0.0.1.zip)，选择没有修改器的三角或四边网格，在三维视图按 N 打开「布线」。可在编辑模式选点、边或面后切回物体模式，再点「读取」或选择「已选面」。
 
 1. 点击「试算」。橙色为原线，青色为新线。预览绘制在临时显示层上。
 2. 「复制操作」把 JSON 数组写入剪贴板。对应的座舱输入须有同一材料点序、面序、分组和坐标。换网、改参数或移动对象后重新试算。

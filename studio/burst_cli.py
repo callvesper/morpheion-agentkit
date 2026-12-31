@@ -43,9 +43,6 @@ def guide():
 
 
 def native(model, doc, root, mode, limit=None, quiet=False):
-    from plugin_build import verified
-
-    verified()
     src = Path(model).absolute()
     check(src.is_file() and src.suffix.lower() == ".blend" and not src.is_symlink(), "请提供摄影工程")
     check(mode in ("连拍", "回装", "预检") and (mode == "预检") == (root is None), "连拍操作或目录不符")

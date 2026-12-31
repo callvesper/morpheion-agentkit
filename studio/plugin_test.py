@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import numpy as np
 from morpheion_agentkit.core import check
-from plugin_build import verified
+from addon_reference import verified
 
 @contextmanager
 def installed(*, separate=False):

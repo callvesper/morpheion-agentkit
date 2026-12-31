@@ -1,12 +1,23 @@
 """Build and verify a self-contained tools-only distribution, independent of any project."""
 
 from pathlib import Path
+import re
 import hashlib, json, os, subprocess, tempfile, zipfile
-from plugin_build import build as plugin, verified
 from runtime_paths import resolve
 
 D = Path(__file__).resolve().parent
 ARCHIVE = D / "release/morpheion-agentkit-0.0.1.zip"
+
+
+def check_member(path, data):
+    if path.endswith(".py"):
+        compile(data, path, "exec")
+    name = Path(path).name
+    if (name.endswith(("_panel.py", ".zip")) or name in {"panel.py", "plugin_build.py"}
+            or path == "figure/build.py" or (name.endswith(".py") and re.search(
+                rb"^(?:bl_info\s*=|def (?:un)?register\s*\(|class \w+\([^)]*bpy\.types\.(?:Panel|Operator)\b)",
+                data, re.MULTILINE))):
+        raise ValueError("工具包禁止内嵌 Blender 插件 " + path)
 
 
 def inputs():
@@ -38,13 +49,14 @@ def inputs():
         "figure/*.json",
         "figure/figure_guide/*.py",
         "figure/figure_guide/*.json",
-        "plugins/figure_guide.zip",
-        "plugins/morpheion-agentkit.zip",
     ):
         for item in sorted(D.glob(glob), key=lambda f: f.relative_to(D).as_posix()):
             if not item.relative_to(D).as_posix().isascii() or item.is_symlink() or not item.is_file():
                 raise ValueError("异常构建输入 " + item.name)
-            result[item.relative_to(D).as_posix()] = item.read_bytes()
+            key = item.relative_to(D).as_posix()
+            data = item.read_bytes()
+            check_member(key, data)
+            result[key] = data
     return result
 
 
@@ -68,6 +80,8 @@ def smoke(archive):
                 raise ValueError("独立包入口失败 " + str(args) + (result.stderr + result.stdout)[-1200:])
             return result.stdout
 
+        if json.loads(invoke("./cli", "plugins"))["插件仓库"] != "https://github.com/callvesper/morpheion-blender-addon":
+            raise ValueError("独立插件指引错误")
         keys = json.loads(invoke("./cli","help","--index","--verbose"))["工具"]
         source = json.loads(invoke(str(D / "cli"), "help", "--index", "--verbose"))["工具"]
         groups = json.loads(invoke("./cli", "help"))["workbenches"]
@@ -83,9 +97,6 @@ def smoke(archive):
 
 
 def verify(name=ARCHIVE):
-    from figure.build import verify as verify_guide
-    verify_guide()
-    verified()
     expected = inputs()
     with zipfile.ZipFile(name) as z:
         if z.namelist() != list(expected) or z.testzip() is not None:
@@ -106,9 +117,6 @@ def verify(name=ARCHIVE):
 
 
 def build():
-    from figure.build import build as guide_plugin
-    guide_plugin()
-    plugin()
     ARCHIVE.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ARCHIVE.parent) as folder:
         tmp = Path(folder) / ARCHIVE.name

@@ -71,13 +71,13 @@ def run(*, topology=False, review=None):
     import shutil
 
     from morpheion_agentkit.core import check
-    from plugin_build import build
+    from addon_reference import verified
     from storage import CACHE, sha, digest
 
     for name in ("xvfb-run", "xauth", "xdotool", "import"):
         check(shutil.which(name), "桌面复验缺少 " + name)
     binary = os.environ["BLENDER"]
-    build()
+    verified()
     dest = CACHE / ("desktop-" + (digest(review[0])[:10] if review else ("mesh" if topology else "batch")))
     check(not dest.is_symlink(), "拒绝证据目录链接")
     if review and review[0] in ("峰值", "原笔", "补点", "截面"):
@@ -95,6 +95,7 @@ def run(*, topology=False, review=None):
             (folder / "motion.json").write_text(json.dumps(motion_reports(), ensure_ascii=False))
         env = dict(
             PATH=os.environ["PATH"],
+            MORPHEION_AGENTKIT_ADDON=os.environ["MORPHEION_AGENTKIT_ADDON"],
             LANG="C.UTF-8",
             HOME=tmp,
             TMPDIR=tmp,
