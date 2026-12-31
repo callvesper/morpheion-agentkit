@@ -118,7 +118,7 @@ assert o.data.shape_keys.key_blocks['Variant'].value == .5
         def mismatch(folder, path, phase):
             if phase == "save":
                 (folder / "project.blend").write_bytes(b"candidate")
-            return {"uv_layers": int(phase == "save")}
+            return {"uv_layers": int(phase == "save")}, {"issues": []}
 
         with patch("standalone_export._native", side_effect=mismatch):
             with self.assertRaisesRegex(ValueError, "uv_layers"):

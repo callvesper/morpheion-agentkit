@@ -35,13 +35,45 @@
 }
 ```
 
-- 必须指定 `unit` 为 `mm`。当前视图层只有一个网格对象时自动选择。多网格请在顶层增加 `object` 并填入确切对象名。每次只验一个网格，依赖检查覆盖整个文件。
+- 必须指定 `unit` 为 `mm`。当前视图层只有一个网格对象时自动选择。从组合工程中单独检查一件时，顶层填 `object` 和确切对象名。检查多件用下文的 `objects`。依赖检查始终覆盖整个文件。
 - `dimensions` 和 `geometry` 合计至少一项。只核对明确列出的要求。未知字段、重复字段和非法限值均拒绝。
 - 物理尺寸按求值顶点乘求值对象的世界矩阵，再乘场景的 `scale_length × 1000` 换算为毫米。包含对象变换、当前形态和求值修改器。无物理单位或存在孤立顶点时，尺寸要求不予通过。
 - `width`、`depth`、`height` 分别测量世界 X、Y、Z 轴方向的包围盒跨度。目标值为正，绝对允差至少为零且小于目标值，全部按毫米计。未旋正的对象会按实际摆放方向测量。
 - 圆形区段用以 `_diameter` 结尾的名称，如 `grip_diameter`。输入不含空格的小写英文、数字和下划线。轴线为穿过全件 XY 包围盒中心的世界 Z 平行线。`z_mm` 为距网格底面的下、上界，设为同值可测单个截面。取区间内顶点以及网格三角面与两端平面的交点，计算最大半径的两倍、X 和 Y 跨度。三者与目标的最大偏差必须在预算内。报告的 `actual_mm` 为最大径向直径，`max_error_mm` 为三项最差偏差。适用于同轴圆形外包络。该检查不证明截面圆度，也不衡量最小收腰直径。区段越界或无几何数据会拦截。
 - 几何字段均为允许的最大计数。`boundary_edges` 统计单面边，`non_manifold_edges` 统计关联面数不等于 2 的边，含边界和游离边。`loose_edges` 统计无面边，`loose_vertices` 统计未进入三角面的顶点。`degenerate_triangles` 统计零面积求值三角面。`self_intersections` 使用造型台 BVH 统计不共享顶点的相交三角面配对，只在指定时运行。未检测的项目不等同于零缺陷。
 - `require_standalone` 默认为 `false`。开启后，Blender 枚举到外链库或未打包外部路径均会拦截。此项不涵盖自动执行脚本在运行时动态查找的资源。
+
+## 多对象与部件间距
+
+```bash
+./studio/cli inspect --delivery assembly.blend --list
+./studio/cli inspect --delivery --example multi > assembly-checks.json
+# 将示例中的对象、限值和单位按设计核实后运行
+./studio/cli inspect --delivery assembly.blend --spec assembly-checks.json --next > assembly-result.json
+./studio/cli report assembly-result.json --level detail --pointer /relations
+```
+
+`--list` 返回当前视图层的网格名称，最多列 4096 个，超出时标记 `inventory_truncated`。列名不算实测，不会产生 `passed`。例如，检查外壳和嵌件的间隙可用以下规格。
+
+```json
+{
+  "unit": "mm",
+  "require_standalone": true,
+  "objects": [
+    {"object": "shell", "dimensions": {"height": {"target": 34, "tolerance": 0.1}}},
+    {"object": "insert", "geometry": {"non_manifold_edges": 0}}
+  ],
+  "relations": [
+    {"a": "shell", "b": "insert", "min_gap_mm": 0.1, "max_gap_mm": 0.5, "max_intersections": 0}
+  ]
+}
+```
+
+- 每次验 1–256 个不同网格，可选最多 512 对关系。只有作为关系端点时才允许仅给对象名。单件规格与多件规格分开使用。每对至少给一项限值，交换顺序视为同一对。
+- `gap_mm` 是两个求值表面的最短距离，包含点面与边边最近点。上限可查悬空，下限可查留白。只要有一处接触，最小间距就为零，不能据此判定整条接缝贴合。完全包在内部而未触面时仍有正间距。
+- `intersections` 统计接触或相交的三角面对，包括共面、共边、顶点接触和数值舍入范围内的接触。数量受细分影响，不能直接换算为穿入深度。允许嵌接的部件应按设计选限值。
+- 在 `objects` 和 `relations` 中逐项读取 `passed` 和 `issues`。顶层失败项按数组下标从 0 编号。退化表面或计算超限返回 `RELATION_UNRESOLVED`，缺测值为 null。关系检查每个网格最多 25 万三角面，全部配对累计最多 100 万输入面、600 万包围盒对、50 万候选三角面对。大工程可拆分规格。
+- `recorded_paths` 包括追加数据记下的来源。仅有来源记录的路径记作 `weak_reference_paths`。仍需读取的外部文件计入 `external_paths`，链接库另计 `linked_libraries`。同路径同时用于真实依赖时仍会拦截独立交付。
 
 ## 判读报告
 

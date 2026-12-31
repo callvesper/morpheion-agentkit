@@ -150,6 +150,11 @@ try {
     assert.ok(shot.bindings.every(r=>!r.linked && !r.eligible))
     assert.ok(existsSync('quick-check/view-03.png'))
   }
+  const listing=await resume('morpheion_agentkit_execute',{...qa,items,argv:['inspect','--delivery','model.blend','--list']})
+  assert.equal(listing.model_results.mesh_count,1)
+  assert.equal(listing.model_results.passed,undefined)
+  assert.ok(listing.model_results.runtime_environment.cpp)
+  assert.ok(listing.bindings.every(r=>!r.linked && !r.eligible))
   const criteria=['inspect','--delivery','model.blend','--spec','spec.json','--next']
   const part=await resume('morpheion_agentkit_execute',{...qa,items,argv:criteria})
   assert.deepEqual(part.bindings.map(r=>r.eligible),[true,false,false])

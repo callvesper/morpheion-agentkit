@@ -29,6 +29,10 @@ ACTIONS = {
         2, "补测", DELIVERY,
         "核对缺项对应的对象、场景单位、表面、测量高度带或规格限值，冷开补测。缺测不能推断尺寸偏差。",
     ),
+    "delivery_relation": (
+        1, "定位", DELIVERY,
+        "部件间距或接触对数超限。按两件名称检查悬空、接触和预留间隙，同姿复测。表面相离不能排除整体内含。",
+    ),
     "delivery_dimension": (
         3, "定位", DELIVERY,
         "对照目标值与带符号偏差，核对世界坐标缩放和测量区间。直径需同时满足 X、Y 跨度和径向直径。修改副本后按原规格复测。",
@@ -387,7 +391,7 @@ class Evidence:
             # Excess selects a representative witness only within one rule and metric.
             witnesses = {}
             for row in items:
-                metric = row.fact.get("指标", key)
+                metric = (row.fact.get("object"), row.fact.get("pair_index"), row.fact.get("指标", key))
                 if metric not in witnesses or row.excess > witnesses[metric].excess:
                     witnesses[metric] = row
             facts = [x.fact for x in (items if verbose else list(witnesses.values())[:4])]

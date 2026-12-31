@@ -124,9 +124,13 @@ def command(args):
     opts = settings(angles, size, "--灰模" in flags)
     dest = destination(flags["--输出"][0] if "--输出" in flags else None)
     started = perf_counter()
+    from environment_probe import attach_environment
     current = capture(Path(args[1]))
+    environment = attach_environment({}, current[1].pop("runtime_devices"))
     prior = capture(Path(flags["--对照"][0])) if "--对照" in flags else None
+    if prior:
+        prior[1].pop("runtime_devices", None)
     reply = publish(current, prior, opts, dest)
-    reply.update(object_count=current[1]["object_count"], model_sha256=current[1]["model_sha256"],
+    reply.update(**environment, object_count=current[1]["object_count"], model_sha256=current[1]["model_sha256"],
                  cold_processes=2 if prior else 1, total_seconds=round(perf_counter() - started, 4))
     return reply, 2 if reply["clipped"] else 0

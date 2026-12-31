@@ -387,6 +387,7 @@ FIELDS = {
     "front_view": "正面",
     "full_result": "完整结果",
     "function": "函数",
+    "function_recipe_digest": "函数配方摘要",
     "function_surface": "函数面",
     "game_below_hip_100pct_gap_to_thigh": "游戏髋下100%内隙/大腿",
     "game_below_hip_100pct_leg_width_to_thigh": "游戏髋下100%单腿宽/大腿",

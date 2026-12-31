@@ -38,7 +38,7 @@ def _native(work, src, phase):
     data = json.loads(receipt.read_bytes())
     check(data["phase_name"] == phase and data["native_pid"] == proc.pid
           and data["input_sha256"] == sha(src), "工程输入或独立进程记录不匹配")
-    return data["snapshot"]
+    return data["snapshot"], data["runtime_devices"]
 
 
 def command(args):
@@ -53,14 +53,17 @@ def command(args):
     source_sha = sha(src)
     blend = src
     worker_starts = 0
+    environment = {}
     if src.suffix.lower() == ".json":
         from session_client import study
         from station import read_recipe
 
         recipe = read_recipe(str(src))
         result, meta = study(recipe, "样件", quiet=True)
+        if "runtime_environment" in meta:
+            environment["runtime_environment"] = meta["runtime_environment"]
         if result.get("提示"):
-            return dict(verified=False, error_code="EXPORT_REVIEW_REQUIRED", issues_found=result["提示"]), 2
+            return dict(**environment, verified=False, error_code="EXPORT_REVIEW_REQUIRED", issues_found=result["提示"]), 2
         worker_starts = meta["启动次数"]
         blend = Path(result["样件"])
         record = json.loads(Path(result["记录"]).read_bytes())
@@ -69,14 +72,17 @@ def command(args):
     with tempfile.TemporaryDirectory(prefix=".export-", dir=target.parent) as td:
         work = Path(td)
         staged = work / "project.blend"
-        before = _native(work, blend, "save")
+        before, devices = _native(work, blend, "save")
+        if not environment:
+            from environment_probe import attach_environment
+            attach_environment(environment, devices)
         check(staged.is_file() and not staged.is_symlink(), "未写入独立工程")
         output_sha = sha(staged)
-        after = _native(work, staged, "reopen")
+        after, _ = _native(work, staged, "reopen")
         check(before == after, "冷开复验不一致，未发布工程 " +
               ", ".join(k for k in before if before[k] != after.get(k)))
         check(sha(src) == source_sha and sha(staged) == output_sha, "输入或待交付工程发生变化")
         # Atomic create-if-absent. Never replace a concurrent writer's file.
         os.link(staged, target)
-    return dict(project=str(target), source_sha256=source_sha, sha256=output_sha,
+    return dict(**environment, project=str(target), source_sha256=source_sha, sha256=output_sha,
                 verified=True, worker_starts=worker_starts, cold_processes=2, 回读=after), 0

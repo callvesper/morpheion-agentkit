@@ -113,6 +113,7 @@ def invoke(folder, command, building=False):
     ):
         keep = ()
         if building:
+            # gcc and ld are resolved inside the toolchain mount. Do not expose procfs.
             for name in ("/usr/bin", "/usr/include", "/usr/lib", "/usr/lib64", "/usr/libexec"):
                 if Path(name).is_dir():
                     argv.extend(["--ro-bind", name, name])
@@ -125,8 +126,6 @@ def invoke(folder, command, building=False):
                     "/usr/bin",
                     "--dev",
                     "/dev",
-                    "--proc",
-                    "/proc",
                     "--size",
                     str(32 * 1024 * 1024),
                     "--tmpfs",
@@ -206,6 +205,7 @@ def compile_code(root, code, rebuild):
         repr(
             [
                 compiler,
+                "no-proc-v1",
                 stamp(Path(compiler)),
                 platform.machine(),
                 FLAGS,
@@ -298,7 +298,7 @@ class Reader:
 
 
 def generate(code, params, density=1, tolerance=0.0, rebuild=False):
-    check(sys.platform == "linux", "C++ 用户源码需要 Linux 安全隔离，未执行。请使用 JSON 放样等工具")
+    check(sys.platform == "linux", "C++ 用户源码需要小端 Linux 安全隔离，未执行。请使用 JSON 放样等工具")
     import fcntl
     from morpheion_core.function_mesh import pack, KINDS
 

@@ -122,6 +122,10 @@ Build an editable knob without installing any Blender add-ons. Run these command
 4. [`inspect --delivery`](studio/delivery_check.md) checks the saved file against a specification. This example requires a height of 34 mm and a base diameter of 20 mm, plus topology and dependency checks. Read `passed` and `issues`. Adapt the spec for your own design.
 5. `stop` shuts down the current environment’s loft worker. On Linux, the first evaluation starts Blender on demand. Subsequent commands can reuse it within the same runtime. Separate PID namespaces get independent workers. See [worker lifecycle](studio/INTEGRATION.md#后台生命周期).
 
+After Blender first starts, run `./studio/cli status` to see `runtime_environment`. The toolkit tests compilation and execution inside its C++ sandbox. The compiler no longer mounts `/proc`. If your container blocks sandbox creation, loft the parts from JSON cross sections and assemble them in Blender.
+
+For assemblies, run `./studio/cli inspect --delivery model.blend --list` to find mesh names. Use `./studio/cli inspect --delivery --example multi` to get a [sample specification](studio/delivery_check.md) for dimensions, geometry, surface clearance and contact between selected parts.
+
 ### Preview three views on Linux without a GPU
 
 With g++ installed, run `./studio/cli views --quick knob.blend --output knob-views` to inspect the exported model from the front, an oblique angle and the side. For a loft recipe, use `./studio/cli loft studio/samples/knob.json --quick`. Both paths use CPU rasterization and require neither CUDA nor EGL. The previews show geometry and approximate solid colors. For lighting and materials on a CPU-only machine, try `./studio/cli loft studio/samples/knob.json --render --device cpu --samples 4`. See [preview and Cycles options](studio/fast_preview.md) for details.

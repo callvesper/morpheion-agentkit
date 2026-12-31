@@ -17,6 +17,8 @@ def main():
           and bpy.data.filepath and model.samefile(bpy.data.filepath) and not target.exists(),
           "Expected a fresh, read-only Blender process")
     meshes, meta = collect(bpy.context.scene)
+    from environment_probe import device_probe
+    meta["runtime_devices"] = device_probe()
     meta["autoexec_blocked"] = bool(bpy.app.autoexec_fail)
     meta["colors"] = [color for _, _, color in meshes]
     arrays = {}

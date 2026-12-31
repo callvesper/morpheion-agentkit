@@ -161,7 +161,9 @@ def run(phase, src, receipt):
         check(not dest.exists() and bpy.ops.wm.save_as_mainfile(
             filepath=str(dest), copy=True, compress=True, relative_remap=False) == {"FINISHED"},
             "工程另存失败")
-    atomic(receipt, dict(phase_name=phase, native_pid=os.getpid(), input_sha256=original, snapshot=state))
+    from environment_probe import device_probe
+    atomic(receipt, dict(phase_name=phase, native_pid=os.getpid(), input_sha256=original, snapshot=state,
+                         runtime_devices=device_probe() if phase == "save" else None))
 
 
 if __name__ == "__main__":

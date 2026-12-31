@@ -70,19 +70,49 @@ def _delivery(data, sources):
     rules = json.external(rules)
     missing = {k: common.copy() for k in ("dimensional_accuracy", "topology", "delivery")}
 
-    coords = d.get("dimensions", {})
-    if not rules.get("dimensions") or not _number(d.get("mm_per_blender_unit")) or not d["mm_per_blender_unit"]:
+    targets = rules.get("objects", [rules])
+    reports = d.get("objects", [d])
+    specified_dims = specified_geometry = False
+    if len(targets) != len(reports):
+        for gaps in missing.values():
+            gaps.append("object_count")
+    for i, (rule, row) in enumerate(zip(targets, reports)):
+        prefix = f"objects.{i}." if "objects" in rules else ""
+        if "object" in rule and rule["object"] != row.get("object"):
+            for gaps in missing.values():
+                gaps.append(prefix + "object")
+            continue
+        dims, coords = rule.get("dimensions", {}), row.get("dimensions", {})
+        if dims:
+            specified_dims = True
+            units = row.get("mm_per_blender_unit")
+            if not _number(units) or not units:
+                missing["dimensional_accuracy"].append(prefix + "dimensions")
+            for key, criterion in dims.items():
+                if not _dimension_ok(key, coords.get(key, {}), criterion):
+                    missing["dimensional_accuracy"].append(prefix + "dimensions." + key)
+        maxima, counts = rule.get("geometry", {}), row.get("geometry", {})
+        if maxima:
+            specified_geometry = True
+            if row.get("geometry_maxima") != maxima:
+                missing["topology"].append(prefix + "geometry_maxima")
+            for key, limit in maxima.items():
+                if type(counts.get(key)) is not int or not 0 <= counts[key] <= limit:
+                    missing["topology"].append(prefix + "geometry." + key)
+    if not specified_dims:
         missing["dimensional_accuracy"].append("dimensions")
-    for key, rule in rules.get("dimensions", {}).items():
-        if not _dimension_ok(key, coords.get(key, {}), rule):
-            missing["dimensional_accuracy"].append("dimensions." + key)
-    maxima = rules.get("geometry", {})
-    if not maxima or d.get("geometry_maxima") != maxima:
+    if not specified_geometry:
         missing["topology"].append("geometry_maxima")
-    counts = d.get("geometry", {})
-    for key, limit in maxima.items():
-        if type(counts.get(key)) is not int or not 0 <= counts[key] <= limit:
-            missing["topology"].append("geometry." + key)
+    relations = rules.get("relations", [])
+    if len(relations) != len(d.get("relations", [])):
+        missing["delivery"].append("relation_count")
+    for i, (rule, row) in enumerate(zip(relations, d.get("relations", []))):
+        gap, hits = row.get("gap_mm"), row.get("intersections")
+        if (row.get("spec") != rule or row.get("passed") is not True or row.get("issues") != []
+                or type(hits) is not int or not 0 <= hits <= rule.get("max_intersections", hits)
+                or (("min_gap_mm" in rule or "max_gap_mm" in rule) and
+                    (not _number(gap) or not rule.get("min_gap_mm", 0) <= gap <= rule.get("max_gap_mm", gap)))):
+            missing["delivery"].append(f"relations.{i}")
     if not (rules.get("require_standalone") is True and d.get("external_paths") == 0
             and d.get("linked_libraries") == 0):
         missing["delivery"].append("require_standalone")

@@ -15,6 +15,8 @@ description: 在本仓库用造型台 morpheion-agentkit 和 Blender 从参考�
 
 ## 实模修形与复盘
 
+- 首次启用 Blender 后按 `runtime_environment` 选路，必要时用 `status` 查看。若容器禁止隔离，改用 JSON 分件放样和组装，保留原隔离要求。验收组合工程可先用 `inspect --delivery model.blend --list`，再按[多对象规格](../../../studio/delivery_check.md)查部件、间隙和接触。
+
 - 在 Linux 和 g++ 环境先用 [CPU 几何快览](../../../studio/fast_preview.md) 检查轮廓、体量与遮挡。放样用 `loft recipe.json --quick`，已有工程用 `views --quick model.blend`。需要同机位对照时加 `--reference`。快览不确认真实光影、透明、纹理和动作。正式出图遵守当前项目的设备要求。
 
 - 已知类别时先用 `help --capabilities --category topology` 等查输入，按[结构化意图](../../../studio/intent_plan.md)规划。DSH 和 Codex 可直接向规划工具传 `checks`，同一工程、同一规格用 `items` [一次关联多项](../../../studio/task_evidence.md)。检查 `missing_evidence`，只补缺项，复核时逐项引用回执。

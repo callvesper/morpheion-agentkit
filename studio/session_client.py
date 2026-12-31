@@ -160,22 +160,36 @@ def wait_started(process, deadline, log):
     raise bridge.WorkerError("WORKER_START_FAILED", '独立后台启动失败 '+log.read_text(errors='replace')[-600:])
 
 
+def _environment(info, worker=None):
+    from environment_probe import cached_environment
+
+    recent = (worker or {}).get("runtime_environment") or cached_environment()
+    if recent:
+        info["runtime_environment"] = recent
+    return info
+
+
 def lifecycle(action):
     with locked(wait=True):
         if isolated():
             if action == "开始":
                 r = run_once(dict(v=bridge.VERSION, op="status", code=worker_key()))
-                return dict(后台=None, 状态="独立进程自检完成，已退出", Blender=r["blender"], 启动次数=1)
-            return dict(后台=None, 状态="按命令启动，无常驻后台", 启动次数=0)
+                return _environment(dict(后台=None, 状态="独立进程自检完成，已退出",
+                                         Blender=r["blender"], 启动次数=1), r)
+            info = dict(后台=None, 状态="按命令启动，无常驻后台", 启动次数=0)
+            return _environment(info) if action == "状态" else info
         r=discover()
-        if action=="状态":return dict(后台=display(r) if r else None,启动次数=0)
-        if action=="开始":return dict(**display(r or start()),启动次数=int(not r))
+        if action=="状态":return _environment(dict(后台=display(r) if r else None,启动次数=0), r)
+        if action=="开始":
+            worker = r or start()
+            return _environment(dict(**display(worker), 启动次数=int(not r)), worker)
         if action=="结束" and not r:return dict(状态="未启动",启动次数=0)
         check(r is not None,'尚未启动独立后台')
         op={'结束':'stop','刷新工具':'refresh'}[action]
         a=bridge.request(bridge.address(ROOT,False),op,code=worker_key(),expected_pid=r['pid'])
         check(a['pid']==r['pid'] and not a['loads'],'后台身份改变')
-        return dict(状态='已结束独立后台' if op=='stop' else '已刷新',**display(a))
+        info = dict(状态='已结束独立后台' if op=='stop' else '已刷新',**display(a))
+        return _environment(info, a) if op == "refresh" else info
 
 
 def progress(*args):print("MORPHEION_AGENTKIT",*args,file=sys.stderr,flush=True)
@@ -193,8 +207,9 @@ def study(recipe,mode,quiet=False,previous=None):
             result = request(dict(v=bridge.VERSION, op="study", recipe=wire(recipe),
                                   previous=wire(previous), mode=mode, code=worker_key()))
             check(result["report"]["回位"], "空场景验证失败")
-            return result["report"], dict(**display(result), 启动次数=int(launched), 本次开档=0, 独立进程已退出=True,
-                                          请求秒=round(time.monotonic()-then,3))
+            info = dict(**display(result), 启动次数=int(launched), 本次开档=0, 独立进程已退出=True,
+                        请求秒=round(time.monotonic()-then,3))
+            return result["report"], _environment(info, result) if launched else info
         active=discover()
         r=active or start()
         setup=time.monotonic()-then
@@ -204,4 +219,6 @@ def study(recipe,mode,quiet=False,previous=None):
         result=bridge.request(bridge.address(ROOT,False),'study',expected_pid=r['pid'],progress=None if quiet else progress,
                               recipe=wire(recipe),previous=wire(previous),mode=mode,code=r['code'])
         check(result['pid']==r['pid'] and result['loads']==0 and result['report']['回位'] and not result['blocked'],'空场景验证失败')
-        return result['report'],dict(**display(result),启动次数=int(not active),本次开档=0,请求秒=round(time.monotonic()-t,3),启动含开档秒=round(setup,3))
+        info = dict(**display(result), 启动次数=int(not active), 本次开档=0,
+                    请求秒=round(time.monotonic()-t,3), 启动含开档秒=round(setup,3))
+        return result['report'], info if active else _environment(info, result)

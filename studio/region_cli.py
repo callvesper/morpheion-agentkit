@@ -125,7 +125,7 @@ def independent(raw):
         meta = raw["函数生成"]
         check(type(meta) is dict and type(meta.get("配方文件")) is str, "函数结果缺少配方")
         return read(Path(meta["配方文件"]).stem)
-    check("部件" in raw or "函数面" in raw, "未取得试样配方，请检查上一步结果")
+    check("部件" in raw or "函数面" in raw, "请给独立函数面配方、generate 结果或雕刻码。普通截面请用 loft recipe.json --validate")
     return raw
 
 

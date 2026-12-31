@@ -27,6 +27,12 @@
 
 Linux 下，`help`、`plan`、`inspect --delivery --example` 不启动 Blender。`status` 只探测当前环境。默认在首次需要场景求值时启动空场景后台，也可用 `start` 显式预热。相同安装目录、用户、运行目录、PID 与用户命名空间中的后续命令复用后台。不同沙箱若换了命名空间，会各自按需启动。跨进程的本地样件缓存仍加锁串行写入。
 
+空场景后台在接收首条任务前探测环境。通过 `start`、首次 `loft --validate` 或 `status` 查看 `runtime_environment`。只读冷开验收、工程导出和工程快览也返回环境信息。普通热复用不重复附加整份报告。
+
+- `cpp.ready` 表示固定小程序已在与 `generate` 相同的限制下编译并运行。结果最多缓存 15 分钟，`refresh` 在已有后台重新检测。编译阶段不挂载 `/proc`，保留命名空间、资源限制和求值时的系统调用过滤。实际源码仍要独立通过编译、运行和几何检查。
+- `devices` 记录实际枚举的 CUDA 和 CPU 设备。探测不渲染、不确认剩余显存。正式渲染仍逐次核实。快览的 `quick_preview.checked` 为 `prerequisites`，只查前置条件。
+- 如果容器禁止隔离，按 `issues` 处理或用 `example knob` 查看截面格式，分件执行 `loft recipe.json --validate` 和 `export recipe.json part.blend --verify`，再组装。普通截面配方不能直接传给 `sculpt`。
+
 - `status` 返回 `model_worker`。两次执行 `loft samples/knob.json --validate` 可比较 `process_id`、`launch_count` 和 `request_count`。正常冷启动后首次为 1，复用时为 0。不同沙箱的 PID 数字可能相同。
 - `stop` 仅停止当前环境可核验的后台，操作前复核对端 PID。身份不符时不发送停止或写入请求，已发出的操作不会自动重放。升级前请在旧环境先执行旧版 `stop`。新版不接管旧版的套接字。
 - 默认等待连接空闲 1800 秒后退出。启动前可用 `MORPHEION_AGENTKIT_IDLE_SECONDS` 设置秒数，0 表示不按空闲时间退出。不会中断正在求值的请求。已有会话需停止再启动以应用新设置。

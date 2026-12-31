@@ -693,7 +693,7 @@ def main(argv):
         if k in ("形检", "雕刻", "区域") and op == "帮助":
             data = region_help(k)
             if k == "形检":
-                data["delivery"] = "inspect --delivery INPUT.blend --spec spec.json（用 inspect --delivery --example 生成样例规格，见 delivery_check.md）"
+                data["delivery"] = "inspect --delivery INPUT.blend --list 列网格，--spec spec.json 验收。多件可用 inspect --delivery --example multi 查看对象、间距和交叉规格，见 delivery_check.md"
             return data, 0
         if k == "放样":
             if op == "帮助":
@@ -746,6 +746,12 @@ if __name__ == "__main__":
         if isinstance(e, WorkerError):
             error.update(error_code=e.code, category="runtime", auto_replayed=False,
                          recovery="检查当前运行目录与命名空间，核对已有产物后可改用 MORPHEION_AGENTKIT_ISOLATED=1。")
+        elif sys.argv[1:2] == ["generate"]:
+            from environment_probe import cpp_failure
+            issue = cpp_failure(e)
+            if issue not in ("CPP_COMPILE_FAILED", "CPP_RUN_FAILED"):
+                error.update(error_code=issue, category="environment", auto_replayed=False,
+                             recovery="隔离生成不可用。用 example knob 查看 JSON 截面格式，按部件 loft recipe.json --validate，并独立组装。普通截面不能直接用于 sculpt。")
         elif sys.argv[1:2] == ["export"]:
             error.update(error_code="EXPORT_FAILED", category="delivery", auto_replayed=False,
                          recovery="核对源文件、外部依赖及错误详情，使用未占用的目标文件名。")

@@ -14,6 +14,9 @@ from storage import sha
 check(bpy.app.background and not bpy.data.filepath,'只接受无文件启动的后台')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
+# Probe before accepting the first operation, even if that operation fails.
+from environment_probe import attach_environment
+runtime_environment = attach_environment({})["runtime_environment"]
 code=worker_key()
 fixed=[Path(__file__),ROOT/'morpheion_core/bridge.py',ROOT/'session_client.py',ROOT/'storage.py']
 signature=list(map(sha,fixed))
@@ -28,11 +31,11 @@ def is_empty():
 
 def status():
     return dict(pid=os.getpid(),v=bridge.VERSION,blender=bpy.app.version_string,mode='空场景',loads=0,
-                calls=calls,blocked=broken or not is_empty(),code=code)
+                calls=calls,blocked=broken or not is_empty(),code=code,runtime_environment=runtime_environment)
 
 
 def dispatch(msg,progress):
-    global code,broken,calls,stopped
+    global code,broken,calls,stopped,runtime_environment
     check(type(msg) is dict and msg.get("v")==bridge.VERSION,"协议错误")
     op=msg.get("op")
     if op=='status':return status()
@@ -48,6 +51,8 @@ def dispatch(msg,progress):
             file=getattr(module,'__file__',None)
             if file and Path(file).resolve().parent in (ROOT,ROOT/'morpheion_core'):
                 sys.modules.pop(name,None)
+        from environment_probe import attach_environment
+        runtime_environment = attach_environment({}, refresh=True)["runtime_environment"]
         code=worker_key()
         return status()
     check(op=='study' and msg['code']==code and set(msg)=={'v','op','code','recipe','previous','mode'},'仅接受独立配方')

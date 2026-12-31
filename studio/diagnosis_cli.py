@@ -79,7 +79,7 @@ def command(args):
 def with_next(name, args, run):
     check(
         name in NEXT
-        and (name != "inspect" or (args[:1] == ["--delivery"] and "--example" not in args))
+        and (name != "inspect" or (args[:1] == ["--delivery"] and "--example" not in args and "--list" not in args))
         and args.count("--next") == 1,
         "此命令不支持 --next，请查 help plan",
     )

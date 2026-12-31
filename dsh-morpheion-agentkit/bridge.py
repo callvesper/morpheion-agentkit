@@ -486,6 +486,7 @@ def execute(folder, args, diagnose=False):
     auxiliary = (
         argv[0] in ("start", "stop", "refresh", "plugins", "help", "init", "status", "plan", "audit", "report")
         or any(flag in argv for flag in ("--help", "--report", "--status", "--stop", "--quick"))
+        or (argv[:2] == ["inspect", "--delivery"] and "--list" in argv)
         or argv[:3] == ["detail", "--surface", "--check"]
     )
     kind = "诊断" if diagnose else "工具试片" if example else "辅助" if auxiliary else "执行"

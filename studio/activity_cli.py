@@ -65,9 +65,11 @@ def _measurements(op, data):
         metrics["cold_processes"] = data["cold_processes"]
     if data.get("cold_open") is True:
         metrics["cold_processes"] = 1
-        metrics["checks_failed"] = int(data.get("passed") is False)
-        metrics["dimension_checks"] = len(data.get("dimensions", data.get("宽高", {})))
-        metrics["geometry_checks"] = len(data.get("geometry_maxima", {}))
+        metrics["checks_failed"] = int(data.get("passed", data.get("通过")) is False)
+        rows = data.get("objects", [data])
+        metrics["dimension_checks"] = sum(len(r.get("dimensions", r.get("宽高", {}))) for r in rows)
+        metrics["geometry_checks"] = sum(len(r.get("geometry_maxima", {})) for r in rows)
+        metrics["relation_checks"] = len(data.get("relations", []))
     parts = data.get("部件")
     if type(parts) is dict:
         for key, field in (("求值点", "vertices"), ("三角面", "triangles"), ("自交对", "intersections")):

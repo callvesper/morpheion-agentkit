@@ -126,6 +126,9 @@ def check_tools(argv,home,work,root,env):
             assert call("status")["item_name"][0]["model_status"]=="已复测"
             call("execute",argv=["inspect","--delivery","--example"],output="checks.json")
             saved=call("execute",argv=["export","knob.json","knob.blend","--verify"])["model_results"]
+            inventory=call("execute",argv=["inspect","--delivery","knob.blend","--list"])["model_results"]
+            assert inventory["mesh_count"] == 1 and "passed" not in inventory
+            assert "cpp" in inventory["runtime_environment"]
             inspected=call("execute",argv=["inspect","--delivery","knob.blend","--spec","checks.json"])["model_results"]
             assert saved["verified"] and inspected["passed"] and inspected["model_sha256"]==saved["sha256"]
             if sys.platform.startswith("linux") and shutil.which("g++"):

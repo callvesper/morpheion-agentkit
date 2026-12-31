@@ -12,7 +12,7 @@ from morpheion_core import json_io
 from morpheion_core.core import check
 from storage import ROOT, sha
 
-USAGE = "inspect --delivery MODEL.blend --spec checks.json | inspect --delivery --example"
+USAGE = "inspect --delivery MODEL.blend --spec checks.json | inspect --delivery MODEL.blend --list | inspect --delivery --example [multi]"
 AXES = {"width": 0, "depth": 1, "height": 2}
 COUNTS = {"boundary_edges", "non_manifold_edges", "loose_edges", "loose_vertices",
           "degenerate_triangles", "self_intersections"}
@@ -41,17 +41,20 @@ def _number(v):
     return type(v) in (int, float) and abs(v) <= 1e12 and math.isfinite(v)
 
 
-def read_spec(raw):
-    spec = json.loads(raw, object_pairs_hook=_unique)
-    check(type(spec) is dict and spec.keys() <= {
-        "unit", "object", "dimensions", "geometry", "require_standalone"
-    } and spec.get("unit") == "mm", "Expected a delivery specification in mm. Use " + USAGE)
+def example_multi():
+    return dict(unit="mm", require_standalone=True, objects=[
+        dict(object="shell", dimensions={"height": {"target": 34, "tolerance": 0.1}},
+             geometry={"non_manifold_edges": 0, "self_intersections": 0}),
+        dict(object="insert", geometry={"loose_vertices": 0, "self_intersections": 0})],
+        relations=[dict(a="shell", b="insert", min_gap_mm=0.1, max_gap_mm=0.5, max_intersections=0)])
+
+
+def _object(spec, *, allow_empty=False):
     name = spec.get("object", "")
     check("object" not in spec or (isinstance(name, str) and name.strip() and "\x00" not in name),
           "object must be a non-empty mesh object name")
-    check(type(spec.get("require_standalone", False)) is bool, "require_standalone must be boolean")
     dims, counts = spec.get("dimensions", {}), spec.get("geometry", {})
-    check(type(dims) is dict and type(counts) is dict and (dims or counts) and len(dims) <= 64,
+    check(type(dims) is dict and type(counts) is dict and (allow_empty or dims or counts) and len(dims) <= 64,
           "Provide at least one dimension or geometry criterion and at most 64 dimensions")
     for key, item in dims.items():
         diameter = bool(re.fullmatch(r"[a-z][a-z0-9_]{0,60}_diameter", key))
@@ -66,6 +69,48 @@ def read_spec(raw):
                   "Expected z_mm [low, high] above mesh bottom")
     for key, maximum in counts.items():
         check(key in COUNTS and type(maximum) is int and maximum >= 0, "Invalid geometry limit " + key)
+    return name
+
+
+def read_spec(raw):
+    spec = json.loads(raw, object_pairs_hook=_unique)
+    check(type(spec) is dict and spec.get("unit") == "mm", "Expected a delivery specification in mm. " + USAGE)
+    if set(spec) == {"unit", "inventory"} and spec["inventory"] is True:
+        return spec
+    check(type(spec.get("require_standalone", False)) is bool, "require_standalone must be boolean")
+    common = {"unit", "require_standalone"}
+    criteria = {"object", "dimensions", "geometry"}
+    if "objects" not in spec:
+        check(spec.keys() <= common | criteria, "Unexpected delivery field. " + USAGE)
+        _object(spec)
+        return spec
+    check(spec.keys() <= common | {"objects", "relations"}, "Use either object or objects")
+    rows, pairs = spec["objects"], spec.get("relations", [])
+    check(type(rows) is list and 1 <= len(rows) <= 256, "objects must contain 1–256 mesh checks")
+    check(type(pairs) is list and len(pairs) <= 512, "relations must be a list of up to 512 pairs")
+    requested, seen = set(), set()
+    for row in rows:
+        check(type(row) is dict and "object" in row and row.keys() <= criteria, "Expected a named object with criteria")
+        name = _object(row, allow_empty=True)
+        check(name not in requested, "Duplicate object in specification: " + name)
+        requested.add(name)
+    used = set()
+    for pair in pairs:
+        check(type(pair) is dict and {"a","b"} < pair.keys() <= {
+            "a","b","min_gap_mm","max_gap_mm","max_intersections"
+        }, "Each relation needs two objects and at least one limit")
+        a, b = pair["a"], pair["b"]
+        check(all(type(x) is str and x in requested for x in (a,b)) and a != b,
+              "Relation endpoints must be different named objects in this specification")
+        key = frozenset((a,b))
+        check(key not in seen, "Duplicate relation")
+        seen.add(key)
+        used.update(key)
+        lo, hi, cap = pair.get("min_gap_mm", 0), pair.get("max_gap_mm", 1e12), pair.get("max_intersections", 0)
+        check(_number(lo) and _number(hi) and 0 <= lo <= hi and type(cap) is int and cap >= 0,
+              "Invalid gap limits or intersection count")
+    check(all(row.get("dimensions") or row.get("geometry") or row["object"] in used for row in rows),
+          "Each object needs an explicit criterion or relation")
     return spec
 
 
@@ -77,13 +122,22 @@ def _wire(data):
 def command(args):
     if args == ["--example"]:
         return _wire(example()), 0
-    check(len(args) == 3 and args[1] == "--spec", USAGE)
-    model, path = (Path(x).resolve(strict=True) for x in (args[0], args[2]))
-    check(model.is_file() and model.suffix.lower() == ".blend" and path.is_file()
-          and path.suffix.lower() == ".json" and path.stat().st_size <= 1024 * 1024, USAGE)
-    raw = path.read_bytes()
-    spec = read_spec(raw)
-    model_hash, spec_hash = sha(model), hashlib.sha256(raw).hexdigest()
+    if args == ["--example", "multi"]:
+        return _wire(example_multi()), 0
+    listing = len(args) == 2 and args[1] == "--list"
+    check(listing or (len(args) == 3 and args[1] == "--spec"), USAGE)
+    model = Path(args[0]).resolve(strict=True)
+    check(model.is_file() and model.suffix.lower() == ".blend", USAGE)
+    model_hash = sha(model)
+    if listing:
+        spec = dict(unit="mm", inventory=True)
+    else:
+        path = Path(args[2]).resolve(strict=True)
+        check(path.is_file() and path.suffix.lower() == ".json" and path.stat().st_size <= 1024 * 1024, USAGE)
+        raw = path.read_bytes()
+        spec = read_spec(raw)
+        check("inventory" not in spec, "Use --list to inspect object names without testing a specification")
+        spec_hash = hashlib.sha256(raw).hexdigest()
     with tempfile.TemporaryDirectory() as td:
         folder = Path(td)
         request, response = folder / "spec.json", folder / "result.json"
@@ -98,10 +152,18 @@ def command(args):
                               stderr=subprocess.STDOUT, timeout=300)
         check(proc.returncode == 0 and response.is_file(), "Blender delivery check failed: "
               + proc.stdout.decode("utf-8", errors="replace")[-900:])
-        check(sha(model) == model_hash and sha(path) == spec_hash, "Delivery inputs changed during inspection")
+        check(sha(model) == model_hash and (listing or sha(path) == spec_hash), "Delivery inputs changed during inspection")
         data = json.loads(response.read_bytes())
         check(type(data.get("passed")) is bool and data.get("cold_open") is True,
               "Incomplete delivery report")
+        if "runtime_devices" in data:
+            from environment_probe import attach_environment
+            attach_environment(data)
+        if listing:
+            check(data.get("inventory") is True, "Expected mesh inventory")
+            data.pop("passed")
+            data.update(model_sha256=model_hash, acceptance=0)
+            return _wire(data), 0
         data.update(model_sha256=model_hash, spec_sha256=spec_hash,
                     require_standalone=spec.get("require_standalone", False))
         return _wire(data), 0 if data["passed"] else 2

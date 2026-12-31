@@ -66,8 +66,6 @@ def _delivery_dimension(key, row, e):
 
 def delivery(d, e):
     """Use only the cold-open report. Never open an embedded path or trust a pass flag."""
-    from delivery_check import COUNTS
-
     # Both the CLI and plan --report decode wire aliases before diagnosis.
     if "宽高" in d or "通过" in d:
         d = json_io.external(d)
@@ -76,12 +74,81 @@ def delivery(d, e):
         return
     issues = d["issues"]
     check(type(issues) is list and all(type(s) is str for s in issues), "交付问题列表无效")
+    check(not d.get("inventory"), "对象清单仅用于选择网格，复测请用 --spec")
+    missing = set()
+    # Older receipts only recorded the standalone requirement on failure.
+    standalone = d.get("require_standalone", True if "EXTERNAL_DEPENDENCY" in issues else None)
+    check(standalone is None or type(standalone) is bool, "独立交付要求无效")
+    deps = {k: d.get(k) for k in ("external_paths", "linked_libraries")}
+    e.note(require_standalone=standalone, **deps)
+    for key, n in deps.items():
+        if n is None:
+            missing.add(key)
+        elif count(n) and standalone:
+            e.add("delivery_dependency", 指标=key, 实测=n, 限值=0)
+    if "EXTERNAL_DEPENDENCY" in issues and not (standalone and any(deps.values())):
+        missing.add("EXTERNAL_DEPENDENCY")
+
+    for name in sorted(missing):
+        e.add("delivery_missing", 指标=name)
+    if "objects" not in d:
+        return _delivery_object(d, e, issues)
+
+    from diagnosis import Evidence
+    rows, relations = d["objects"], d["relations"]
+    check(type(rows) is list and 1 <= len(rows) <= 256 and type(relations) is list and len(relations) <= 512,
+          "多对象报告格式无效")
+    names = [row["object"] for row in rows]
+    check(all(type(n) is str and n.strip() for n in names) and len(set(names)) == len(names), "对象名无效或重复")
+    related = set()
+    for i, row in enumerate(relations):
+        spec = row["spec"]
+        a, b = spec["a"], spec["b"]
+        check(a in names and b in names and a != b, "关系中有未知对象")
+        related.update((a, b))
+        fact = dict(pair_index=i, a=a, b=b)
+        tests = [("min_gap_mm","gap_mm"), ("max_gap_mm","gap_mm"), ("max_intersections","intersections")]
+        check(any(key in spec for key, _ in tests), "缺少关系限值")
+        for key, field in tests:
+            if key not in spec:
+                continue
+            reading = row.get(field)
+            test = count if field == "intersections" else value
+            limit = test(spec[key])
+            check(limit >= 0, "关系限值不可为负")
+            if reading is None or (field == "gap_mm" and d.get("unit_system") not in ("METRIC","IMPERIAL")):
+                e.add("delivery_missing", 指标=field, **fact)
+                continue
+            check(test(reading) >= 0, "读数不可为负")
+            evidence = dict(fact, 指标=key, 实测=reading, 限值=limit)
+            e.note(**evidence)
+            excess = limit - reading if key == "min_gap_mm" else reading - limit
+            if excess > 0:
+                e.add("delivery_relation", excess=excess, **evidence)
+    for row in rows:
+        local = Evidence()
+        _delivery_object(dict(row, unit_system=d.get("unit_system")), local, row["issues"], row["object"] in related)
+        for finding in local.findings:
+            finding.fact.update(object=row["object"], 来源=e.source)
+            e.findings.append(finding)
+        for fact in local.info:
+            e.info.append(dict(fact, object=row["object"], 来源=e.source))
+    for code in issues:
+        if code == "AUTOEXEC_BLOCKED":
+            e.add("delivery_execution", 指标=code)
+        elif not (code == "EXTERNAL_DEPENDENCY" or code.startswith(("OBJECT_FAILED:", "RELATION_FAILED:"))):
+            e.add("delivery_missing", 指标="unconfirmed_issue")
+
+
+def _delivery_object(d, e, issues, paired=False):
+    from delivery_check import COUNTS
+    check(type(issues) is list and all(type(s) is str for s in issues), "交付问题列表无效")
     dims = d.get("dimensions", {})
     limits, counts = d.get("geometry_maxima"), d.get("geometry")
     check(type(dims) is dict and len(dims) <= 64, "交付尺寸列表无效")
     check(all(v is None or type(v) is dict for v in (limits, counts)), "交付拓扑数据无效")
     missing = set()
-    unavailable = {"MESH_NOT_FOUND", "AMBIGUOUS_OBJECT", "EMPTY_SURFACE",
+    unavailable = {"MESH_NOT_FOUND", "AMBIGUOUS_OBJECT", "EMPTY_SURFACE", "NOT_MESH", "INVALID_SURFACE", "OBJECT_NOT_IN_VIEW_LAYER",
                    "PHYSICAL_UNITS_UNDEFINED", "DIMENSIONS_REQUIRE_SURFACE_VERTICES"}
     for code in issues:
         reason, _, key = code.partition(":")
@@ -97,19 +164,6 @@ def delivery(d, e):
             missing.add(code)
         elif reason != "MISSING_BAND" or key not in dims:
             missing.add("unconfirmed_issue")
-
-    # Older receipts only recorded the standalone requirement on failure.
-    standalone = d.get("require_standalone", True if "EXTERNAL_DEPENDENCY" in issues else None)
-    check(standalone is None or type(standalone) is bool, "独立交付要求无效")
-    deps = {k: d.get(k) for k in ("external_paths", "linked_libraries")}
-    e.note(require_standalone=standalone, **deps)
-    for key, n in deps.items():
-        if n is None:
-            missing.add(key)
-        elif count(n) and standalone:
-            e.add("delivery_dependency", 指标=key, 实测=n, 限值=0)
-    if "EXTERNAL_DEPENDENCY" in issues and not (standalone and any(deps.values())):
-        missing.add("EXTERNAL_DEPENDENCY")
 
     if (counts is None or limits is None) and not missing.intersection(unavailable):
         missing.add("geometry" if counts is None else "geometry_maxima")
@@ -142,7 +196,7 @@ def delivery(d, e):
         # A native report with usable units and surface vertices always includes
         # this container, even for a geometry-only specification.
         missing.add("dimensions")
-    elif not limits and not missing:
+    elif not limits and not missing and not paired:
         missing.add("criteria")
     for name in sorted(missing):
         e.add("delivery_missing", 指标=name)

@@ -91,7 +91,15 @@ def sample(mode=0, **opts):
 
 class FunctionTests(unittest.TestCase):
     def test_cache_parameter_and_rebuild(self):
-        raw, cold, params = runner.generate(CODE, {}, rebuild=True)
+        with patch.object(runner.subprocess, "run", wraps=runner.subprocess.run) as execute:
+            raw, cold, params = runner.generate(CODE, {}, rebuild=True)
+        compiler, generator = [c.args[0] for c in execute.call_args_list]
+        for argv in (compiler, generator):
+            self.assertNotIn("--proc", argv)
+            self.assertNotIn("/proc", argv)
+            self.assertIn("--unshare-all", argv)
+            self.assertIn("--disable-userns", argv)
+        self.assertIn("--seccomp", generator)
         self.assertFalse(cold["复用编译"])
         other, hot, _ = runner.generate(CODE, {"半径": 15})
         self.assertTrue(hot["复用编译"])
@@ -105,7 +113,7 @@ class FunctionTests(unittest.TestCase):
         for bad in ({"不存在": 1}, {"半径": 1}, {"半径": True}, {"半径": float("inf")}):
             with self.subTest(arg=bad), self.assertRaises(ValueError):
                 runner.generate(CODE, bad)
-        with self.assertRaisesRegex(ValueError, "重名"):
+        with self.assertRaisesRegex(ValueError, "JSON 键重复"):
             main(["函数", str(D / "pendant.cpp"), "--参数", '{"petal_height":13,"petal_height":14}'])
         with self.assertRaises(ValueError):
             main(["待验", "函数", "-"])
