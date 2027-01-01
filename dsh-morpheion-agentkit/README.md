@@ -35,7 +35,8 @@ realpath dsh-morpheion-agentkit-0.0.1.tgz
 ## 可用能力
 
 - 项目规则、时间、进度、上下文压缩，文件读写、编辑、补丁、搜索和读图，Shell、后台任务、技能、待办、提问和成果展示。看图需路由模型支持图像输入。没有修改模型、全局默认权限或其它预设。
-- 工具均通过当前 Agent 的 Bash 工具调用本地适配器，沿用 DSH 的工作目录、权限检查与取消信号。不要授予额外权限来解决缺少输入或测量拦截。超时转为后台时按返回的任务号用 `job_output` 回读。
+- 子代理能力与 DSH Web 标准预设一致。`subagent` 可独立派单，`subagent_fork` 继承当前会话上下文，`list_subagent_models` 查询可选模型。`list_agents`、`send_message` 和 `wait_agent` 用于查看、沟通和等待。模型权限、并发上限和委派深度沿用宿主配置，预设不启用 `interrupt_agent`。并行建模时给各子代理分配不同的输出路径，主代理统一验收。
+- 六个造型台工具通过当前 Agent 的 Bash 工具调用本地适配器，沿用 DSH 的工作目录、权限检查与取消信号。不要授予额外权限来解决缺少输入或测量拦截。超时转为后台时按返回的任务号用 `job_output` 回读。
 - 普通待办供当前轮使用。建模记录留在工作目录的 `.work/morpheion-agentkit-dsh/`，默认按会话区分。传入相同 `task` 可跨会话恢复。任务 ID 限英文、数字、下划线和连字符，首次规划可给工作区内的基线文件。换基线另开任务。此目录有本地忽略规则，包含问题文本和实际报告，不能按普通缓存清理。
 
 | 工具 | 用法 |
@@ -76,7 +77,7 @@ node dsh-morpheion-agentkit/test.mjs
 
 分发 `dsh-morpheion-agentkit/dist/` 中的 `.tgz` 和 `.sha256`。构建会重新生成独立工具包，检查技能引用、归档清单、文件摘要和本机路径。更改发行内容时递增 `package.json` 版本，避免覆盖已安装的同版文件。
 
-集成测试在当前用户主目录创建独立临时 HOME 和回环 Web 服务，调用原生插件管理器检查、安装和卸载本地包。测试覆盖标准预设隔离、六个专用工具、十五项基础工具、技能加载、Blender 放样求值、轮廓超差拦截、跨会话恢复和证据失效。全程只用通用样件，无需模型账号。非默认安装可设 `DSH_INSTALL` 指向 DSH npm 包根目录。在接收机上可用已安装的 `node ~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/test.mjs /绝对路径/插件.tgz` 独立复验。
+集成测试在当前用户主目录创建独立临时 HOME 和回环 Web 服务，调用原生插件管理器检查、安装和卸载本地包。测试覆盖标准预设隔离、六个专用工具、十五项基础工具、六项子代理工具与标准预设的接口对照、离线创建和续接子代理、技能加载、Blender 放样求值、轮廓超差拦截、跨会话恢复和证据失效。全程只用通用样件，无需模型账号。非默认安装可设 `DSH_INSTALL` 指向 DSH npm 包根目录。在接收机上可用已安装的 `node ~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/test.mjs /绝对路径/插件.tgz` 独立复验。
 
 ### 本仓库旧链接迁移
 

@@ -1,4 +1,4 @@
-/** Boot the installed DSH Web host on loopback under an empty home. No model or account. */
+/** Boot the installed DSH Web host on loopback under an empty home. Offline delegation fixture, no model account. */
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, rm, realpath, writeFile, readFile, copyFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
@@ -57,6 +57,23 @@ try {
   assert.ok(manifest.dsh.profile.bundles.includes(pkg))
   const preset = (await ctx.agentPresets.list()).find(p=>p.id==='morpheion-agentkit')
   assert.ok(preset && !preset.broken,preset?.broken)
+  const {LlmAdapter}=await import(join(host,'node_modules/@deepseek-ai/dsh-llm/lib/index.js'))
+  // Real DSH activations with a local deterministic response and no network credentials.
+  const requests=[]
+  class Offline extends LlmAdapter {
+    async *stream({model,tools,messages}){
+      requests.push({model, tools:tools?.map(t=>t.name),messages:JSON.stringify(messages)})
+      const text='done'
+      yield {type:'block-start',index:0,blockType:'text'}
+      yield {type:'text-delta',index:0,text}
+      yield {type:'block-end',index:0,block:{type:'text',text}}
+      yield {type:'finish',reason:{kind:'stop'}}
+    }
+  }
+  const offline={provider:'morpheion-offline',model:'fixture'}
+  const unregister=ctx.llm.registerAdapter([offline.provider],new Offline())
+  const delegation=['subagent','subagent_fork','list_subagent_models','list_agents','send_message','wait_agent']
+  let standardDelegation
   async function open(agentPreset){
     const handle = await ctx.agents.create({
       sessionId:'morpheion-agentkit-test-'+randomUUID(),meta:{cwd:work,agentPreset},
@@ -64,7 +81,19 @@ try {
     })
     handles.push(handle)
     const {agent} = handle
-    const names=ctx.tools.getAll(agent).map(t=>t.name)
+    agent.model.select(offline)
+    const tools=ctx.tools.getAll(agent)
+    const names=tools.map(t=>t.name)
+    // Compare mounted definitions, including spawn model selection and fork inheritance.
+    assert.ok(!names.includes('interrupt_agent'))
+    const contract=delegation.map(name=>{
+      const matches=tools.filter(t=>t.name===name)
+      assert.equal(matches.length,1,agentPreset+' · '+name)
+      const [tool]=matches
+      return {name,description:tool.description,parameters:tool.parameters}
+    })
+    if(agentPreset==='standard') standardDelegation=contract
+    else assert.deepEqual(contract,standardDelegation)
     assert.equal(names.filter(n=>n.startsWith('morpheion_agentkit_')).length,agentPreset==='morpheion-agentkit'?6:0)
     if(agentPreset==='morpheion-agentkit'){
       for(const name of ['read','read_image','write','edit','apply_patch','glob','grep','bash','job_list','job_output',
@@ -79,8 +108,39 @@ try {
       return name.startsWith('morpheion_agentkit_') ? JSON.parse(r.value) : r.value
     }
   }
-  await open('standard')
+  const standard=await open('standard')
   const call=await open('morpheion-agentkit')
+  const inventory=await call('list_agents')
+  assert.equal(inventory.running,0)
+  assert.equal(inventory.limit,(await standard('list_agents')).limit)
+  const routes=await call('list_subagent_models')
+  assert.equal(routes,await standard('list_subagent_models'))
+  assert.ok(routes.includes(offline.provider))
+  async function verifyChild(name,marker) {
+    for(let n=0;n<150;n++){
+      const view=await call('list_agents')
+      const request=requests.find(r=>r.messages.includes(marker))
+      if(request && !view.running && view.agents.some(a=>a.name===name && a.status==='inactive')){
+        assert.equal(request.model,offline.model)
+        assert.equal(request.tools.filter(t=>t.startsWith('morpheion_agentkit_')).length,6)
+        return
+      }
+      await new Promise(done=>setTimeout(done,100))
+    }
+    assert.fail('Offline child did not process the expected request: '+name)
+  }
+  for(const [tool,name] of [['subagent','probe-one'],['subagent_fork','probe-two']]){
+    const prompt='Check local fixture '+name
+    const reply=await call(tool,{description:'Check local fixture',name,prompt})
+    assert.equal(reply.name,name)
+    await verifyChild(name,prompt)
+  }
+  const followup='Check fixture follow-up'
+  const message=await call('send_message',{agent:'probe-one',message:followup})
+  assert.ok(message.messageId)
+  await verifyChild('probe-one',followup)
+  assert.equal(typeof (await call('wait_agent',{timeout_ms:10000})).timedOut,'boolean')
+  unregister()
   const skill=await call('skill',{name:'morpheion-agentkit-modeling'})
   assert.ok(JSON.stringify(skill).includes('morpheion_agentkit_execute'))
   const guard = await call('morpheion_agentkit_plan',{task:'guard',query:'轮廓'})
@@ -211,7 +271,7 @@ try {
   assert.ok(!(await ctx.agentPresets.list()).some(p=>p.id==='morpheion-agentkit'))
   assert.ok((await ctx.agentPresets.list()).some(p=>p.id==='standard'))
   assert.ok(!existsSync(installed) && existsSync('.work/morpheion-agentkit-dsh/knob/task.json'))
-  console.log('MORPHEION_AGENTKIT_DSH_PASS native install/remove, 6 tools, 15 basics, isolated standard, skill, Blender, diagnosis, guard, resume, stale evidence')
+  console.log('MORPHEION_AGENTKIT_DSH_PASS native install/remove, 6 tools, 15 basics, 6 standard delegation tools, isolated standard, skill, Blender, diagnosis, guard, resume, stale evidence')
 } catch(error) {
   process.exitCode=1
   console.error('MORPHEION_AGENTKIT_DSH_FAIL',error)
