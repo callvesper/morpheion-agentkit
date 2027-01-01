@@ -41,6 +41,39 @@ class HeadRoundTrip(unittest.TestCase):
         self.assertEqual(sculpted["model_results"]["inspection_count"], 31)
         self.assertEqual(sculpted["model_results"]["model_failed"], [])
 
+    def test_compact_face_and_fine_adjustment(self):
+        result = self.execute("generate", "head", "--head-basis", "1", "--skull-arc", ".8",
+                              "--face-width-support", "4.5", "--face-width-scale", "1.08",
+                              "--face-height-scale", ".72", "--midface-height", "-3",
+                              "--chin-width-offset", ".6", "--neck-width-offset", "-1",
+                              "--multiplier", "2", "--inspect", "head-blank", "--validate",
+                              output="compact.json")["model_results"]
+        report = result["head_blank"]
+        self.assertEqual(report["failed"], [])
+        self.assertEqual(report["unmeasured_jaw_samples"], 0)
+        self.assertEqual(set(report["chin_silhouette"]), {"X", "-X"})
+        self.assertEqual(result["function_generation"]["parameters"]["face_height_scale"], .72)
+        first = self.execute("sculpt", "compact.json", "head", "--strength", "鼻尖", ".25",
+                             "--strength", "鼻梁", ".18", "--strength", "鼻翼", ".22",
+                             "--strength", "眉弓", ".55", "--strength", "颧颊", ".45",
+                             "--eye-gap", "6", "--eye-width", "4", "--eye-tip", "-1.4",
+                             "--mouth-width", "1", "--mouth-corner", ".8", "--style", "stylized",
+                             "--validate")
+        edited = self.execute("sculpt", first["sculpt_id"], "--lower-face-height", "-2",
+                              "--chin-width", "1", "--chin-length", "-.5", "--style", "stylized",
+                              "--validate")
+        for step in (first, edited):
+            face = step["model_results"]
+            self.assertTrue(face["reinstalled"])
+            self.assertEqual(face["inspection_count"], 31)
+            self.assertEqual(face["model_failed"], [])
+            self.assertEqual(face["self_crossings"], 0)
+            self.assertEqual(face["open_edges"], 0)
+            self.assertTrue(face["chin_transition"]["measured"])
+            self.assertEqual(face["chin_transition"]["central_retreat_mm"], 0)
+        self.assertNotEqual(edited["sculpt_id"], first["sculpt_id"])
+        self.assertEqual(self.execute("sculpt", edited["sculpt_id"], "--undo")["sculpt_id"], first["sculpt_id"])
+
     def test_workflow(self):
         samples = bundle / "runtime/studio/samples"
         generated = self.execute("generate", str(samples / "head.cpp"), "--params", str(samples / "head-base.json"),

@@ -7,7 +7,7 @@ import numpy as np
 
 from morpheion_core.core import check
 from morpheion_core.function_mesh import load
-from morpheion_core.head_profile import blank_lift
+from morpheion_core.head_profile import blank_lift, compact_face
 from morpheion_core.projection import intersections, bounds
 from morpheion_core.routes import number
 
@@ -26,7 +26,7 @@ def blank_offsets(shape):
         return {}
     # A passive recipe can come from another generator. Validate the
     # displacement inputs before they can size the chin inspection grid.
-    scale = number(params.get("face_height_scale", 1), .9, 1.1, "face_height_scale")
+    scale = number(params.get("face_height_scale", 1), .68, 1.1, "face_height_scale")
     middle = number(params.get("midface_height", 0), -7, 7, "midface_height")
     lower = number(params.get("lower_face_height", 0), -10, 10, "lower_face_height")
     if (scale, middle, lower) == (1, 0, 0):
@@ -36,7 +36,7 @@ def blank_offsets(shape):
         return round(float(blank_lift(z, params)), 7)
 
     return {
-        **dict.fromkeys(EYE - {"眉弓"}, dz(151)),
+        **dict.fromkeys(EYE - {"眉弓"}, dz(151)), "眉弓": dz(164),
         **dict.fromkeys(LIP, dz(94)),
         "鼻尖": dz(116), "鼻翼": dz(116), "鼻梁": dz(131),
         "下巴": dz(69), "颧颊": dz(126), "下颊两侧": dz(96),
@@ -51,18 +51,32 @@ def place_head(shape, pen):
     for name, _, point, _ in contacts(pen):
         if offset.get(name):
             point[1] = round(point[1] + offset[name], 7)
+    params = shape["函数面"]["参数"]
+    compact = compact_face(params)
     for layer in pen["雕刻"]:
+        if compact and params["head_basis"] == 1 and layer["名称"] == "下巴":
+            # Reduce the tip stamp as the free underside gets closer. Keep
+            # the separate support under the lower lip and user gains intact.
+            for brush in layer["笔"]:
+                if brush.get("中心") == layer["落点"]:
+                    brush["深度"] *= (params["face_height_scale"] / .9)**3
+        if compact and layer["名称"] in {"颧颊", "鼻梁"}:
+            # A compact face leaves the front neck visible under the chin.
+            # Keep the long brush tails on the facial sheet.
+            layer["深度窗"] = [36, 130, 16]
         if "纵窗" in layer and offset.get(layer["名称"]):
             layer["纵窗"] = [round(z + offset[layer["名称"]], 7) for z in layer["纵窗"]]
 
 
 def inspection_offsets(shape, profile):
     """Combine the blank's fixed datum with subsequent sculpt deltas, without moving the mesh."""
-    from morpheion_core.head_profile import lift, shifts
+    from morpheion_core.head_profile import lift, shifts, station
 
-    offset = shifts(profile)
-    offset["下颊两侧"] = float(lift(96, profile))
-    for name, dz in blank_offsets(shape).items():
+    blank = blank_offsets(shape)
+    params = shape["函数面"]["参数"] if blank else None
+    offset = shifts(profile, params)
+    offset["下颊两侧"] = float(lift(station(96, params), profile, params))
+    for name, dz in blank.items():
         offset[name] = offset.get(name, 0.) + dz
     offset["上睑沟"] = offset.get("上睑", 0.)
     offset["下睑沟"] = offset.get("下睑", 0.)
@@ -227,6 +241,34 @@ def refine_paths(pen, src, dst):
     return added
 
 
+def transfer_windows(pen, old, new):
+    """Move only recognised built-in windows across compact and regular blanks."""
+    from pathlib import Path
+    from morpheion_core import json_io
+
+    if not any(compact_face(form["参数"]) for form in (old, new)):
+        return
+    template = Path(__file__).resolve().parent / "samples" / "head-detail.json"
+
+    def defaults(form):
+        built = json_io.loads(template.read_bytes())
+        place_head({"函数面": form}, built)
+        return {layer["名称"]: layer for layer in built["雕刻"]}
+
+    before, after = defaults(old), defaults(new)
+    for layer in pen["雕刻"]:
+        name = layer["名称"]
+        if name not in {"颧颊", "鼻梁"}:
+            continue
+        for key in ("纵窗", "深度窗"):
+            if layer.get(key) != before[name].get(key):
+                continue
+            if key in after[name]:
+                layer[key] = after[name][key]
+            else:
+                layer.pop(key, None)
+
+
 def transfer(shape, new, verbose=False):
     """Move each side independently. Preserve depth *relative to* the underlying blank."""
     old = shape["函数面"]
@@ -302,6 +344,7 @@ def transfer(shape, new, verbose=False):
                 if label in goals:
                     j = int(side < 0)
                     goals[label][j] = round(float(goals[label][j] + p[k, 1] - observed[k, 1]), 7)
+    transfer_windows(pen, old, target)
     shape["函数面"] = target
     out = dict(
         落点=len(refs),
@@ -329,7 +372,7 @@ PROPORTIONS = dict(下脸高度="lower_face_height", 颏部长度="chin_length",
                    颏部圆度="chin_roundness", 颏部支撑="chin_support", 颌宽="jaw_width", 口位高度="mouth_height", 鼻突高度="nose_height")
 
 
-def change_proportions(pen, edits):
+def change_proportions(pen, edits, shape=None):
     """Store cumulative offsets. Translate complete layer groups, never individual lip samples."""
     from morpheion_core.head_profile import shifts, validate
 
@@ -342,7 +385,8 @@ def change_proportions(pen, edits):
     layers = {layer["名称"]: layer for layer in pen["雕刻"]}
     check(EYE | LIP | NOSE | {"下巴", "颧颊"} <= layers.keys(), "需要完整头面层")
     check(not pen.get("护片"), "调整比例前请先撤回护片")
-    before, after = shifts(old), shifts(new)
+    params = shape["函数面"]["参数"] if shape and blank_offsets(shape) else None
+    before, after = shifts(old, params), shifts(new, params)
     delta = {k: after[k] - before[k] for k in before}
     affected = {key for key, value in delta.items() if value}
     if "鼻突高度" in edits:

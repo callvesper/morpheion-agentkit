@@ -265,7 +265,7 @@ struct Controls {
         crown=value("颅顶",-10,10);
         nape=value("颈宽",-4,4);
         widthScale=value("face_width_scale",.88,1.12,1);
-        heightScale=value("face_height_scale",.90,1.10,1);
+        heightScale=value("face_height_scale",.68,1.10,1);
         upper=value("forehead_height",-10,12);
         middle=value("midface_height",-7,7);
         lower=value("lower_face_height",-10,10);
@@ -274,8 +274,9 @@ struct Controls {
         slope=value("forehead_slope",-6,6);
         transition=value("contour_blend",0,1);
         // Do not collapse or stretch the full lower face by stacking controls.
-        if (std::abs(102*(heightScale-1)+middle+lower+length)>15)
-            throw std::runtime_error("face_height_scale + midface_height + lower_face_height + chin_length_offset 使颏底累计高差超过 15 mm");
+        const double shift=102*(heightScale-1)+60*std::max(0.,.90-heightScale)+middle+lower+length;
+        if (shift < -28 || shift > 15 || std::abs(middle+lower+length)>15)
+            throw std::runtime_error("face_height_scale + midface_height + lower_face_height + chin_length_offset 使颏底累计高差超限，允许 -28 至 15 mm，三项局部高度合计 ±15 mm");
     }
 
     Vec3 apply(Vec3 p, double row, bool cranial, double drift) const {
@@ -353,8 +354,26 @@ struct Controls {
         p.x*=1+(widthScale-1)*front*smooth((235-h)/65) + skullWidth/144*smooth((h-143)/84);
         p.y+=depthOffset*smooth((p.y-16)/69)*smooth((row-5)/6)
              +slope*front*smooth((h-164)/48);
-        p.z+=mask*((h-164)*(heightScale-1)-middle*smooth((164-h)/48)
+        // For stronger compression pivot the additional scale around Z=104.
+        // Share the change between the chin and brow. Spread it under the
+        // jaw too, keeping the free chin separate from the front neck.
+        const double compact=std::max(0.,.9-heightScale);
+        if (compact>0) {
+            const double jawMask=smooth((13-p.y)/48)*smooth((row-3)/4);
+            mask+=smooth(compact/.12)*smooth((123-h)/28)*(jawMask-mask);
+        }
+        if (cranial && compact>0)
+            p.y-=4.5*compact*face*bell((h-76)/11)*bell(p.x/20);
+        if (!cranial && compact>0)
+            p.y-=2.4*compact*face*bell((h-80)/11)*bell((std::abs(p.x)-16)/14)*smooth(std::abs(p.x)/12);
+        p.z+=mask*((h-164)*(heightScale-1)-60*compact-middle*smooth((164-h)/48)
                   -lower*smooth((116-h)/56)) + upper*smooth((h-164)/82);
+        // Preserve a round sagittal turn on the shorter cranial chart.
+        // Broaden the underside about the tip rather than flattening it.
+        if (cranial && compact>0) {
+            const double bottom=60+104*(1-heightScale)-60*compact-middle-lower;
+            p.y+=1.5*compact*(p.y+80)*bell((p.y+80)/13)*bell(p.x/24)*bell((p.z-bottom)/16);
+        }
         return p;
     }
 };
@@ -384,7 +403,7 @@ void build(Model& m) {
     const double smile = block || !role ? m.inactive("微笑", block ? coarse : portraitOnly) : m.param("微笑", .95, 0, 1.3);
     const double ear = block || !role ? m.inactive("耳廓", block ? coarse : portraitOnly) : m.param("耳廓", 1, 0, 1);
     const blank::Controls controls(m, block && role==1);
-    auto shape = [&](double u, double v) {
+    auto point = [&](double u, double v) {
         if (basis==1) {
             const double row=cranial::last*(v-.041*sin(tau*(v-.5)));
             Vec3 p=cranial::point(u,row);
@@ -429,7 +448,10 @@ void build(Model& m) {
         double shift = drift*bell((z-105)/54, (c-.5)/.9)*smooth(v/.2)*smooth((1-v)/.15);
         x += shift;
         if (role>0) {
-            const double taper = 1-role*mask*(.056*bell((v-.365)/.12,0) + .12*bell((v-.16)/.095,0)
+            // A narrow taper and a short widening band otherwise stack
+            // on the same cheek as the vertical spacing decreases.
+            const double compact = smooth((.9-controls.heightScale)/.17);
+            const double taper = 1-role*mask*((.056-.04*compact)*bell((v-.365)/.12,0) + .12*bell((v-.16)/.095,0)
                                   - .062*bell((z-127)/25,0) + .038*bell((v-.72)/.11,0));
             x *= taper;
             shift *= taper;
@@ -439,8 +461,11 @@ void build(Model& m) {
             // the back of the jaw. Keep the free anterior chin independent.
             double shoulder = smooth((z-56)/39);
             shoulder += controls.transition*smooth((y+8)/24)*(smooth((z-34)/73)-shoulder);
-            double face = shoulder*smooth((.77-v)/.115)*smooth((c+.56)/.72);
-            x += role*face*s*(lower*bell((z-92)/30,0)+(1-block)*arch*bell((z-142)/35,0));
+            // Fade lower cheek width gradually behind the ear, away from the nape.
+            double arc = smooth((c+.56)/.72);
+            arc += controls.transition*smooth((110-z)/28)*(smooth((c+.72)/1.04)-arc);
+            double face = shoulder*smooth((.77-v)/.115)*arc;
+            x += role*face*s*(lower*bell((z-92)/(30+7*compact),0)+(1-block)*arch*bell((z-142)/35,0));
             z -= role*mask*front*(3.8*bell((v-.36)/.068,0) + 4.3*bell((v-.305)/.045,0));
             z += role*mask*(2.8*bell((v-.34)/.092,(c-.29)/.5) - 3.4*bell((z-126)/24, (c-.32)/.42));
             z -= role*7.5*smooth((z-173)/95);
@@ -486,10 +511,14 @@ void build(Model& m) {
             // without filling the central lip crease. Use pre-rotation XYZ.
             const double pad = .24*bell(localX/14,0)*(bell((z-66)/7,0) + bell((z-79.5)/7,0));
             const double flank = (localX/16)*(localX/16);
-            const double turn = .28*flank*std::exp(1-flank)*bell((z-72)/27,0);
+            const double brace = .12*controls.transition*(1-smooth((.9-controls.heightScale)/.14));
+            const double turn = (.28+brace*bell((z-80)/14,0))*flank*std::exp(1-flank)*bell((z-72)/27,0);
             const double chin = smooth((-y-42)/22)*smooth((104-z)/10)*(pad+turn);
             const double setback = 6.2*bell((y+59)/28,0)*(1-.65*mid);
-            z -= base*cheekRamp*(1-mid)*.18*(y+53)*bell((y+53)/32,0);
+            // Shortening the lower third already rotates this part of the jaw.
+            const double release = .25*controls.transition*smooth(-controls.lower/4)
+                *bell((z-75)/12,(std::abs(localX)-23)/14)*smooth((-y-42)/19);
+            z -= (1-release)*base*cheekRamp*(1-mid)*.18*(y+53)*bell((y+53)/32,0);
             y += base*(cheekRamp*setback-chin);
         }
         // The ring supporting the lip-to-chin turn continues up the cheek.
@@ -533,6 +562,23 @@ void build(Model& m) {
         Vec3 p{x,y,z};
         if (block && role==1) return controls.apply(p,v*(std::size(guide)-3),false,drift);
         return p;
+    };
+    // Compression on the portrait chart crowds several jaw guide rows
+    // together. Average the continuous parametrisation before sampling.
+    // Fixed UV spans keep both densities identical at shared coordinates.
+    // Non-negative binomial weights preserve a constant or affine surface.
+    auto shape = [&](double u, double v) {
+        const Vec3 p = point(u, v);
+        if (basis || controls.heightScale >= .90) return p;
+        const double gain = smooth((.90-controls.heightScale)/.16)
+            *smooth((.25-std::abs(u-.5))/.087)*smooth((v-.23)/.085)*smooth((.625-v)/.119);
+        if (gain == 0) return p;
+        constexpr double w[] = {1,2,1};
+        Vec3 sum{0,0,0};
+        for (int i=0; i<3; ++i)
+            for (int j=0; j<3; ++j)
+                sum = sum + (i==1 && j==1 ? p : point(u+(i-1)/48., v+(j-1)*3./112.))*(w[i]*w[j]);
+        return p + gain*(sum*(1./16)-p);
     };
     // Optional fixtures on the SAME analytic surface. Only the scorer sees
     // these parameters. Width and length below are physical half-spans.

@@ -274,9 +274,15 @@ def dispatch(argv, run):
         args[0] = examples().get(args[0]) or COMMANDS.get(args[0], args[0])
     if name in ACTIONS and args:
         args[0] = ACTIONS[name].get(args[0], args[0])
+    # A shared spelling such as --lower-face-height means a blank control
+    # on generate head and a sculpt adjustment on sculpt. Keep them scoped.
+    direct = ()
+    if name == "generate" and args[:1] == ["head"]:
+        from recipes import HEAD_OPTIONS
+        direct = HEAD_OPTIONS
     for i, arg in enumerate(args):
         if arg.startswith("--"):
-            if arg in ("--report", "--baseline"):
+            if arg in direct or arg in ("--report", "--baseline"):
                 continue
             check(arg[2:] in FLAGS, "Unknown option " + arg)
             args[i] = "--" + FLAGS[arg[2:]]

@@ -10,8 +10,8 @@
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.7.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.7.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.8.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.8.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。
@@ -96,7 +96,7 @@ node dsh-morpheion-agentkit/test.mjs
 
 用户可以把多个词放在一次搜索中，例如 `曲面 光顺 zebra curvature`。查看 `search_ranking` 里的命中顺序。`inspect --delivery MODEL.blend --list` 保留 `mesh_candidates`，同时提供 `mesh_inventory` 的世界毫米尺寸和包围盒。长清单摘要显示到小数点后四位，通过 `full_result` 或 `report_argv` 指定索引取完整值。
 
-搜“参数化 头坯”或 `generate head`。给 execute 传 `["generate","head","--list"]` 查可用脸型和参数。传 `["generate","head","--preset","chibi","--multiplier","2","--inspect","head-blank","--validate"]` 生成并测量。把成功回执保存到 `blank.json`，用 `["sculpt","blank.json","head","--inspect","head"]` 加五官。具体范围见随包 `runtime/studio/head_blank.md`。
+搜“参数化 头坯”或 `generate head`。给 execute 传 `["generate","head","--list"]` 查可用脸型和参数。脸型只提供初值，28 个参数均可用短横线选项直接输入，例如 `--head-basis 1 --face-height-scale .72 --midface-height -3 --chin-width-offset .6`。大幅缩脸建议用 `--multiplier 2`，先测裸坯再加五官。传 `["generate","head","--preset","chibi","--multiplier","2","--inspect","head-blank","--validate"]` 生成并测量。把成功回执保存到 `blank.json`，用 `["sculpt","blank.json","head","--inspect","head"]` 加五官。具体范围见随包 `runtime/studio/head_blank.md`。
 
 `sculpt INPUT head --style stylized` 适合小鼻、浅颏唇转折的形检。先调比例，再用 `sculpt D_ID --smooth below-lip 6 .35 --passes 4 --style stylized`。同一头坯已有平滑笔时，可在调整比例的命令加 `--reanchor`，回装失败保留原件。首次形检失败可用 `resume_sculpt_id` 和 `retry_argv` 重新开始。只用成功结果的 `sculpt_id` 接续。桥接错误 JSON 带 `exit_code=1`、`error_code` 和 `error_message`，与返回 2 的测量拦截区分。获取原始输出时同时检查进程返回码。
 

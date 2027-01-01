@@ -2,15 +2,16 @@
 import numpy as np
 
 from morpheion_core.continuity import project
-from morpheion_core.head_profile import blank_lift
+from morpheion_core.head_profile import blank_lift, compact_face
 from morpheion_core import jaw_check
 from morpheion_core.projection import bounds, rays
 from morpheion_core.shape_check import measure
-from portrait_gauge import chin_profile
+from portrait_gauge import border_edges, chin_profile
 
 SAG_LIMIT = .10
 OBLIQUE_LIMIT = .45
 TURN_LIMITS = (-3, 20)
+SILHOUETTE_LIMITS = {12: .10, 20: .15}
 FRONT = ((.52, .60, .68, .74), (85, 92, 99))
 SIDE = ((8, 12, 16, 20, 24, 28), (86, 94))
 
@@ -79,8 +80,84 @@ def _chin_oblique(p, tri, side, lift):
     return result
 
 
+def chin_silhouette(p, tri, height):
+    """Measure each outer jaw envelope in the quick-view orthographic projection.
+
+    Inputs in world mm. height(z) maps a nominal facial station to the generated
+    face. Register the start to the actual free chin so a change in jaw length
+    or chin length does not move the first chord onto the neck. The two spans
+    are fixed vertical distances, and signed sag is horizontal in the image.
+    """
+    # Keep the registration window local even on a very short face. The upper
+    # probe lies below the nose, with an extra 10 mm for the longest chord.
+    step = .25
+    x, y, z = p.T
+    chin = (abs(x) < 12) & (y < -54)
+    if not chin.any():
+        return {}
+    bottom = float(z[chin].min())
+    top = float(height(109))
+    if not np.isfinite([bottom, top]).all() or not 12 <= top-bottom <= 110:
+        return {}
+    grid = np.arange(np.ceil((bottom + 1.) / step)*step, top + 10 + step/2, step)
+    # Clip only by height before finding the outer envelope. Filtering by
+    # Y first would incorrectly accept hidden surfaces behind the neck.
+    h = z[tri]
+    faces = tri[(h.max(axis=1) >= grid[0]) & (h.min(axis=1) <= grid[-1])]
+    a, b, c = faces.T
+    za, zb, zc = z[a], z[b], z[c]
+    cos, sin = np.cos(np.deg2rad(40)), np.sin(np.deg2rad(40))
+    result = {}
+    for side, name in ((1, "X"), (-1, "-X")):
+        # -40 degrees puts +X on the right, +40 puts -X on the left.
+        u = side*cos*x - sin*y
+        front = (u[b]-u[a])*(zc-za) > (u[c]-u[a])*(zb-za)
+        i, j = border_edges(faces[front]).T
+        keep = (z[i] != z[j]) & (np.maximum(u[i], u[j]) > 0)
+        i, j = i[keep], j[keep]
+        if not len(i):
+            return {}
+        # Evaluate the triangle envelope, independent of pixels and shading.
+        n = np.arange(len(grid))
+        curve = np.empty(len(grid))
+        xyz = np.empty((len(grid), 3))
+        # Severely folded meshes can have many silhouette edges. Bound
+        # temporary memory even when every second triangle changes sign.
+        batch = max(1, 500_000 // len(i))
+        for start in range(0, len(grid), batch):
+            rows = slice(start, start + batch)
+            t = (grid[rows, None] - z[i]) / (z[j] - z[i])
+            hit = (t >= 0) & (t <= 1)
+            proj = np.where(hit, u[i] + t*(u[j]-u[i]), -np.inf)
+            k = proj.argmax(axis=1)
+            r = np.arange(len(k))
+            curve[rows] = proj[r, k]
+            xyz[rows] = p[i[k]] + t[r, k, None]*(p[j[k]] - p[i[k]])
+        valid = np.isfinite(curve) & (xyz[:, 1] < -38)
+        missing = np.r_[0, np.cumsum(~valid)]
+        spans = []
+        for span in (12, 20):
+            r = int(span / (2*step))
+            centres = n[(n >= r) & (n < len(grid)-r) & (grid <= top)]
+            idx = centres[missing[centres+r+1] == missing[centres-r]]
+            record = dict(span_mm=span, samples=len(idx), missing=len(centres)-len(idx))
+            if len(idx):
+                earlier, mid, later = curve[idx-r], curve[idx], curve[idx+r]
+                sag = .5*(earlier + later) - mid
+                best = sag.argmax()
+                turn = np.degrees(np.arctan2(later-mid, span/2)
+                                  - np.arctan2(mid-earlier, span/2))
+                record.update(sag_mm=round(max(0., float(sag[best])), 6),
+                              signed_sag_mm=round(float(sag[best]), 6),
+                              at_mm=xyz[idx[best]].round(4).tolist(),
+                              turn_deg=round(float(turn[best]), 4))
+            spans.append(record)
+        result[name] = spans
+    return result
+
+
 def inspect_blank(p, tri, params):
-    """Combine moving bilateral probes with the station's fixed side-jaw jump test."""
+    """Combine moving bilateral probes with the side-jaw jump test."""
     boxes = bounds(p, tri)
 
     def height(z):
@@ -90,7 +167,9 @@ def inspect_blank(p, tri, params):
         d = float(rays(p, tri, axis, np.array([[a, height(z)]]), boxes)[0])
         return d if np.isfinite(d) and d > 25 else None
 
-    # Follow actual geometry. Move the centres, keep all physical spans fixed.
+    # Compact front diagonals follow their two landmarks. Side probes,
+    # oblique chords and tangent spacing retain fixed physical spans.
+    compact = compact_face(params)
     axes = ("X", "-X")
     widths = [first(axis, -40, 95) for axis in axes]
     depth = first("-Y", 0, 88)
@@ -110,7 +189,8 @@ def inspect_blank(p, tri, params):
                     z = height(h)
                     if label == "front":
                         a = sign*x*width
-                        lines.append([a-6*sign, z-6, a+6*sign, z+6])
+                        low, high = (height(h-6), height(h+6)) if compact else (z-6, z+6)
+                        lines.append([a-6*sign, low, a+6*sign, high])
                     else:
                         y = x-depth
                         lines.append([y, z-8, y, z+8])
@@ -124,14 +204,38 @@ def inspect_blank(p, tri, params):
         if not row["samples"] or row["sag_mm"] > OBLIQUE_LIMIT:
             failed.append("oblique_" + axis)
     # Register the contour vertically without rescaling the 3 mm tangent spacing.
-    chin = chin_profile(p - [0, 0, height(60)-60], tri, cutoff=-24)
+    origin = height(60)-60
+    levels = [height(z)-origin for z in (70, 80, 90)] if compact else (70, 80, 90)
+    chin = chin_profile(p - [0, 0, origin], tri, cutoff=-24, levels=levels)
+    # On compact faces the upper jaw may continue past the anterior
+    # clipping plane without forming a second silhouette. Measure both
+    # intersections with that plane, never substitute a width from the neck.
+    clipped = {}
+    if compact and chin["宽mm"]["90"] is None:
+        hits = [first(axis, -24, 90) for axis in axes]
+        if all(x is not None and x > 39 for x in hits):
+            chin["宽mm"]["90"] = round(sum(hits), 3)
+            clipped["90"] = chin["宽mm"]["90"]
     turns = chin.get("转角范围度")
     missing_widths = [int(h) for h, width in chin["宽mm"].items() if width is None]
     if (chin["缺测列"] or missing_widths or not turns
             or turns[0] < TURN_LIMITS[0] or turns[1] > TURN_LIMITS[1]):
         failed.append("chin")
 
-    jaw = list(jaw_check.inspect(p, tri).values())
+    silhouette = chin_silhouette(p, tri, height)
+    for axis in axes:
+        cuts = silhouette.get(axis, [])
+        if not cuts or any(row["missing"] or not row["samples"] for row in cuts):
+            failed.append("silhouette_" + axis)
+            continue
+        for cut in cuts:
+            cut["limit_mm"] = SILHOUETTE_LIMITS[cut["span_mm"]]
+            cut["exceeded"] = cut["sag_mm"] > cut["limit_mm"]
+        # A shallow isolated shoulder is a style choice. Corroborate a
+        # reversal at two scales before refusing the otherwise valid blank.
+        if all(cut["exceeded"] for cut in cuts):
+            failed.append("silhouette_" + axis)
+    jaw = list(jaw_check.inspect(p, tri, params=params).values())
     if not all(row["通过"] for row in jaw):
         failed.append("jaw")
     peaks = [row["峰值"] for row in jaw if row["峰值"] is not None]
@@ -139,13 +243,14 @@ def inspect_blank(p, tri, params):
         jaw_width_mm=round(sum(widths), 3) if None not in widths else None,
         chin_width_mm=chin["宽mm"]["70"], chin_turn_deg=turns,
         chin_turn_limits_deg=list(TURN_LIMITS), missing_chin_columns=chin["缺测列"],
-        missing_chin_widths_mm=missing_widths,
+        missing_chin_widths_mm=missing_widths, clipped_widths_mm=clipped,
         line_count=2*sum(len(offsets)*len(levels) for offsets, levels in (FRONT, SIDE)),
         missing_lines=sum(row["missing"] for row in groups.values()),
         sag_limit_mm=SAG_LIMIT, bulge_ratio_limit=1, lines=groups,
         oblique_chin=oblique, oblique_limit_mm=OBLIQUE_LIMIT,
+        chin_silhouette=silhouette,
         jaw_metrics=["position_mm", "tangent_deg", "curvature_per_mm"],
-        jaw_limits=jaw_check.LIMITS.tolist(),
+        jaw_limits=jaw_check.LIMITS.tolist(), jaw_shift_mm=jaw[0].get("jaw_shift_mm", 0),
         jaw_peak=np.max(peaks, axis=0).tolist() if peaks else None,
         jaw_samples=sum(row["采样点向"] for row in jaw),
         unmeasured_jaw_samples=sum(row["缺测点向"] for row in jaw),

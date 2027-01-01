@@ -391,8 +391,9 @@ def select_face(p, f, fields, pen, region, radius, locked, peak):
     layers_by_name = {item["名称"]: item for item in pen["雕刻"]}
     check({"颧颊", "眉弓", "下巴", "眼窝", "唇缝"} <= layers_by_name.keys(), "需要完整头面层")
     cheek = layers_by_name["颧颊"]
+    brow = anchor(layers_by_name["眉弓"], False)[2]
     sites = {"cheek+x": anchor(cheek, False)[1:], "cheek-x": anchor(cheek, True)[1:],
-             "brow-center": (0, 158), "forehead": (0, 184), "chin": anchor(layers_by_name["下巴"], False)[1:]}
+             "brow-center": (0, brow-8), "forehead": (0, brow+18), "chin": anchor(layers_by_name["下巴"], False)[1:]}
     check(region in FACE_REGIONS, "面部区域无效")
     if region in MOUTH_REGIONS:
         sites[region], guard = face_focus(pen, region)

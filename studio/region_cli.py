@@ -525,7 +525,8 @@ def command(args, verbose, quiet):
     def lateral(p, tri):
         from jaw_check import advisory, compact, inspect
 
-        rows = inspect(p, tri)
+        params = component(raw, name)["形体"]["函数面"]["参数"]
+        rows = inspect(p, tri, params=params)
         bad = {k: v for k, v in rows.items() if not v["通过"]}
         out["侧颌"] = dict(未过=list(bad), **advisory(rows))
         if verbose:

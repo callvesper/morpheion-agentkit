@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from command_catalog import COMMANDS, GROUPS, SESSION, checks
 from morpheion_core.core import check
 from morpheion_core.pages import location
+from recipes import HEAD_OPTIONS
 
 
 @dataclass(frozen=True)
@@ -261,7 +262,7 @@ MODES = {
         "参数化头坯生成与脸型预设", "--preset oval", "用 --list 查参数，先测 inspect FILE head-blank，再接 sculpt FILE head",
         "起稿", "头模 底坯 颅面 头型 头部 三庭 颏弧 颅顶 圆脸 方脸 长脸 心形脸 Q版 "
                "head.cpp cranium.cpp cranium head_basis parametric presets oval round long square heart chibi "
-               "face_height_scale face_width_scale midface_height lower_face_height forehead_height lower_cheek_taper"
+               + " ".join(HEAD_OPTIONS) + " " + " ".join(HEAD_OPTIONS.values())
     ),
     "views --quick": Tool("工程 CPU 多角度快览", "model.blend --output output-dir", "查看轮廓与遮挡，材质和透明另验", words="快渲 无显卡"),
     "loft --quick": Tool("放样 CPU 多角度快览", "recipe.json --output output-dir", "核对形体，正式光影用 --render", words="快渲 无显卡"),

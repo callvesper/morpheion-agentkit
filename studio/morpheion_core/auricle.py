@@ -252,7 +252,7 @@ def bridge(angles, theta, edge, inner):
     return result
 
 
-def collar(rim, angles, theta, surface, side, ear, count):
+def collar(rim, angles, theta, surface, side, ear, count, *, coarse_front=False):
     """Follow the curved scalp across the space between the two root loops.
 
     A direct triangulation spans up to 20 mm under the lobule. Interpolate
@@ -266,6 +266,10 @@ def collar(rim, angles, theta, surface, side, ear, count):
     outer = np.column_stack([sample(y) for y in rim[:, 1:].T])
     inner = ear[: len(theta), 1:]
     t = np.arange(1, count + 1)[:, None] / (count + 1)
+    if coarse_front:
+        # Only four bridge rows are available on the coarse chart. Bring
+        # the first one closer to the cheek while keeping both rims fixed.
+        t = t * (1 - .55*(1-t)*smooth((-outer[:, 0]-10)/12))
     yz = (outer + (inner - outer) * t[:, :, None]).reshape(-1, 2)
     error = sample(side * rim[:, 0] - surface(*rim[:, 1:].T))
     x = surface(*yz.T) + (error * (1 - t) ** 2).ravel()
@@ -399,8 +403,8 @@ def fair_collar(p, tri, edges, chart, cy, cz, amount):
     p[ids, 0] += dx
 
 
-def follow_support(points, chart, source, faces, cy, cz, amount):
-    """Blend the lower anterior collar back to the actual cheek triangles.
+def follow_support(points, chart, source, faces, cy, cz, amount, *, compact=False):
+    """Blend the collar back to the actual cheek and scalp triangles.
 
     The fitted side polynomial is useful on the root itself but extrapolates
     at the mandible. Only touch bridge vertices, never the free pinna.
@@ -409,7 +413,18 @@ def follow_support(points, chart, source, faces, cy, cz, amount):
 
     ids = np.arange(chart["首点"], chart["接区末点"] + 1 - chart["每环"])
     y, z = points[ids, 1:].T
-    w = amount * smooth((cy - y - 13) / 6) * smooth((cz - z - 9) / 9)
+    if compact:
+        # On a short face the anterior seam reaches beyond the scalp fit
+        # even above the ear centre. Return to the measured sheet before
+        # the fit's 25 mm boundary, leaving the pinna and both rims fixed.
+        # The posterosuperior corner can also cross the 32 mm vertical
+        # fit boundary. Restore that whole upper arc without a sharp join
+        # to the anterior weights or changing the lobule.
+        front = smooth((cy - y - 16) / 6)
+        upper = smooth((z - cz - 11) / 11)
+        w = amount * (front + (1 - front)*upper)
+    else:
+        w = amount * smooth((cy - y - 13) / 6) * smooth((cz - z - 9) / 9)
     ids, w = ids[w > 0], w[w > 0]
     if not len(ids):
         return
@@ -441,6 +456,8 @@ def landmarks(p, charts):
 
 
 def patch(mesh, options):
+    from .head_profile import compact_face
+
     cfg = parameters(options)
     info = mesh["函数网格"]
     check(
@@ -496,6 +513,8 @@ def patch(mesh, options):
     parts = [p[used]]
     prev = [mesh.get("original", p)[used]]
     charts = []
+    compact = compact_face(mesh.get("head_parameters"))
+    coarse_front = compact and d == 1
     for side, boundary, angle in root_data:
         height, residual = skin_fit(p, side, cy, cz)
         original = mesh.get("original", p)
@@ -503,8 +522,8 @@ def patch(mesh, options):
         y, z, lift = ear.T
         coords = np.column_stack([side * (height(y, z) + lift), y, z])
         baseline = np.column_stack([side * (old_height(y, z) + lift - relief), y, z])
-        coords = collar(p[boundary], angle, theta, height, side, coords, extra)
-        baseline = collar(original[boundary], angle, theta, old_height, side, baseline, extra)
+        coords = collar(p[boundary], angle, theta, height, side, coords, extra, coarse_front=coarse_front)
+        baseline = collar(original[boundary], angle, theta, old_height, side, baseline, extra, coarse_front=coarse_front)
         first = sum(map(len, parts))
         parts.append(coords)
         prev.append(baseline)
@@ -547,9 +566,13 @@ def patch(mesh, options):
     points = np.vstack(parts)
     original = np.vstack(prev)
     result = part(points, f, [0] * len(f), 0, np.vstack(uvs))
-    if cfg["耳前顺接"] or cfg["耳前保形"]:
+    if compact or cfg["耳前顺接"] or cfg["耳前保形"]:
         for layer, source in ((points, p), (original, mesh.get("original", p))):
             for chart in charts:
+                if compact:
+                    # Fit before fairing, so the lower seam still receives
+                    # its normal continuity and adjacent-hinge checks.
+                    follow_support(layer, chart, source, mesh["f"], cy, cz, 1, compact=True)
                 if cfg["耳前顺接"]:
                     fair_collar(layer, result["f"], result["e"], chart, cy, cz, cfg["耳前顺接"])
                 if cfg["耳前保形"]:

@@ -31,18 +31,33 @@ GENERATORS = {
 }
 
 
+HEAD_CONTROLS = dict(
+    basis=["head_basis", "asymmetry", "contour_blend"],
+    proportions=["face_height_scale", "face_width_scale", "forehead_height",
+                 "midface_height", "lower_face_height"],
+    vault=["head_depth", "skull_width", "forehead_slope", "model_crown", "skull_arc", "temple_arc"],
+    cheeks=["cheekbone_widening", "lower_cheek_widening", "face_width_support",
+            "midface_support", "cheek_offset", "cheek_turn", "lower_cheek_taper"],
+    mandible=["jaw_width_factor", "jaw_offset", "chin_length_offset", "chin_width_offset",
+              "chin_forward", "chin_arc", "neck_width_offset"],
+)
+HEAD_OPTIONS = {"--" + name.replace("_", "-"): name for group in HEAD_CONTROLS.values() for name in group}
 HEAD_CHECK = "inspect FILE head-blank [--validate] 在添加五官前测裸坯曲面。FILE 取自 function_generation.recipe_file。"
 
 
 def head_help():
     return dict(
         usage=["generate head --list", "generate head [--preset NAME] [--params JSON或文件] [--multiplier 2] [--verbose]",
-               "generate head --preset chibi --inspect head-blank --validate",
+               "generate head --preset round --face-height-scale 0.98 --lower-face-height -2 --inspect head-blank --validate",
+               "generate head --head-basis 1 --skull-arc 0.8 --params params.json",
                "generate head --reuse FILE或D_ID --multiplier 2"],
-        example_argv=["generate", "head", "--preset", "round", "--params", '{"chin_width_offset":1}'],
+        head_options=list(HEAD_OPTIONS),
+        example_argv=["generate", "head", "--preset", "round", "--lower-face-height", "-2", "--params", '{"chin_width_offset":1}'],
         head_presets="oval 椭圆（默认）、round 圆脸、long 长脸、square 方脸、heart 心形、chibi Q 版。",
-        head_params="--list 查预设和参数名。--params 覆盖预设，--verbose 查实际值与范围。head_basis 为 0 肖像或 1 颅面。"
-                    "直接指定 1 且省略 --preset 时用颅面默认值。--reuse 沿用同源头坯，不与 --preset 混用。",
+        head_params="--list 查预设和参数名。head_controls 中的键可改成短横线选项，例如 face_height_scale 对应 --face-height-scale。"
+                    "数值选项和 --params 可混用并覆盖初值，同名键只给一次。--verbose 查实际值与范围。"
+                    "head_basis 为 0 肖像或 1 颅面。--head-basis 1 省略 --preset 时用颅面默认值。"
+                    "--reuse 沿用同源参数，不与 --preset 混用。",
         blank_check=HEAD_CHECK,
         next_argv=["inspect", "FILE", "head-blank", "--validate"],
         下一步="通过后用 sculpt FILE head --inspect head 加五官并复核。",
@@ -62,7 +77,7 @@ def native_example(name, details=False, source=False):
     )
     if name=="可调颅面":
         data.update(
-            命令="""./cli 函数 head --参数 '{"head_basis":1}' --倍率 2 --回装""",
+            命令="./cli 函数 head --head-basis 1 --倍率 2 --回装",
             参数="兼容 samples/cranium.cpp。用 generate head --list 查统一参数",
         )
     if name=="局部折痕":
@@ -78,7 +93,7 @@ def native_example(name, details=False, source=False):
     if details:
         data.update(
             输入="函数 file.cpp/- [--参数 JSON或文件] [--倍率 N] [--误差 mm] [--沿用 同源配方文件] [--定尺寸 参数名 X/Y/Z mm] [--重算]",
-            head_blank="generate head --list 查脸型和参数。generate head --preset round --verbose 生成参数化头坯。详见 help generate head。",
+            head_blank="generate head --list 查脸型和参数。generate head --preset round --lower-face-height -2 --verbose 直接指定头坯参数。详见 help generate head。",
             blank_check=HEAD_CHECK,
             head_params="head.cpp 粗模用 model_blockout=1, portrait=1。head_basis=0 肖像，1 颅面。cranium.cpp 默认颅面。"
                         "cheek_volume / nose_tip 需显式 head.cpp 且 model_blockout=0，smile / model_auricle 还需 portrait>0。",

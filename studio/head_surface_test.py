@@ -8,7 +8,7 @@ import unittest
 import numpy as np
 
 from cpp_runner import generate, load_source
-from head_surface import inspect_blank
+from head_surface import chin_silhouette, inspect_blank
 from morpheion_core import json_io
 from morpheion_core.atelier import component
 from morpheion_core.loft import build
@@ -56,7 +56,60 @@ class HeadSurface(unittest.TestCase):
         mesh = build(component(raw)["形体"])[0]
         report = inspect_blank(mesh["v"], mesh["f"], params)
         self.assertEqual(report["missing_lines"], 0)
-        self.assertEqual(set(report["failed"]), {"oblique_X", "oblique_-X"})
+        self.assertEqual(set(report["failed"]), {"oblique_X", "oblique_-X", "silhouette_X", "silhouette_-X"})
+
+    def test_compact_presets_and_landmark_coverage(self):
+        code = load_source(SAMPLES / "head.cpp")
+        presets = json_io.loads((SAMPLES / "head-presets.json").read_bytes())
+        for name, default in presets.items():
+            with self.subTest(preset=name):
+                recipe, info, _ = generate(code, dict(default, face_height_scale=.72))
+                mesh = build(component(recipe)["形体"])[0]
+                report = inspect_blank(mesh["v"], mesh["f"], info["参数"])
+                self.assertEqual(report["failed"], [], report)
+                self.assertEqual(report["unmeasured_jaw_samples"], 0)
+                self.assertGreater(report["jaw_shift_mm"], 0)
+                self.assertEqual(report["missing_lines"], 0)
+                for side in report["chin_silhouette"].values():
+                    for cut in side:
+                        self.assertGreater(cut["samples"], 0)
+                        self.assertEqual(cut["missing"], 0)
+                        self.assertFalse(cut["exceeded"])
+
+    def test_scaled_portrait_shared_coordinates(self):
+        from head_controls import common_grid
+
+        params = json_io.loads((SAMPLES / "head-presets.json").read_bytes())["chibi"]
+        params["face_height_scale"] = .72
+        code = load_source(SAMPLES / "head.cpp")
+        meshes = [build(component(generate(code, params, d)[0])["形体"])[0] for d in (1, 2)]
+        a, b = common_grid(*meshes)
+        np.testing.assert_allclose(a["v"], b["v"], atol=1e-7, rtol=0)
+        report = inspect_blank(meshes[1]["v"], meshes[1]["f"], meshes[1]["head_parameters"])
+        self.assertFalse(report["failed"])
+        for row in report["oblique_chin"].values():
+            self.assertLess(row["sag_mm"], .2)
+
+    def test_compact_chin_in_three_dimensions(self):
+        from head_controls import place_head
+        from morpheion_core.atelier import change
+        from morpheion_core.inspect_surface import scan
+        from morpheion_core.jaw_check import inspect
+
+        params = dict(head_basis=1, 颅弧=.8, 面宽支撑=4.5, 颏宽=.6, 颈宽=-1,
+                      face_height_scale=.72, face_width_scale=1.08, midface_height=-3)
+        raw = generate(load_source(SAMPLES / "head.cpp"), params, 2)[0]
+        pen = json_io.loads((SAMPLES / "head-detail.json").read_bytes())
+        place_head(component(raw)["形体"], pen)
+        for recipe, top in ((raw, 116), (change(raw, None, [("加笔", pen)]), 94)):
+            mesh = build(component(recipe)["形体"])[0]
+            report = scan(mesh["v"], mesh["f"], roi_box=[-40, -108, 72, 40, -45, top])
+            self.assertFalse(report["候选"])
+            self.assertEqual(report["覆盖"]["采样不足"], 0)
+            self.assertGreater(report["覆盖"]["已测无超限"], 2000)
+        # In the absence of explicit parameters the Blender add-on and the
+        # station hash the same fixed-window report.
+        self.assertNotIn("jaw_shift_mm", inspect(mesh["v"], mesh["f"])["下颊跳变"])
 
     def test_preset_blanks(self):
         results = dict(readings(1))
@@ -72,6 +125,62 @@ class HeadSurface(unittest.TestCase):
         self.assertGreater(results["round"]["jaw_width_mm"], results["long"]["jaw_width_mm"])
         self.assertGreater(results["square"]["chin_width_mm"], results["heart"]["chin_width_mm"])
         self.assertGreater(results["cranial_wide"]["jaw_width_mm"], results["cranial"]["jaw_width_mm"])
+
+
+def strip(scale=1., slope=.002, occluded=False):
+    """Right-hand silhouette u(z)=63+slope*(z-90)^2, left-hand silhouette flat."""
+    angle = np.deg2rad(40)
+    def height(v):
+        return 164 + (v-164)*scale
+
+    z = np.arange(height(60), height(109)+13, .25)
+    u = 63 + slope*(z-height(90))**2
+    x = (u-66*np.sin(angle))/np.cos(angle)
+    x0 = (63-66*np.sin(angle))/np.cos(angle)
+    rings = np.zeros((len(z), 6, 3))
+    rings[:, :, :2] = [[-x0,-66], [0,-80], [x0,-66], [40,-35], [0,20], [-40,-35]]
+    rings[:, 2, 0] = x
+    rings[:, :, 2] = z[:,None]
+    if occluded:
+        rings[np.abs(z-height(90)) < 1, 3, 0] = 72  # neck crosses outer jaw
+    i = np.arange((len(z)-1)*6)
+    j = i + np.where(i%6 == 5, -5, 1)
+    faces = np.vstack((np.column_stack([i,j,j+6]), np.column_stack([i,j+6,i+6])))
+    return rings.reshape(-1,3), faces, height
+
+
+class JawProfile(unittest.TestCase):
+    def test_physical_spans_independent_of_length_and_winding(self):
+        for scale in (.70, 1., 1.1):
+            points, faces, height = strip(scale)
+            for tri in (faces, faces[:, ::-1]):
+                result = chin_silhouette(points, tri, height)
+                self.assertEqual(set(result), {"X", "-X"})
+                for sign, side in ((1,"X"), (0,"-X")):
+                    self.assertEqual([r["span_mm"] for r in result[side]], [12,20])
+                    for r in result[side]:
+                        self.assertGreater(r["samples"], 0)
+                        self.assertEqual(r["missing"], 0)
+                        # f(z-h)/2 + f(z+h)/2 - f(z) = slope*h^2 exactly.
+                        self.assertAlmostEqual(r["signed_sag_mm"], sign*.002*(r["span_mm"]/2)**2)
+
+    def test_outward_curvature_is_not_a_dent(self):
+        result = chin_silhouette(*strip(slope=-.002))
+        for r in result["X"]:
+            self.assertEqual(r["sag_mm"], 0.)
+            self.assertLess(r["signed_sag_mm"], 0.)
+
+    def test_neck_interrupts_every_chord_crossing_it(self):
+        result = chin_silhouette(*strip(occluded=True))
+        for r in result["X"]:
+            self.assertGreaterEqual(r["missing"], 4*r["span_mm"])
+            self.assertAlmostEqual(r["signed_sag_mm"], .002*(r["span_mm"]/2)**2)
+        self.assertFalse(any(r["missing"] for r in result["-X"]))
+
+    def test_absent_jaw_never_reports_success(self):
+        p,f,h = strip()
+        p[:,1] += 80
+        self.assertEqual(chin_silhouette(p, f, h), {})
 
 
 if __name__ == "__main__":

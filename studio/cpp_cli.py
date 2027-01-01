@@ -7,6 +7,7 @@ from cpp_runner import generate, load_source
 from loft_payload import publish
 from morpheion_core.atelier import components, samples
 from morpheion_core.core import check
+from recipes import HEAD_CONTROLS, HEAD_OPTIONS
 
 
 SAMPLES = Path(__file__).resolve().parent / "samples"
@@ -21,20 +22,36 @@ def head_catalog():
     return dict(
         default_preset="oval",
         head_presets=head_presets(),
-        head_controls=dict(
-            basis=["head_basis", "asymmetry", "contour_blend"],
-            proportions=["face_height_scale", "face_width_scale", "forehead_height",
-                         "midface_height", "lower_face_height"],
-            vault=["head_depth", "skull_width", "forehead_slope", "model_crown", "skull_arc", "temple_arc"],
-            cheeks=["cheekbone_widening", "lower_cheek_widening", "face_width_support",
-                    "midface_support", "cheek_offset", "cheek_turn", "lower_cheek_taper"],
-            mandible=["jaw_width_factor", "jaw_offset", "chin_length_offset", "chin_width_offset",
-                      "chin_forward", "chin_arc", "neck_width_offset"],
-        ),
-        basis_help="head_basis=0 肖像，1 颅面。显式 --preset 先给初值，--params 覆盖同名项。",
-        usage="""generate head --preset round --params '{"chin_width_offset":0.8}' --verbose""",
+        head_controls=HEAD_CONTROLS,
+        head_options=list(HEAD_OPTIONS),
+        basis_help="--head-basis 0 肖像，1 颅面。--preset 提供初值。数值选项和 --params 可混用，同名键只给一次。",
+        usage="""generate head --preset round --lower-face-height -2 --params '{"chin_width_offset":0.8}' --verbose""",
         下一步="生成时加 --verbose 查当前值、函数默认值和范围。取 recipe_file，先用 inspect FILE head-blank --validate 测裸坯。",
     )
+
+
+def head_overrides(flags, params):
+    """Read direct values into the same internal key space as --params."""
+    from math import isfinite
+
+    rest = []
+    tokens = iter(flags)
+    for flag in tokens:
+        if flag not in HEAD_OPTIONS:
+            rest.append(flag)
+            continue
+        name = HEAD_OPTIONS[flag]
+        key = json.FIELDS.get(name, name)
+        check(key not in params, f"{flag} 与 {name} 指向同一参数，请只指定一次")
+        value = next(tokens, None)
+        check(value is not None and not value.startswith("--"), f"{flag} 需要数值")
+        try:
+            amount = float(value)
+        except ValueError:
+            raise ValueError(f"{flag} 需要数值") from None
+        check(isfinite(amount), f"{flag} 需要有限数值")
+        params[key] = amount
+    return rest
 
 
 def check_blank(params):
@@ -224,7 +241,7 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
         if checks == "头面":
             readings = diagnose(p, tri, head_gauges(shape, tests, p, tri), shape)
         else:
-            readings = diagnose(p, tri, tests)
+            readings = diagnose(p, tri, tests, shape)
         return readings, [k for k, v in readings.items() if not v["通过"]]
 
     choices = []
@@ -326,6 +343,8 @@ def command(args, source, force, verbose, quiet):
 
     params = take("--参数", {}, parameters)
     check(type(params) is dict, "参数应为对象")
+    if head:
+        flags = head_overrides(flags, params)
     prior = take("--沿用", None, str)
     density = take("--倍率", None, int)
     tolerance = take("--误差", None, float)

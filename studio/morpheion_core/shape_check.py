@@ -102,7 +102,8 @@ def diagnose(p, tri, tests, shape=None, previous=None):
         name = spec["名称"]
         check(type(name) is str and name.strip() and name not in report, "截线名称为空或重复")
         if spec["量"] == jaw_check.KIND:
-            report[name] = jaw_check.measure(p, tri, spec, (previous or {}).get(name))
+            params = (shape or {}).get("函数面", {}).get("参数", {})
+            report[name] = jaw_check.measure(p, tri, spec, (previous or {}).get(name), params=params)
             continue
         check("线" in spec and "上下限" in spec, "缺少截线字段")
         if boxes is None:

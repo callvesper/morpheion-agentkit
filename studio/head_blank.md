@@ -29,6 +29,25 @@
 
 `head_basis` 取 0 为肖像控制环，1 为颅面控制曲线。两者共用 [生成函数](samples/head.cpp) 和比例控制。单独用 `--params '{"head_basis":1}'` 保持旧颅面的中性初值。需要带默认五官的颅面起点，可用 `--params '{"head_basis":1,"skull_arc":0.8,"face_width_support":3}'`，再接 `sculpt FILE head`。不同基底的点序含义有别，跨基底时重新放置笔触。旧的 `samples/cranium.cpp` 只负责选择颅面基底，生成器在计算源码摘要前展开内置源码。旧 `samples/head.cpp` 仍支持独立浮雕和试验。
 
+## 直接输入和微调
+
+脸型仅提供初值。可直接指定下表任一项和 `--head-basis`，共 28 个选项。把 JSON 键的下划线换成短横线，加上 `--`。同一条命令中，数值选项与 `--params` 可以混用，同一键只写一次。已生成的裸坯可以用 `--reuse FILE` 沿用参数再改单项。先选定基底，再设置比例和添加五官。
+
+```sh
+./cli generate head --preset round --face-height-scale .72 --chin-width-offset 1 --multiplier 2 --inspect head-blank --validate
+./cli generate head --reuse FILE --chin-width-offset .8 --inspect head-blank --validate
+```
+
+下面是独立输入的短圆脸示例。第一步取回执里的 `function_generation.recipe_file` 替换第二步的 `FILE`。第三步用第二步的 `sculpt_id` 替换 `D_ID`。五官较浅时选用风格化检查。
+
+```sh
+./cli generate head --head-basis 1 --skull-arc .8 --face-width-support 4.5 --face-width-scale 1.08 --face-height-scale .72 --midface-height -3 --chin-width-offset .6 --neck-width-offset -1 --multiplier 2 --inspect head-blank --validate
+./cli sculpt FILE head --strength 鼻尖 .25 --strength 鼻梁 .18 --strength 鼻翼 .22 --strength 眉弓 .55 --strength 颧颊 .45 --eye-gap 6 --eye-width 4 --eye-tip -1.4 --mouth-width 1 --mouth-corner .8 --style stylized --validate
+./cli sculpt D_ID --lower-face-height -2 --chin-width 1 --chin-length -.5 --style stylized --validate
+```
+
+建议在生成阶段用 `--face-height-scale` 做整体缩短，再用 `--midface-height`、`--lower-face-height` 和 `--chin-length-offset` 微调。脸长倍率低于 0.90 时，额外缩短以 Z=104 为中心分摊到眉眼和下巴，颌底随动。二次雕刻时的 `--lower-face-height` 是追加量，`--chin-length` 改动已有下巴。检查组和内置笔跟随新的眼、鼻、口、颏位置。自定义笔保留作者坐标。短脸建议用 2 倍密度复核上睑和耳前接区。短脸用肖像基底时，取样前按固定 UV 跨度混合相邻控制环，减轻缩短后聚在一起的浅带。用颅面基底时，随压缩减弱颏尖笔压，保留独立的下唇支撑。
+
 ## 27 项连续控制
 
 除倍率、权重和偏侧控制外，下表数字为局部毫米控制量。渐变影响的实际尺寸用截线复查。
@@ -36,7 +55,7 @@
 | 部位 | JSON 键与范围 | 调整效果 |
 |---|---|---|
 | 轮廓 | `contour_blend` 0–1，`asymmetry` ±1.5 | 六预设使用 1。肖像基底联动颏侧、下颌到颈部以及颧颞过渡，颅面基底调节颏侧。旧源文件默认 0。偏侧独立调整 |
-| 面部比例 | `face_width_scale` 0.88–1.12，`face_height_scale` 0.90–1.10 | 面宽及眉下脸长倍率，眉线基准 Z=164 |
+| 面部比例 | `face_width_scale` 0.88–1.12，`face_height_scale` 0.68–1.10 | 面宽及脸长倍率，常规倍率以 Z=164 为基准 |
 | 三段高度 | `forehead_height` −10 至 12，`midface_height` ±7，`lower_face_height` ±10 | 正值加长，负值缩短。眉上、眉至鼻底、鼻底至颏底分段平滑过渡 |
 | 头颅 | `skull_width` −10 至 12，`head_depth` ±12，`model_crown` ±10 | 颅宽、后枕深度和颅顶高度 |
 | 颞额 | `skull_arc` 与 `temple_arc` 0–1，`forehead_slope` ±6 | 颅弧、颞弧和额部后倾控制 |
@@ -46,11 +65,12 @@
 | 下巴 | `chin_length_offset`、`chin_width_offset`、`chin_forward` 各 ±4，`chin_arc` 0–4.5 | 颏长、颏宽、前突和颏底弧度 |
 | 颈部 | `neck_width_offset` ±4 | 颈宽 |
 
-总的纵向调节需满足 `abs(102*(face_height_scale-1)+midface_height+lower_face_height+chin_length_offset) <= 15`。单项在范围内仍可能出现组合问题。内置五官的纵向落点和检查窗随脸长、面中和下脸高度移动。自定义笔保留作者坐标。后续 `sculpt --lower-face-height` 是追加量，避免把已写入配方的缩短量再次输入。
+设 `s = face_height_scale`，局部高度 `d = midface_height + lower_face_height + chin_length_offset`。局部合计在 ±15 mm 内，预计颏底高差 `102*(s-1) + 60*max(0, 0.90-s) + d` 在 −28 至 15 mm 内。组合还需实测。过度挤压鼻唇、唇颏空间，笔触侵入颈部保护区或出现翻面时仍会拦截。风格化检查只调整鼻尖、鼻梁和颏唇过渡的造型下限。
 
 ## 复验与沿用
 
 - `head-blank` 仅测未雕刻的头坯。两侧共 48 条 65 点截线同时查弦凹与外拱，轴向弦凹上限 0.10 mm。另在正负 40° 测双侧颏部八向约 12 mm 弦的法向凹深，筛查上限 0.45 mm。两种长度和投影口径不同。斜向检测单列因掠射或跨面排除的样本。颏底按 3 mm 切线检查，侧颌沿用接续、切线、曲率的双尺度连续跳变规则。查 `head_blank.failed`、`missing_lines`、`oblique_chin` 和 `jaw_single_line_exceedances`。检查不覆盖整个颅面，需辅以全件扫描和同机位对照。
+- `chin_silhouette` 在左右 40° 轮廓分别量 12 和 20 mm 高度跨度的水平弦凹。两档筛查值依次为 0.10 和 0.15 mm。单档越线保留 `exceeded`，同侧两档越线或轮廓缺测会拦截。短脸前颊对角线两端随脸长走，斜向、侧向、轮廓弦长和转角间距维持物理单位。侧颌量尺平移量见 `jaw_shift_mm`。若上颌宽度截线在前区没有独立外轮廓，用 Y=−24 处双侧实际交点量边界，记录在 `clipped_widths_mm`。交点缺失或命中颈部仍报缺测。
 - 生成时加 `--inspect head-blank` 可直接筛查，并用 `--try-params` 给 1–12 组覆盖项，按顺序选择第一个合格的裸坯。全未通过则返回 2，不发布失败配方。`--validate` 复核所选曲面的 Blender 求值结果。
 - `sculpt FILE head --inspect head` 加入五官与双耳后再做头面检查。唇下自然转折和颏底缺测窗需单独读。形检合格不代表角色造型通过。
 - `--reuse` 要求同一源码摘要，沿用旧参数，不与预设混用。改大形并随形迁移已有雕刻用同基底 `--replace-base`。保存的独立配方和工程不会被新版本自动改写。D 码与工作区和算法版本绑定，跨版重新读取独立配方或生成底坯。

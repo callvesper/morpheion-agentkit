@@ -11,7 +11,7 @@ def border_edges(visible):
     return unique[count == 1]
 
 
-def chin_profile(p, tri, *, cutoff=-30):
+def chin_profile(p, tri, *, cutoff=-30, levels=(70, 80, 90)):
     """Trace the frontal lower contour. Sample both tangents 3 mm from each test point."""
     a, b, c = p[tri].transpose(1, 0, 2)
     edge = border_edges(tri[np.cross(b - a, c - a)[:, 1] < 0])
@@ -34,8 +34,8 @@ def chin_profile(p, tri, *, cutoff=-30):
             转角范围度=np.round([bend.min(), bend.max()], 3).tolist(),
             最小转角处Xmm=int(x[bend.argmin() + 3]),
         )
-    for h in (70, 80, 90):
-        hits = across(2, h)
+    for h, level in zip((70, 80, 90), levels, strict=True):
+        hits = across(2, level)
         out["宽mm"][str(h)] = (
             round(float(np.ptp(hits)), 3) if np.any(hits < 0) and np.any(hits > 0) else None
         )

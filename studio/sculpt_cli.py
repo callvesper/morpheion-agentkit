@@ -348,7 +348,7 @@ def command(args, verbose, quiet):
         from repair_cli import ReplayFailure, replay_tail
     if profile:
         check(pen and "立耳" in shape, "比例控制需要带耳头面雕刻层")
-        change_proportions(pen, profile)
+        change_proportions(pen, profile, shape)
     if pen and "head_proportions" in pen:
         summary["head_proportions"] = pen["head_proportions"]
     if features:

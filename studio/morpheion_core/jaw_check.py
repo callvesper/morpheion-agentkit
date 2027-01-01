@@ -54,17 +54,24 @@ def sustained(delta, shape, i, j, axis, step):
     return np.swapaxes(result, 0, 1 - axis)[i, j]
 
 
-def measure(p, tri, spec, previous=None, step=0.5):
+def measure(p, tri, spec, previous=None, step=0.5, *, params=None):
+    from .head_profile import blank_lift, compact_face
+
     check(spec in gauges() and step in (0.5, 0.25), "侧颌跳变使用内置机位与毫米步距")
+    # Register to the lower cheek without stretching either physical probe.
+    shift = 0
+    if compact_face(params):
+        shift = round(float(blank_lift(82, params)) / step)*step
+        check(-16 <= shift <= 32, "头坯下颌测区超出可用范围")
     side = 1 if spec["方向"] == "X" else -1
     y = np.arange(-68, -8, step)
-    z = np.arange(78, 141, step)
+    z = np.arange(78, 141, step) + shift
     r, _ = project(p[:, [1, 2, 0]] * [1, 1, -side], tri, y, z)
     r = -r
     # The longest probe reaches Y=-14, short of the free helix even for a
     # lowered, tilted pinna. Its first hit must still lie on the same cheek.
     core = (
-        (z[:, None] >= 90 + 0.25 * np.maximum(0, y + 48)) & (z[:, None] <= 125) & (y >= -57) & (y <= -23)
+        (z[:, None] >= 90 + shift + 0.25 * np.maximum(0, y + 48)) & (z[:, None] <= 125 + shift) & (y >= -57) & (y <= -23)
     )
     r[r <= 25] = np.nan
 
@@ -84,7 +91,7 @@ def measure(p, tri, spec, previous=None, step=0.5):
     for axis, label in enumerate(("Z", "Y")):
         # Close to the root the long probe would run onto the pinna. Use
         # the short pair alone and require a signed run on unfiltered lines.
-        near = (z[:, None] >= 99) & (z[:, None] <= 130) & (y > -23) & (y <= -16 - axis * 6)
+        near = (z[:, None] >= 99 + shift) & (z[:, None] <= 130 + shift) & (y > -23) & (y <= -16 - axis * 6)
         i, j = np.nonzero(core | near)
         xyz = np.column_stack((side * r[i, j], y[j], z[i]))
         outer = core[i, j]
@@ -134,11 +141,13 @@ def measure(p, tri, spec, previous=None, step=0.5):
         峰位mm=dominant.get("峰位mm"),
         沿=dominant.get("沿"),
         分线=lines,
+        # Preserve the fixed-probe report digest used by add-on cross-checks.
+        **({"jaw_shift_mm": shift} if shift else {}),
     )
 
 
-def inspect(p, tri, *, step=0.5):
-    return {s["名称"]: measure(p, tri, s, step=step) for s in gauges()}
+def inspect(p, tri, *, step=0.5, params=None):
+    return {s["名称"]: measure(p, tri, s, step=step, params=params) for s in gauges()}
 
 
 def advisory(rows):

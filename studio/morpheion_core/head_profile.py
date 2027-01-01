@@ -21,24 +21,55 @@ def validate(options):
 
 
 def blank_lift(z, params):
-    """Generated front centreline displacement in mm below the fixed brow datum."""
+    """Front displacement in mm. Below .90 the additional scale pivots at Z=104."""
     below = np.maximum(164 - z, 0.)
-    return (below * (1 - params.get("face_height_scale", 1))
+    scale = params.get("face_height_scale", 1)
+    return (below * (1 - scale) - 60 * max(0., .9-scale)
             - params.get("midface_height", 0) * smootherstep(below / 48)
             - params.get("lower_face_height", 0) * smootherstep((below - 48) / 56))
 
 
-def lift(z, profile):
+def compact_face(params):
+    return (params is not None and "head_basis" in params
+            and number(params.get("face_height_scale", 1), .68, 1.1, "face_height_scale") < .9)
+
+
+def station(z, params):
+    """World height of a secondary sculpt station on a compact generated face."""
+    if compact_face(params):
+        return float(z + blank_lift(z, params))
+    return z
+
+
+def falloff(z, low, high, params):
+    a, b = station(low, params), station(high, params)
+    check(b > a, "头坯纵向落点顺序异常")
+    return smootherstep((b - z) / (b - a))
+
+
+def lift(z, profile, params=None):
     """Anchor the orbital rim. Move the nose base less than the lips, the chin at full weight."""
-    return (-profile.get("lower_face_height", 0) * smootherstep((137 - z) / 75)
-            - profile.get("chin_length", 0) * smootherstep((91 - z) / 26))
+    return (-profile.get("lower_face_height", 0) * falloff(z, 62, 137, params)
+            - profile.get("chin_length", 0) * falloff(z, 65, 91, params))
 
 
-def shifts(profile):
-    chin = float(lift(69, profile))
-    mouth = float(lift(94, profile)) + profile.get("mouth_height", 0)
-    nose = float(lift(114, profile))
-    check(mouth - chin > -12 and nose - mouth > -9, "唇颏或鼻唇间距过窄，请减少纵向压缩")
+def shifts(profile, params=None):
+    chin_z = station(69, params)
+    mouth_z = station(94, params)
+    # The compact brush group and inspection line are registered at the tip.
+    nose_z = station(116, params) if compact_face(params) else 114
+    chin = float(lift(chin_z, profile, params))
+    mouth = float(lift(mouth_z, profile, params)) + profile.get("mouth_height", 0)
+    nose = float(lift(nose_z, profile, params))
+    # The original 25 and 20 mm spacings allowed contractions of 12 and
+    # 9 mm. Keep both those caps and the remaining physical clearance.
+    if params and "head_basis" in params:
+        # Legacy brush deltas above may be expressed relative to the
+        # neutral head, but clearance is always measured on the actual face.
+        chin_z, mouth_z, nose_z = (z + blank_lift(z, params) for z in (69, 94, 116))
+    check(mouth - chin > max(-12, 13 - (mouth_z - chin_z))
+          and nose - mouth > max(-9, 11 - (nose_z - mouth_z)),
+          "唇颏或鼻唇间距过窄，请减少纵向压缩")
     return {"下巴": chin, "口周": mouth, "唇缝": mouth, "上唇": mouth, "下唇": mouth,
             "鼻翼": nose, "鼻尖": nose, "鼻梁": 0.}
 
@@ -46,7 +77,8 @@ def shifts(profile):
 def deform(mesh, profile):
     """Change the blank before drawing relief. Fade out before the nape, ear roots and neck."""
     validate(profile)
-    offsets = shifts(profile)
+    params = mesh.get("head_parameters", {})
+    offsets = shifts(profile, params)
     info = mesh["函数网格"]
     check(info["类型"] == "球面", "比例控制需要肖像头坯")
     p = mesh["v"]
@@ -56,37 +88,38 @@ def deform(mesh, profile):
     band = smootherstep(((np.arange(len(p)) // u + 1) / v - .223) / .109)
     face = smootherstep((-y - 27) / 38) * band
     side = smootherstep((-y - 24) / 36) * band
-    chin = smootherstep((89 - z) / 20)
+    chin = falloff(z, 69, 89, params)
     q = p.copy()
-    q[:, 2] += face * (lift(z, profile) - profile.get("chin_roundness", 0) * chin
+    q[:, 2] += face * (lift(z, profile, params) - profile.get("chin_roundness", 0) * chin
                        * smootherstep(abs(x) / 22) * smootherstep((49 - abs(x)) / 23))
     # Broad, shallow support between the chin pad and lower lip, not a second chin tip.
-    support = 76.5 + .55 * offsets["下巴"] + .45 * offsets["下唇"]
+    span = (station(94, params) - station(69, params)) / 25
+    support = station(76.5, params) + .55 * offsets["下巴"] + .45 * offsets["下唇"]
     strength = min(1., abs(profile.get("lower_face_height", 0)) / 6 + abs(profile.get("chin_length", 0)) / 4
                    + abs(profile.get("chin_roundness", 0)) / 3)
     if strength:
         # A broad chin already supports the lower lip. Measure transverse relief on the
         # unedited surface, independently of generator, point count and camera.
         from .projection import rays
-        depth = rays(p, mesh["f"], "-Y", np.array([[-16., 76.], [0., 76.], [16., 76.]]))
+        level = station(76, params)
+        depth = rays(p, mesh["f"], "-Y", np.array([[-16., level], [0., level], [16., level]]))
         check(np.all(depth > 45), "无法在颏部定位横截线，请检查头坯")
         strength *= smootherstep((depth[1] - .5 * (depth[0] + depth[2]) - 2.8) / 2.8)
-    pad = np.exp(-(x / 29)**2 - ((q[:, 2] - support) / 8.4)**2)
-    flank = np.exp(-((abs(x) - 19) / 15)**2 - ((q[:, 2] - support - 4.7) / 8.3)**2)
+    pad = np.exp(-(x / 29)**2 - ((q[:, 2] - support) / (8.4 * span))**2)
+    flank = np.exp(-((abs(x) - 19) / 15)**2 - ((q[:, 2] - support - 4.7 * span) / (8.3 * span))**2)
     spread = pad + .8 * flank * smootherstep(abs(x) / 16)
-    params = mesh.get("head_parameters", {})
     blend = number(params.get("contour_blend", 0), 0, 1, "contour_blend")
     correction = (.72 * strength + profile.get("chin_support", 0)) * spread
     if strength and blend:
         # The new blank already carries the flanks. Keep automatic support
         # near the centre and follow the actual height of the chin tip.
         centre = 69 + blank_lift(69, params) + offsets["下巴"]
-        tip = np.exp(-(x / 9)**2 - ((q[:, 2] - centre) / 9.5)**2)
+        tip = np.exp(-(x / 9)**2 - ((q[:, 2] - centre) / (9.5 * span))**2)
         narrow = .78 * pad * np.exp(-(x / 8)**2) + .5 * tip
         correction += .72 * strength * blend * (narrow - spread)
     q[:, 1] -= face * correction
     # Width controls are total left-to-right changes, with no seam at X=0.
     q[:, 0] += .5 * np.tanh(x / 16) * (
         profile.get("chin_width", 0) * face * chin
-        + profile.get("jaw_width", 0) * side * smootherstep((126 - z) / 31) * (1 - chin))
+        + profile.get("jaw_width", 0) * side * falloff(z, 95, 126, params) * (1 - chin))
     return q
