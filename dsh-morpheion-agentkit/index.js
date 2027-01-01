@@ -55,14 +55,14 @@ const tools = {
     preview: flag('只看方案，不写清单。'),
   }],
   search: ['查询造型台命令、输入模板、侧栏或验证方法。留空取短目录。', {
-    query: string('中文症状、英文命令、工作台或子模式。'),
+    query: string('中文症状、英文命令、工作台或子模式。曲面、curvature、zebra、光顺均可查 surface-scan。'),
     help: flag('查询命令、完整专项名称或环境主题，如 mesh、inspect --delivery、figure face --preset、blender、version。不要附文件或执行参数。'), verbose,
     capabilities: flag('列出能力目录，按检查类别、工具、工作台、输入筛选。'),
     category, tool, group: label('工作台 ID。'), input: label('输入角色名或扩展名。'),
     limit: {type:'integer', minimum:1, maximum:100, description:'每页条数，1–100。'},
     offset: {type:'integer', minimum:0, description:'结果偏移，第一页从 0 开始。'},
   }],
-  execute: ['在会话工作目录运行造型台 CLI，含 Blender 求值。遵循授权，优先副本。返回码 2 表示拦截。', {
+  execute: ['在会话工作目录运行造型台 CLI，含 Blender 求值。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
     argv: array('CLI 参数，首项为英文命令，如 ["loft","knob.json","--validate","--next"]。不含 shell 或 cli 前缀。'),
     reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item、items 或 bind_spec。与 argv 二选一。'),
     bind_spec: flag('按本任务 from_spec 登记的完整路径与摘要一次关联全部项。配合 inspect --delivery --spec 或 reuse_report，核对 binding_summary。与 item、items 互斥。'),
@@ -71,7 +71,7 @@ const tools = {
     task, item, stdin: string('仅在参数使用 - 时提供的标准输入文本。'),
     output: string('将 stdout 原样保存在工作区内的新文件，如 knob.json。已有文件拒写。'),
   }],
-  diagnose: ['只读指定测量文件或通用结构读数，用 plan 诊断并保留所有阻塞项。', {
+  diagnose: ['report-diagnose 只诊断已有报告。检查曲面请改用 execute，argv 例如 ["surface-scan","file.blend","--object","Head","--maps","scan-01"]。', {
     reports: array('显式 JSON 报告路径，每个独立来源一项。'),
     measurements: string('formkit.measurements.v1 的 JSON 字符串。与 reports 二选一。'),
     sample: string('单份报告中的样本或任务名。'), verbose, task, item,

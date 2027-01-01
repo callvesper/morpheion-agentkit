@@ -441,7 +441,7 @@ class InterfaceTest(unittest.TestCase):
                 run(ref, *opts)
 
     def test_routes(self):
-        self.assertEqual((len(GROUPS), len(COMMANDS), len(set(COMMANDS.values()))), (6, 82, 82))
+        self.assertEqual((len(GROUPS), len(COMMANDS), len(set(COMMANDS.values()))), (6, 84, 84))
         self.assertEqual(sum(map(len, checks().values())), len(CHECKS))
         for name in [*GROUPS, *COMMANDS, *examples(), "figure"]:
             with self.subTest(name=name):

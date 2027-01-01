@@ -10,6 +10,7 @@ FLAGS = pairs("""
     lower-face-height:下脸高度 chin-length:颏部长度 chin-width:颏部宽度 chin-roundness:颏部圆度 chin-support:颏部支撑
     jaw-width:颌宽 mouth-height:口位高度 nose-height:鼻突高度
     smooth:区域平滑 soften-crease:局部去褶 reshape:区域重塑
+    roi-box:范围框 maps:诊断图 reference-object:对照对象
     quick:快览 device:渲染设备 samples:渲染采样
     resume:续测 log:日志 days:天数 isolated:独立进程 status:后台状态 stop:停试修
     numeric:数值 visual:观感 rank:排序
@@ -259,7 +260,7 @@ def dispatch(argv, run):
 
         return with_next(name, args, lambda argv: dispatch(argv, run))
     # Delivery uses its own ASCII flags. Pass paths through unchanged.
-    if name in ("export", "audit", "report") or (name == "inspect" and args[:1] == ["--delivery"]):
+    if name in ("export", "audit", "report", "report-diagnose") or (name == "inspect" and args[:1] == ["--delivery"]):
         return run([op, *args])
     if name == "example" and args:
         check(args[0] in examples() or args[0] in COMMANDS, "Use ./cli help example")

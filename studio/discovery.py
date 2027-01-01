@@ -15,6 +15,7 @@ PROTECTION = (("轮廓", "preserve_silhouette"), ("UV", "preserve_uv"), ("权重
 # Specific modes have different input contracts even within the same command.
 RANKING = r"候选.{0,16}(?:排序|排名|预筛|排队)|(?:排序|预筛).{0,8}候选"
 SIGNALS = (
+    ("surface-scan", r"曲面扫描|表面折痕|曲面折痕|光顺检查|曲率图|斑马纹|反射条纹|inspect_surface\.scan|\b(?:curvature|zebra|crease)\b"),
     ("sections", r"(?:肩部|肩峰|关节|肘部|膝部).{0,5}(?:尖角|台阶|突折)"),
     ("protect", r"未回位|未复位|不能回位|归零残差|恢复.{0,8}残留"),
     ("outline", r"轮廓.{0,6}(?:偏差|误差|偏离)"),

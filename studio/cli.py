@@ -11,6 +11,9 @@ def main(argv):
     if args[:1] == ["运行审计"]:
         from audit_cli import command
         return command(args[1:])
+    if args[:1] == ["报告诊断"]:
+        from diagnosis_cli import command
+        return command(args[1:])
     if args[:1] == ["报告查阅"]:
         from report_view import command
         return command(args[1:])
@@ -403,9 +406,19 @@ def main(argv):
             ],
             口径="先切三角面再裁世界范围。原点px 为世界原点在图上的位置。行号朝下，侧用左、右、双。缺测和超限返回 2。限移需要对照。",
         ), 0
-    if args == ["帮助", "诊断"]:
+    if args == ["帮助", "报告诊断"]:
+        return dict(用法="report-diagnose --report report.json [--report more.json] [--sample NAME] [--verbose]",
+                    输入="已保存的测量报告。也可用 --input measurements.json 或 plan --report FILE。",
+                    geometry="检查网格请用 surface-scan MODEL.blend --object NAME。"), 0
+    if args in (["帮助", "诊断"], ["帮助", "曲面扫描"]):
         return dict(
-            用法="诊断 配方/D码/- [--回装 | --对测插件] [--保护球 X Y Z R] [--视向 -Y] [--查 版本/J1]",
+            用法="surface-scan 配方/D_ID/- 或 MODEL.blend --object NAME [--view -Y] [--roi-box X0 Y0 Z0 X1 Y1 Z1] [--guard-sphere X Y Z R] [--reference BEFORE] [--reference-object NAME] [--maps NEW_DIR] [--query VERSION/J1]",
+            aliases="CLI diagnose 与 surface-scan 相同。DSH diagnose 只读报告，等价于 report-diagnose --report FILE。",
+            input_scope="配方用 --validate 回装或 --cross-check 全表面联测。.blend 只读冷开当前帧，使用求值点号。用 inspect --delivery MODEL.blend --list 查物体名。",
+            roi="闭区间，依次给世界毫米 XYZ 下界、XYZ 上界。仅筛测点，完整网格用于遮挡、邻域和拓扑。",
+            maps="--maps 新目录输出曲率、双尺度折痕热图、斑马纹和 scan.json 报告。默认从 -Y 看。测量只在指定 --view 时排除遮挡。对照图左参照右当前。详见 inspection.md。",
+            examples=[["surface-scan","model.blend","--object","Head","--view","-Y","--maps","scan-01"],
+                      ["surface-scan","D_ID","--validate","--reference","OLD_ID","--maps","scan-02"]],
             量值="世界毫米，横向沿局部折痕法截线。两环、三环分别拟合折角，两档一致需同号并抵消平滑变化。",
             定位="插件使用回装版。视向只算所选件自遮挡。保护先于遮挡，邻域支持不全归入采样不足。",
             返回="0 完整无超限，2 有候选、拓扑问题或缺测。候选包含设计硬边和自然转折，明细列全区。",
@@ -711,7 +724,7 @@ def main(argv):
         raise ValueError("可用试样 " + "、".join(list(GENERATORS) + list(STUDIES)))
     if op == "动作":
         from pose_cli import command
-    elif op == "诊断":
+    elif op in ("诊断", "曲面扫描"):
         from surface_cli import command
     elif op == "形检":
         from shape_check import command

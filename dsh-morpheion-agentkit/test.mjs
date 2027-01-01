@@ -160,6 +160,14 @@ try {
   const task='knob'
   const query='袖口穿手，黑线'
   assert.ok((await call('morpheion_agentkit_search',{query:'减面'})).model_tools['mesh --lod'])
+  for(const query of ['曲面','curvature','zebra','光顺','inspect_surface.scan']){
+    const entry=await call('morpheion_agentkit_search',{query})
+    assert.ok(entry.model_tools['surface-scan'],query)
+    assert.equal(entry.recommended_tool,'surface-scan')
+    assert.equal(entry.example_argv[0],'surface-scan')
+  }
+  const surfaceHelp=await call('morpheion_agentkit_search',{query:'曲面',help:true})
+  assert.ok(surfaceHelp.model_usage.includes('--roi-box') && surfaceHelp.model_usage.includes('--maps'))
   const guide=await call('morpheion_agentkit_search',{query:'blender',help:true})
   assert.equal(guide.topic,'blender')
   assert.equal((await call('morpheion_agentkit_search',{query:'inspect --delivery',help:true})).tool,'inspect --delivery')
@@ -201,6 +209,21 @@ try {
   const checked=await resume('morpheion_agentkit_execute',{argv:['inspect','--delivery','model.blend','--spec','spec.json']})
   assert.equal(checked.model_results.model_sha256,saved.model_results.sha256)
   assert.equal(checked.model_results.passed,true)
+  const scanInventory=await resume('morpheion_agentkit_execute',{argv:['inspect','--delivery','model.blend','--list']})
+  const name=scanInventory.model_results.mesh_candidates[0]
+  const measured=await resume('morpheion_agentkit_execute',{argv:['surface-scan','model.blend','--object',name,
+    '--view','-Y','--roi-box','-30','-30','-5','30','30','25','--reference','model.blend',
+    '--maps','surface-maps','--verbose'],summary:true,output:'surface.json'})
+  assert.ok(existsSync(measured.preview_sheet))
+  assert.equal(measured.model_results.surface_maps.images.length,3)
+  assert.ok(measured.model_results.model_version)
+  assert.ok(existsSync(measured.model_results.surface_maps.scan_file))
+  const rawSurface=JSON.parse(await readFile('surface.json','utf8'))
+  assert.equal(rawSurface.source_mesh.model_sha256,saved.model_results.sha256)
+  assert.equal(rawSurface.surface_comparison.identical_triangle_indices,true)
+  const report=await resume('morpheion_agentkit_execute',{argv:['report-diagnose','--report','surface.json']})
+  const compat=await resume('morpheion_agentkit_diagnose',{reports:['surface.json']})
+  assert.deepEqual(report.model_results,compat.model_results)
   const checks=['surface_quality','dimensional_accuracy','topology','deformation','delivery'].map(category=>({category}))
   const qa={task:'qa'}
   const menu=await resume('morpheion_agentkit_search',{capabilities:true,category:'delivery',input:'blend',limit:1})

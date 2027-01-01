@@ -126,6 +126,11 @@ def search(args):
         for k in options:
             if k in args:
                 argv.extend(["--" + k, str(args[k])])
+    elif args.get("help") and word.casefold() in {
+        "曲面", "光顺", "曲面折痕", "曲率", "折痕", "曲率图", "斑马纹", "curvature", "zebra",
+        "crease", "heatmap", "smoothness", "inspect_surface.scan",
+    }:
+        argv = ["help", "surface-scan"]
     elif args.get("help"):
         check(word == "版本" or re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*(?: +(?:--)?[a-zA-Z][a-zA-Z0-9_-]*)*", word),
               "请给命令或已登记的专项名称，例如 inspect --delivery。关键词查询请去掉 help。")
@@ -682,8 +687,8 @@ def execute(folder, args, diagnose=False):
     if diagnose:
         files = args.get("reports", [])
         text = args.get("measurements")
-        check(bool(files) != bool(text), "reports 与 measurements 应提供且只提供一项")
-        argv = ["plan"]
+        check(bool(files) != bool(text), "仅诊断已有报告，reports 与 measurements 选一项。网格扫描用 execute 的 surface-scan")
+        argv = ["report-diagnose"]
         for path in files:
             argv.extend(["--report", str(local(path))])
         if text:
@@ -708,7 +713,7 @@ def execute(folder, args, diagnose=False):
         or (argv[:2] == ["inspect", "--delivery"] and "--list" in argv)
         or argv[:3] == ["detail", "--surface", "--check"]
     )
-    kind = "诊断" if diagnose else "工具试片" if example else "辅助" if auxiliary else "执行"
+    kind = "诊断" if diagnose or argv[0] == "report-diagnose" else "工具试片" if example else "辅助" if auxiliary else "执行"
     linked = bool(ids) or whole
     measured = [v for v in argv if v not in ("--next", "--verbose", "--pretty")]
     delivery = (kind == "执行" and measured[:2] == ["inspect", "--delivery"] and len(measured) == 5
@@ -754,7 +759,8 @@ def execute(folder, args, diagnose=False):
             for key in ("雕刻码", "上一步", "resume_sculpt_id"):
                 if (not code or key == "resume_sculpt_id") and re.fullmatch(r"D[0-9a-f]{20}", str(data.get(key))):
                     out[key] = data[key]
-        if argv[0] in ("loft", "views") and "--quick" in argv and isinstance(data, dict) and data.get("preview_sheet"):
+        if (isinstance(data, dict) and data.get("preview_sheet")
+                and ((argv[0] in ("loft", "views") and "--quick" in argv) or argv[0] in ("surface-scan", "diagnose"))):
             out.update(preview_sheet=data["preview_sheet"], sheet_columns=data["sheet_columns"],
                        sheet_usage=data["sheet_usage"])
         if output:
@@ -818,6 +824,18 @@ def continuation(data):
     if type(data) is not dict:
         return {}
     kept = {}
+    if "surface_metrics" in data:
+        for key in ("版本", "覆盖", "surface_metrics", "roi_box_mm", "view_axis", "候选数", "两档一致点数"):
+            if key in data and len(dump(data[key])) < 360:
+                kept[key] = data[key]
+        for group, keys in (("surface_maps", ("scan_file", "images")),
+                            ("source_mesh", ("object_name", "model_sha256")),
+                            ("surface_comparison", ("reference_version", "after_minus_before", "identical_triangle_indices"))):
+            section = data.get(group)
+            if type(section) is dict:
+                reduced = {k: section[k] for k in keys if k in section}
+                if len(dump(reduced)) <= 800 and len(dump(kept)) + len(dump(reduced)) < 1680:
+                    kept[group] = reduced
     for key in ("雕刻码", "上一步", "resume_sculpt_id", "保留原件", "形检", "样件编号", "配方文件", "样件",
                 "工程", "project", "输出", "verified", "sha256", "复查码", "复测码", "未过", "提示", "原因", "排除",
                 "face_region", "chin_transition", "curvature_comparison", "轮廓差mm", "邻区新增", "全窗峰度", "原峰度", "移量mm", "applied_strength", "vertex_index"):
@@ -901,8 +919,11 @@ def main(action, default_task, args):
         result = status(folder, args)
     elif action == "review":
         result = review(folder, args)
-    elif action in ("execute", "diagnose"):
-        result = execute(folder, args, action == "diagnose")
+    elif action == "surface-scan":
+        check(type(args.get("argv")) is list and args["argv"] and not args.get("reuse_report"), "surface-scan 需要 argv 指定输入")
+        result = execute(folder, {**args, "argv": ["surface-scan", *args["argv"]]})
+    elif action in ("execute", "diagnose", "report-diagnose"):
+        result = execute(folder, args, action != "execute")
     else:
         raise ValueError("未识别的操作")
     return bounded(result, folder, args.get("preview"))

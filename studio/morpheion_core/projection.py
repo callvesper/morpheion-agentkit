@@ -52,6 +52,26 @@ def intersections(p, tri, direction, uv, boxes=None):
                 yield i, (weights * z[hit]).sum(1), ids[hit], weights
 
 
+def _expand_batches(count, size=65_536):
+    """Stream (group, offset within group), even when one group exceeds a batch."""
+    ends = np.cumsum(count, dtype=np.int64)
+    total = int(ends[-1]) if len(ends) else 0
+    for start in range(0, total, size):
+        position = np.arange(start, min(total, start + size), dtype=np.int64)
+        group = np.searchsorted(ends, position, side="right")
+        yield group, position - ends[group] + count[group]
+
+
+def _candidate_batches(lo, hi, n, counts, offset, order):
+    # Stream the triangle-to-cell links and then the cell-to-query links.
+    # All batches use the same full mesh, grid and original query indices.
+    width, height = (hi - lo + 1).T
+    for k, index in _expand_batches(width * height):
+        bucket = (lo[k, 1] + index // width[k]) * n + lo[k, 0] + index % width[k]
+        for link, local in _expand_batches(counts[bucket]):
+            yield k[link], order[offset[bucket[link]] + local]
+
+
 def visible(xyz, faces, ids):
     """First-hit test at exact projected vertex positions. Bins accelerate lookup only.
 
@@ -81,28 +101,24 @@ def visible(xyz, faces, ids):
         & (low[1] <= base[1] + span[1])
         & (high[2] > xyz[ids, 2].min() + 1e-7)
     )
+    # Reject edge-on triangles before expanding dense bins. In a collapsed
+    # projection these alone can otherwise produce a quadratic number of pairs.
+    a, b, c = xyz[faces[use], :2].transpose(1, 0, 2)
+    u, v = b - a, c - a
+    use[use] = np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]) > 1.e-10
+    del a, b, c, u, v
     tri = faces[use]
     lo, hi = cells(low[:2, use].T), cells(high[:2, use].T)
-    width, height = (hi - lo + 1).T
-
-    def expand(count, limit):
-        size = int(count.sum())
-        check(size <= limit, "投影重叠过密，请分区雕刻或减少输入面")
-        link = np.repeat(np.arange(len(count)), count)
-        local = np.arange(size) - (np.cumsum(count) - count)[link]
-        return link, local
-
-    k, index = expand(width * height, 2500000)
-    bucket = (lo[k, 1] + index // width[k]) * n + lo[k, 0] + index % width[k]
-    link, index = expand(counts[bucket], 5000000)
-    hit = order[offset[bucket[link]] + index]
-    face = k[link]
     keep = np.ones(len(ids), bool)
-    for start in range(0, len(hit), 100000):
-        selection = slice(start, start + 100000)
-        target = hit[selection]
+    for face, target in _candidate_batches(lo, hi, n, counts, offset, order):
+        pending = keep[target]
+        if not pending.any():
+            if not keep.any():
+                break
+            continue
+        shape = tri[face[pending]]
+        target = target[pending]
         point = xyz[ids[target]]
-        shape = tri[face[selection]]
         test = (xyz[:, 2][shape].max(1) > point[:, 2] + 1e-7) & (shape != ids[target, None]).all(1)
         if not test.any():
             continue
@@ -110,11 +126,10 @@ def visible(xyz, faces, ids):
         u, v = b - a, c - a
         x, y, z = (point[test] - a).T
         det = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
-        valid = abs(det) > 1.0e-10
-        inv = 1 / np.where(valid, det, 1)
+        inv = 1 / det
         s = (x * v[:, 1] - y * v[:, 0]) * inv
         t = (u[:, 0] * y - u[:, 1] * x) * inv
-        valid &= (s >= -1e-8) & (t >= -1e-8) & (s + t <= 1 + 1e-8)
+        valid = (s >= -1e-8) & (t >= -1e-8) & (s + t <= 1 + 1e-8)
         behind = z + 1.0e-6 < u[:, 2] * s + v[:, 2] * t
         keep[target[test][valid & behind]] = False
     return keep

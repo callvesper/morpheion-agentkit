@@ -332,6 +332,8 @@ Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://githu
 
 ## 诊断、试修与复查
 
+二次雕刻后，用 `./cli surface-scan after.blend --object Head --view -Y --reference before.blend --maps compare-01` 对照实际求值面。用 `--roi-box xmin ymin zmin xmax ymax zmax` 限定世界毫米区域。查曲率、折痕和斑马纹见[曲面扫描](inspection.md)。分析报告用 `./cli report-diagnose --report compare-01/scan.json`。
+
 ```bash
 ./cli generate samples/crease.cpp | ./cli preview - --unique --keep-outline --keep-volume
 ./cli help brush

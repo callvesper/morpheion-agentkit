@@ -21,7 +21,7 @@ GROUPS = {
         ornaments:饰组 locks:发束 groom:梳理 strand:沿束
     """),
     "diagnostics": pairs("""
-        diagnose:诊断 inspect:形检 station:测站 detail:细检 outline:轮廓 region:区域 assembly:组检
+        surface-scan:曲面扫描 diagnose:诊断 report-diagnose:报告诊断 inspect:形检 station:测站 detail:细检 outline:轮廓 region:区域 assembly:组检
         protect:局部保护 review:复核 probe:图点 view:视窗 views:多视 grid:格纹
     """),
     "dynamics": pairs("""

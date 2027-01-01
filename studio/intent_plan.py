@@ -20,7 +20,7 @@ class Goal:
 DELIVERY = "inspect --delivery"
 CHECK_BATCH = 32
 GOALS = {
-    "surface_quality": Goal(("detail --surface", "detail --chord", "diagnose", "protect"),
+    "surface_quality": Goal(("detail --surface", "detail --chord", "surface-scan", "diagnose", "protect"),
                             ("baseline", "candidate", "surface_metrics", "coverage"),
                             "同站对比表面和参照，复查邻区、轮廓与保护点。"),
     "dimensional_accuracy": Goal((DELIVERY, "measure", "outline", "inspect"),
@@ -57,7 +57,7 @@ KEYS = (*TOOLS, *MODES)
 GROUP = {key: name for name, ids in GROUPS.items() for key in ids}
 # Public template placeholders. Output directories and --write destinations are not inputs.
 OUTPUTS = {"output-dir", "output.blend", "cuts", "capture"}
-OUTPUT_FILES = {"views --quick": ["json", "images"], "loft --quick": ["json", "images"],
+OUTPUT_FILES = {"surface-scan": ["json", "images_optional"], "views --quick": ["json", "images"], "loft --quick": ["json", "images"],
                 "export": ["blend"], "contact": ["json"], "contact --balance": ["json"],
                 "sections": ["json", "html"], "preview --fit": ["json", "blend_optional"],
                 "inspect --delivery": ["json"], "dataset render": ["json", "images"]}

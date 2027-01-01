@@ -27,7 +27,7 @@ TOOLS = {
         "函数面 参数化",
     ),
     "loft": Tool(
-        "沿轴截面放样", "recipe.json --validate", "量宽深、封口与相邻截线", "起稿", "旋钮 截面变形 圆截面"
+        "沿轴截面放样", "recipe.json --validate", "量宽深、封口与相邻截线", "起稿", "旋钮 截面变形 圆截面 zebra 斑马纹"
     ),
     "stock": Tool(
         "分件提取与试装",
@@ -95,9 +95,15 @@ TOOLS = {
     "strand": Tool(
         "按弧长调整主束和附丝", "--trial scene.blend table.json", "复测固定根段和同层夹露", "梳理"
     ),
-    "diagnose": Tool(
-        "求值面双尺度诊断", "recipe.json --validate", "查覆盖、候选与第二尺度", "曲面", "异常点"
+    "surface-scan": Tool(
+        "曲面折痕扫描、曲率与斑马纹", "model.blend --object NAME", "检查双尺度峰位、邻区、保护点和未测区域", "曲面",
+        "光顺 光滑 平滑性 表面质量 曲面质量 反射条纹 曲率图 折痕热力图 曲面诊断 双尺度 扫描 inspect_surface.scan "
+        "curvature smoothness zebra crease heatmap hinge ROI roi-box .blend 表面折痕"
     ),
+    "diagnose": Tool(
+        "曲面折痕扫描（兼容名）", "recipe.json --validate", "同 surface-scan，报告诊断用 report-diagnose", "曲面", "异常点"
+    ),
+    "report-diagnose": Tool("读取测量报告并诊断", "--report report.json", "检查缺测、阻塞和后续检查项目", words="报告复诊 量测诊断"),
     "inspect": Tool("按截线模板形检", "recipe.json profiles.json --validate", "对照原稿，分开缺测与超限"),
     "station": Tool(
         "固定点多尺度测站",
@@ -279,6 +285,7 @@ MODES = {
 NEXT = {
     "inspect": "--delivery 真实工程与规格",
     "loft": "--validate 或 --sample",
+    "surface-scan": "双尺度折痕扫描",
     "diagnose": "双尺度诊断",
     "sections": "剖面测量",
     "protect": "取样或分区复查",
@@ -300,6 +307,7 @@ DIRECT = frozenset(
     {
         "inspect --delivery",
         "loft",
+        "surface-scan",
         "diagnose",
         "sections",
         "protect",
@@ -341,6 +349,13 @@ def card(key):
     op = key.split()[0]
     spec = spec_for(key)
     result = dict(用途=spec.use, 输入模板=template(key), 实件复查=spec.review, 相关侧栏=location(spec.page))
+    if key == "loft":
+        result["zebra_render"] = "loft D_ID --render --zebra"
+    if key == "surface-scan":
+        result.update(example_argv=["surface-scan","model.blend","--object","Head","--view","-Y","--maps","scan-01"],
+                      recipe_argv=["surface-scan","D_ID","--validate"],
+                      compare="--reference BEFORE [--reference-object NAME]，--roi-box X0 Y0 Z0 X1 Y1 Z1 世界毫米",
+                      documentation="inspection.md")
     if op in NEXT and (op == key or key in DIRECT):
         result["可加 --next"] = NEXT[op]
     tests = [f"{v} {op}" for v, names in checks().items() if op in names]
@@ -386,8 +401,14 @@ def lookup(words, verbose=False):
                 (k, COMMANDS.get(k, ""), spec_for(k).use, spec_for(k).words, location(spec_for(k).page))
             ).casefold()
         ]
+    featured = {}
+    if term and "surface-scan" in keys and term not in GROUPS:
+        featured.update(首选工具="surface-scan", example_argv=card("surface-scan")["example_argv"])
+    if term in ("diagnose", "surface-scan", "report-diagnose", "诊断"):
+        featured.update(geometry_command="surface-scan", report_command="report-diagnose",
+                        bridge_hint="DSH diagnose 只读测量报告。网格用 execute 的 argv 调 surface-scan。")
     return dict(
-        工具={k: card(k) for k in keys},
+        工具={k: card(k) for k in keys}, **featured,
         匹配=bool(keys),
         说明="模板需替换显式输入。相关面板只覆盖部分功能。",
     )

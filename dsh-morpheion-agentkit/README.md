@@ -10,8 +10,8 @@
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.3.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.3.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.4.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.4.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。
@@ -47,6 +47,15 @@ realpath dsh-morpheion-agentkit-0.0.3.tgz
 | `morpheion_agentkit_diagnose` | `reports` 给工作区内的一份或多份报告文件，或 `measurements` 给通用量测 JSON 字符串。选样用 `sample` |
 | `morpheion_agentkit_review` | 给 `item`、`note`、`state`。状态可选待查、已复测、未通过、未覆盖、不适用。已复测还需关联执行成功和 `evidence` 文件列表。记录仍需人工判断是否足够 |
 | `morpheion_agentkit_status` | 指定 `task` 恢复，`recent: true` 列最近十项任务，`page` 每页六项，`logs: true` 附工作区工具活动。核对登记的基线和证据文件摘要 |
+
+检查曲面和复诊报告可用两个不同的英文命令。下列 JSON 均交给 `morpheion_agentkit_execute`，按实际输入替换文件和名称。
+
+```json
+{"argv":["surface-scan","after.blend","--object","Head","--view","-Y","--reference","before.blend","--roi-box","-50","-110","60","50","-40","165","--maps","pair-01"]}
+{"argv":["report-diagnose","--report","pair-01/scan.json"]}
+```
+
+`morpheion_agentkit_diagnose` 只读报告，CLI 的旧名 `diagnose` 仍然扫描几何。关键词查询支持“曲面”“光顺”“curvature”“zebra”，详见 `runtime/studio/inspection.md`。输出包含曲率、双尺度折角热图和反射条纹。选框以世界毫米计，保留完整遮挡与邻区。升级前若要跨版本续用 D 码，先在原工作区用原版 `sculpt D_ID --recipe` 导出自足 JSON。
 
 长输出通过「完整结果」路径回读。退出码 2 表示造型台拦截。工具试片、仅排序预筛、其它入口及单独复诊不能覆盖本项拦截。「已复测」只表示操作者按证据记录了复查，不能推断模型通过审美验收、整套动作安全或允许合回。命令和文件指纹无法自动辨认每一份外部输入是否来自试片。清单不会自动修改角色工程。
 

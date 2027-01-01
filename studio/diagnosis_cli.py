@@ -42,6 +42,7 @@ def read(arg):
         raw = arg
     else:
         path = Path(arg)
+        check(path.suffix.lower() != ".blend", "工程网格请用 surface-scan MODEL.blend --object NAME")
         check(path.is_file(), "测量报告应为显式 JSON 文件")
         raw = path.read_text("utf-8-sig")
     obj = json.loads(raw, object_pairs_hook=unique)

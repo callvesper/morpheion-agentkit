@@ -38,7 +38,7 @@ def adapt_skill(src):
         text = text[:head] + (
             "从 morpheion_agentkit_status 恢复当前任务。按项目规则操作，只用显式输入。"
             "下面列出的座舱参数逐项放进 morpheion_agentkit_execute 的 argv，不加可执行文件名。"
-            "查帮助用 morpheion_agentkit_search，按问题分项用 morpheion_agentkit_plan，按报告诊断用 morpheion_agentkit_diagnose，"
+            "查帮助用 morpheion_agentkit_search，按问题分项用 morpheion_agentkit_plan，曲面折痕用 execute 的 surface-scan，报告复诊用 report-diagnose 或 morpheion_agentkit_diagnose，"
             "用 morpheion_agentkit_review 记录结论。工作目录是会话项目。文档及样件位于技能目录下的 ../../studio/。\n\n"
         ) + text[tail:]
         head = text.index("## 最小示范")

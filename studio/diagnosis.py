@@ -361,6 +361,7 @@ class Evidence:
         self.info = []
         self.source = 0
         self.sources = []
+        self.blend_scans = set()
 
     def add(self, rule, *, excess=0.0, **details):
         self.findings.append(Finding(rule, dict(来源=self.source, **details), excess))
@@ -387,6 +388,15 @@ class Evidence:
         steps = []
         for key, items in groups.items():
             priority, stage, cmd, why = ACTIONS[key]
+            # A saved evaluated mesh cannot be replayed as a passive recipe.
+            if (key in ("sampling", "surface", "topology") and items
+                    and all(row.fact["来源"] in self.blend_scans for row in items)):
+                cmd = "surface-scan MODEL.blend --object NAME --view AXIS --maps NEW_DIR"
+                why = {
+                    "sampling": "核对求值条件、单位、选框和遮挡，再换视向或扩大选区补测。",
+                    "surface": "保持原视向与选区，核对折角、曲率和条纹。可加 --reference BEFORE.blend 复测。",
+                    "topology": "回查整个求值网格的接线、退化面和法线，修正后重测。",
+                }[key]
             tool = cmd.split()[1] if cmd.startswith("help ") else cmd.split()[0]
             # Excess selects a representative witness only within one rule and metric.
             witnesses = {}

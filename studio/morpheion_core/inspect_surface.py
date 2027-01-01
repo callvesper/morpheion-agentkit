@@ -172,15 +172,30 @@ def fit(p, ids, near, normal, reference):
     return good, angle, direction, curvature, reach
 
 
-def scan(p, f, *, protected=None, occluded=None, fields=False, conditions=""):
+def roi_bounds(values):
+    from .routes import vec
+    bounds = np.array(vec(values, 6, 1e9, "--roi-box"), float)
+    check((bounds[:3] < bounds[3:]).all(), "--roi-box 需给 xmin ymin zmin xmax ymax zmax，各轴下界须小于上界")
+    return np.where(bounds == 0, 0., bounds)
+
+
+def scan(p, f, *, protected=None, occluded=None, fields=False, conditions="", roi_box=None):
     p, f = np.asarray(p, float), np.asarray(f)
     edges, nbr, vn, bad, stats = graph(p, f)
     n = len(p)
     locked, hidden = mask(n, protected), mask(n, occluded)
+    # Restrict *centres* only. The entire surface still contributes normals, both
+    # rings of the fits, occlusion, mesh identity and global topology diagnostics.
+    selected = np.ones(n, bool)
+    if roi_box is not None:
+        box = roi_bounds(roi_box)
+        selected = ((p >= box[:3]) & (p <= box[3:])).all(axis=1)
+        check(selected.any(), "--roi-box 内没有网格顶点，请检查世界坐标、毫米单位和范围")
+        conditions += ":roi-mm:" + box.astype("<f8").tobytes().hex()
     key = fingerprint(p, f, locked, hidden, conditions)
     blocked = locked | hidden | bad
     extended = np.r_[blocked, False]
-    eligible = np.flatnonzero(~blocked & ~extended[nbr[:-1]].any(1))
+    eligible = np.flatnonzero(selected & ~blocked & ~extended[nbr[:-1]].any(1))
     angles = np.zeros((n, 2))
     reach = np.zeros_like(angles)
     directions = np.zeros((n, 3))
@@ -222,13 +237,16 @@ def scan(p, f, *, protected=None, occluded=None, fields=False, conditions=""):
     coverage = dict(
         已测无超限=int((valid & ~hit).sum()),
         超限=int(hit.sum()),
-        保护=int(locked.sum()),
-        遮挡=int((hidden & ~locked).sum()),
-        采样不足=int((~valid & ~hidden & ~locked).sum()),
+        保护=int((selected & locked).sum()),
+        遮挡=int((selected & hidden & ~locked).sum()),
+        采样不足=int((selected & ~valid & ~hidden & ~locked).sum()),
     )
     result = dict(
         版本=key, 覆盖=coverage, 拓扑=stats, 阈值度=LIMIT, 候选=[], 两档一致点数=int(stable.sum())
     )
+    if roi_box is not None:
+        result.update(roi_box_mm=box.tolist(), selected_vertices=int(selected.sum()),
+                      outside_vertices=int((~selected).sum()), topology_scope="whole_mesh")
     active = edges[hit[edges].all(1)]
     labels = components(n, *active.T)
     loc = np.flatnonzero(hit)
@@ -301,6 +319,9 @@ def brief(report, count=3):
     r = dict(
         版本=report["版本"], 覆盖=report["覆盖"], 候选数=len(rows), 两档一致点数=report["两档一致点数"]
     )
+    for key in ("roi_box_mm", "selected_vertices", "outside_vertices", "topology_scope"):
+        if key in report:
+            r[key] = report[key]
     if any(report["拓扑"].values()):
         r["拓扑"] = report["拓扑"]
     if rows:

@@ -515,6 +515,12 @@ def surface(d, e):
     stable = count(d["两档一致点数"])
     candidates = count(d["候选数"]) if "候选数" in d else len(d["候选"])
     e.note(采样不足=low, 一致点=stable, 候选=candidates)
+    if "surface_metrics" in d and not count(d["surface_metrics"]["valid_vertices"]):
+        e.add("sampling", 指标="有效测点", 实测=0, 原因="检查选区、保护和遮挡")
+    if "source_mesh" in d:
+        e.blend_scans.add(e.source)
+        if d["source_mesh"].get("warnings"):
+            e.add("sampling", 指标="工程求值条件需复核", 实测=1)
     for k, v in d.get("拓扑", {}).items():
         if count(v):
             if k == "开口边":
