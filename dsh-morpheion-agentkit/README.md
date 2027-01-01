@@ -10,8 +10,8 @@
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.5.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.5.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.6.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.6.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。

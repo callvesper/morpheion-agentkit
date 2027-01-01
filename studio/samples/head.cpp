@@ -209,10 +209,15 @@ void build(Model& m) {
         x *= 1 + mandible*(jaw-1-.19*front);
         y -= mask*(17-12*mandible)*s*s*front*bell((v-.53)/.20, 0);
         x -= (1-role)*mask*2.6*s*bell((c-.34)/.32, (z-161)/22);
-        x += drift*bell((z-105)/54, (c-.5)/.9)*smooth(v/.2)*smooth((1-v)/.15);
+        // Track the lateral offset through the jaw taper. Both cheek supports
+        // must follow the same material on the two sides of an asymmetric head.
+        double shift = drift*bell((z-105)/54, (c-.5)/.9)*smooth(v/.2)*smooth((1-v)/.15);
+        x += shift;
         if (role>0) {
-            x *= 1-role*mask*(.056*bell((v-.365)/.12,0) + .12*bell((v-.16)/.095,0)
+            const double taper = 1-role*mask*(.056*bell((v-.365)/.12,0) + .12*bell((v-.16)/.095,0)
                                   - .062*bell((z-127)/25,0) + .038*bell((v-.72)/.11,0));
+            x *= taper;
+            shift *= taper;
             // Hold the chin and orbital landmarks. Change the lower facial mask
             // independently of both the neck radius and the cranial vault.
             double face = smooth((z-56)/39)*smooth((.77-v)/.115)*smooth((c+.56)/.72);
@@ -231,7 +236,9 @@ void build(Model& m) {
             double height = (roof-177)/(81+64*smooth((177-roof)/50));
             double k = v>=.94 ? sin(theta) : sqrt(std::max(0.,1-height*height));
             double radius = 71.2*k;
-            x += role*smooth((z-110)/45)*(radius*s-x);
+            const double vault = role*smooth((z-110)/45);
+            x += vault*(radius*s-x);
+            shift *= 1-vault;
             double blend = smooth((z-151)/56);
             blend += back*(smooth((z-110)/54)-blend);
             y += role*blend*(8.5-91.5*k*c-14*k*k*s*s*front-y);
@@ -242,14 +249,26 @@ void build(Model& m) {
         double archBand = smooth((z-70)/65)*smooth((226-z)/95);
         double support = .22*std::max(0.,lower-7.8) + 10*std::max(0.,jaw-1);
         x += block*role*s*smooth(std::abs(s)/.72)*(arch*archBand + support*mask*bell((z-139)/23,0))*(.72+.23*c);
-        // Tilt the underside in one continuous band. Separate front/back
-        // bulges create two competing silhouettes below the mouth.
+        // The jaw rotates and recedes below the mouth. On the forward
+        // cheek the short central ramp cuts a diagonal hollow, amplified
+        // when the lower face is shortened. Extend just this part of the
+        // arc, leaving the neck and the outer jaw on the original ramp.
         if (block && role > 0 && z < 107) {
-            // Taper by material rows so the neck turn cannot cross the cutoff twice.
-            double band = role*smooth((v-.22)/.105)*smooth((107-z)/34)*smooth((z-34)/23);
-            double mid = bell(x/12,0);
-            z -= band*(1-mid)*.18*(y+53)*bell((y+53)/32,0);
-            y += band*6.2*bell((y+59)/28,0)*(1-.65*mid);
+            const double base = role*smooth((v-.22)/.105)*smooth((z-34)/23);
+            const double localX = x-shift;
+            const double forward = smooth((std::abs(localX)-4)/23)*smooth((-y-48)/21);
+            const double jawRamp = smooth((107-z)/34);
+            const double cheekRamp = (1-forward)*jawRamp + forward*smooth((107-z)/47);
+            const double mid = bell(x/12,0);
+            // Support both ends of the chin pad and blend into its flanks
+            // without filling the central lip crease. Use pre-rotation XYZ.
+            const double pad = .24*bell(localX/14,0)*(bell((z-66)/7,0) + bell((z-79.5)/7,0));
+            const double flank = (localX/16)*(localX/16);
+            const double turn = .28*flank*std::exp(1-flank)*bell((z-72)/27,0);
+            const double chin = smooth((-y-42)/22)*smooth((104-z)/10)*(pad+turn);
+            const double setback = 6.2*bell((y+59)/28,0)*(1-.65*mid);
+            z -= base*cheekRamp*(1-mid)*.18*(y+53)*bell((y+53)/32,0);
+            y += base*(cheekRamp*setback-chin);
         }
         // The ring supporting the lip-to-chin turn continues up the cheek.
         // Its front setback and the mandible taper used to reverse the side
@@ -261,7 +280,7 @@ void build(Model& m) {
             double lateral = smooth((.86-c)/.33)*smooth((c+.24)/.30);
             x += band*s*lateral*(1.22*bell(row/1.36,0) - .10*bell((row+2)/1.65,0));
             // Rotate the support toward the front outside the central chin pad.
-            double anterior = smooth((std::abs(x)-12)/16)*smooth((c-.58)/.30);
+            double anterior = smooth((std::abs(x-shift)-12)/16)*smooth((c-.58)/.30);
             y -= band*anterior*1.14*bell((row+.45)/1.2,0);
         }
         if (!block && c > 0 && v > .31 && v < .84) {

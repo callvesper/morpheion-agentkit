@@ -11,6 +11,8 @@ from morpheion_core import json_io
 from morpheion_core.atelier import change, component
 from morpheion_core.continuity import project
 from morpheion_core.loft import build
+from morpheion_core.projection import bounds
+from morpheion_core.shape_check import measure
 from portrait_gauge import chin_profile
 from sculpt_cli import current
 
@@ -38,6 +40,21 @@ class CheekTransition(unittest.TestCase):
                 self.assertGreater(values.min(), -.02 * half**2, (side, half))
         return p, f
 
+    def check_lower_cheeks(self, p, f):
+        # The forward hollow runs diagonally from below the corners of the
+        # mouth towards the jaw. It falls in front of the lateral sweep above.
+        front = [[s*(x-6), z-6, s*(x+6), z+6] for s in (-1, 1)
+                 for x, z in ((30, 91), (33, 92.5), (36, 92), (38, 90))]
+        side = [[y, z-8, y, z+8] for y, z in (
+            (-74, 87), (-72, 88), (-70, 88), (-68, 88), (-64, 85), (-60, 86), (-56, 85))]
+        boxes = bounds(p, f)
+        for direction, lines in (("-Y", front), ("X", side), ("-X", side)):
+            for kind, limit in (("弦凹", .10), ("拱高", 1.)):
+                spec = dict(方向=direction, 线=lines, 量=kind, 上下限=[0, limit])
+                result = measure(p, f, spec, boxes)
+                self.assertEqual(result["缺测线"], 0, direction)
+                self.assertTrue(result["通过"], (direction, kind, result["读数mm"]))
+
     def test_blank_sculpt_and_short_face(self):
         code = load_source(SAMPLES / "head.cpp")
         cases = (json_io.loads((SAMPLES / "head-base.json").read_bytes()),
@@ -57,4 +74,4 @@ class CheekTransition(unittest.TestCase):
                 self.assertAlmostEqual(profile["宽mm"]["90"], (94.77, 98.25)[density-1], delta=.5)
                 change_proportions(current(head), dict(
                     下脸高度=-6., 颏部长度=-1.5, 颏部圆度=1.8, 颏部宽度=2., 颌宽=2.))
-                self.check_cheeks(head)
+                self.check_lower_cheeks(*self.check_cheeks(head))
