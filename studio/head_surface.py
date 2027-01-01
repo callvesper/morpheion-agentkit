@@ -156,6 +156,93 @@ def chin_silhouette(p, tri, height):
     return result
 
 
+def _vault_arc(p, tri, azimuth, half_spans):
+    """Radial trace in an orthographic plane from the occiput to the crown.
+
+    Rotate the posterior axis toward either temple. Nearly vertical tangents
+    that a top-down probe would miss remain ordinary ray intersections.
+    """
+    angle = np.deg2rad(azimuth)
+    x, y, z = p.T
+    uv = np.column_stack((x*np.sin(angle) + (y-8)*np.cos(angle), z-170))
+
+    def cross(u, v):
+        return u[..., 0]*v[..., 1] - u[..., 1]*v[..., 0]
+
+    a, b, c = uv[tri].transpose(1, 0, 2)
+    front = cross(b-a, c-a) > 0
+    # On a closed mesh both ends of each silhouette edge also touch the
+    # back. Cull interior faces, discarding any cut edges this introduces.
+    back = np.zeros(len(p), bool)
+    back[tri[~front]] = True
+    i, j = border_edges(tri[front & (back[tri].sum(axis=1) >= 2)]).T
+    keep = back[i] & back[j]
+    i, j = i[keep], j[keep]
+    if not len(i):
+        return None
+    # Margins on both ends leave room for the longer chord. Use the outer
+    # envelope, never the first internal layer of a partially obscured arc.
+    theta = np.arange(-18., 113., .125)
+    rays_2d = np.column_stack((np.cos(np.deg2rad(theta)), np.sin(np.deg2rad(theta))))
+    xyz = np.empty((len(theta), 3))
+    radii = np.empty(len(theta))
+    a, b = uv[i], uv[j]
+    batch = max(1, 300_000 // len(i))
+    for start in range(0, len(theta), batch):
+        rows = slice(start, start+batch)
+        d = rays_2d[rows, None, :]
+        den = cross(d, b-a)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = cross(a, d)/den
+            dist = np.where((t >= -1.e-9) & (t <= 1+1.e-9), cross(a, b)/den, -np.inf)
+        k = dist.argmax(axis=1)
+        n = np.arange(len(k))
+        radii[rows] = dist[n, k]
+        if not np.isfinite(radii[rows]).all() or np.min(radii[rows]) < 30:
+            return None
+        xyz[rows] = p[i[k]] + t[n, k, None]*(p[j[k]]-p[i[k]])
+    profile = rays_2d*radii[:, None]
+    lengths = np.linalg.norm(np.diff(profile, axis=0), axis=1)
+    if np.any((lengths > 1) | (lengths <= 0)):
+        return None  # Do not bridge gaps or jumps to another surface.
+    s = np.r_[0., lengths.cumsum()]
+    step = .25
+    padding = int(max(half_spans)/step)
+    grid = np.arange(0., s[-1], step)
+    ray_angles = np.interp(grid, s, theta)
+    centres = np.flatnonzero((ray_angles >= -1) & (ray_angles <= 85))
+    if not len(centres) or centres[0] < padding or centres[-1]+padding >= len(grid):
+        return None
+    line = np.column_stack([np.interp(grid, s, axis) for axis in profile.T])
+    row = dict(azimuth_deg=azimuth, samples=len(centres), peak_deg=[], median_deg=[], at_mm=[])
+    for half in half_spans:
+        k = int(half/step)
+        left = line[centres] - line[centres-k]
+        right = line[centres+k] - line[centres]
+        turns = np.degrees(np.arctan2(abs(cross(left, right)), np.sum(left*right, axis=1)))
+        pos = grid[centres[turns.argmax()]]
+        row["peak_deg"].append(round(float(turns.max()), 3))
+        row["median_deg"].append(round(float(np.median(turns)), 3))
+        row["at_mm"].append([round(float(np.interp(pos, s, axis)), 2) for axis in xyz.T])
+    return row
+
+
+def vault_outline(p, tri):
+    """Flag concentrated turning at two scales for review without scoring style."""
+    report = dict(half_span_mm=[5, 10], review_deg=[7, 14], review_ratio=2.5,
+                  views=[], missing_views_deg=[], review_views_deg=[])
+    for angle in (0, 45, -45):
+        row = _vault_arc(p, tri, angle, report["half_span_mm"])
+        if row is None:
+            report["missing_views_deg"].append(angle)
+            continue
+        report["views"].append(row)
+        if all(peak > max(limit, report["review_ratio"]*median)
+               for peak, median, limit in zip(row["peak_deg"], row["median_deg"], report["review_deg"])):
+            report["review_views_deg"].append(angle)
+    return report
+
+
 def inspect_blank(p, tri, params):
     """Combine moving bilateral probes with the side-jaw jump test."""
     boxes = bounds(p, tri)
@@ -235,6 +322,9 @@ def inspect_blank(p, tri, params):
         # reversal at two scales before refusing the otherwise valid blank.
         if all(cut["exceeded"] for cut in cuts):
             failed.append("silhouette_" + axis)
+    vault = vault_outline(p, tri)
+    if vault["missing_views_deg"]:
+        failed.append("vault_outline")
     jaw = list(jaw_check.inspect(p, tri, params=params).values())
     if not all(row["通过"] for row in jaw):
         failed.append("jaw")
@@ -248,7 +338,7 @@ def inspect_blank(p, tri, params):
         missing_lines=sum(row["missing"] for row in groups.values()),
         sag_limit_mm=SAG_LIMIT, bulge_ratio_limit=1, lines=groups,
         oblique_chin=oblique, oblique_limit_mm=OBLIQUE_LIMIT,
-        chin_silhouette=silhouette,
+        chin_silhouette=silhouette, vault_outline=vault,
         jaw_metrics=["position_mm", "tangent_deg", "curvature_per_mm"],
         jaw_limits=jaw_check.LIMITS.tolist(), jaw_shift_mm=jaw[0].get("jaw_shift_mm", 0),
         jaw_peak=np.max(peaks, axis=0).tolist() if peaks else None,

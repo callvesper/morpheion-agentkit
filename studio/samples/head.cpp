@@ -241,7 +241,7 @@ namespace blank {
 // sampling. Each chart retains its own row spacing and pole positions.
 struct Controls {
     double cheek, jaw, fullness, length, depth, support, plane, chinArc, taper;
-    double breadth, temple, roundness, crown, nape;
+    double breadth, temple, roundness, crown, follow, nape;
     double widthScale, heightScale, upper, middle, lower, skullWidth, depthOffset, slope, transition;
 
     Controls(Model& m, bool active) {
@@ -263,6 +263,7 @@ struct Controls {
         temple=value("颞弧",0,1);
         roundness=value("颅弧",0,1);
         crown=value("颅顶",-10,10);
+        follow=value("crown_follow",0,1,.6);
         nape=value("颈宽",-4,4);
         widthScale=value("face_width_scale",.88,1.12,1);
         heightScale=value("face_height_scale",.68,1.10,1);
@@ -279,13 +280,43 @@ struct Controls {
             throw std::runtime_error("face_height_scale + midface_height + lower_face_height + chin_length_offset 使颏底累计高差超限，允许 -28 至 15 mm，三项局部高度合计 ±15 mm");
     }
 
+    // Integral of a smoothstep strain ramp. Constant strain over the
+    // upper vault avoids concentrating the full height change at mid-arc.
+    static double liftWeight(double z, double start, double top) {
+        constexpr double span=42;
+        const double t=std::clamp((z-start)/span,0.,1.);
+        return (span*t*t*t*(1-.5*t)+std::max(0.,z-start-span))/(top-start-span*.5);
+    }
+
+    Vec3 vault(Vec3 p, bool cranial) const {
+        if ((crown==0 && upper==0) || p.z<=119) return p;
+        // Each neutral chart has its own pole and centre. Start sharing
+        // strain lower on the occiput, away from the eyes and ear roots.
+        const double top=cranial ? 262.-1./3 : 258.;
+        const double cy=cranial ? 6+1.4*roundness : 8.5;
+        const double rear=smooth((p.y-24)/50);
+        const double z=p.z;
+        const double delta=crown+upper;
+        // Limit outward flare on taller heads. On shortening, follow the
+        // fractional loss of height above the temple. Keep the frontal
+        // plane more stable than the occiput and the side arc.
+        const double strain=delta/(top-158+6*std::max(0.,delta));
+        const double start=158-28*rear;
+        const double radial=follow*strain*smooth((z-start)/(top-16-start));
+        p.x*=1+.85*radial;
+        p.y+=(p.y-cy)*radial*(1-.65*smooth(-p.y/63));
+        p.z+=crown*liftWeight(z,170-45*rear,top)
+            +upper*liftWeight(z,162-43*rear,top);
+        return p;
+    }
+
     Vec3 apply(Vec3 p, double row, bool cranial, double drift) const {
         using cranial::bell;
         double h=p.z,face=smooth((12-p.y)/47)*smooth((row-6)/4);
         double chin=face*bell((h-62)/20);
         p.x*=1+smooth((row-6)/4)*(cheek*bell((h-132)/28)/64+jaw*bell((h-103)/(cranial ? 16 : 23))/51)
             +taper*bell((h-80)/15)*smooth((row-6)/3)/36+fullness*chin/24+nape*smooth((10-row)/5)/32;
-        p.z+=crown*smooth((h-174)/88)-length*chin;
+        p.z-=length*chin;
         p.y-=depth*chin+support*face*bell((h-128)/31);
         p.y+=plane*face*bell((h-73)/25)*bell((std::abs(p.x)-25)/17)*smooth(std::abs(p.x)/19);
         // Lift the shoulders of the chin, with a finite radius at the midline.
@@ -367,14 +398,14 @@ struct Controls {
         if (!cranial && compact>0)
             p.y-=2.4*compact*face*bell((h-80)/11)*bell((std::abs(p.x)-16)/14)*smooth(std::abs(p.x)/12);
         p.z+=mask*((h-164)*(heightScale-1)-60*compact-middle*smooth((164-h)/48)
-                  -lower*smooth((116-h)/56)) + upper*smooth((h-164)/82);
+                  -lower*smooth((116-h)/56));
         // Preserve a round sagittal turn on the shorter cranial chart.
         // Broaden the underside about the tip rather than flattening it.
         if (cranial && compact>0) {
             const double bottom=60+104*(1-heightScale)-60*compact-middle-lower;
             p.y+=1.5*compact*(p.y+80)*bell((p.y+80)/13)*bell(p.x/24)*bell((p.z-bottom)/16);
         }
-        return p;
+        return vault(p,cranial);
     }
 };
 } // namespace blank

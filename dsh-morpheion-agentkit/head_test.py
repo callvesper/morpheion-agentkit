@@ -29,6 +29,7 @@ class HeadRoundTrip(unittest.TestCase):
     def test_parametric_blank(self):
         catalog = self.execute("generate", "head", "--list")["model_results"]
         self.assertIn("chibi", catalog["head_presets"])
+        self.assertIn("--crown-follow", catalog["head_options"])
         generated = self.execute("generate", "head", "--preset", "heart", "--multiplier", "2",
                                  "--inspect", "head-blank", "--validate", output="tested.json")
         report = generated["model_results"]["head_blank"]
@@ -46,12 +47,20 @@ class HeadRoundTrip(unittest.TestCase):
                               "--face-width-support", "4.5", "--face-width-scale", "1.08",
                               "--face-height-scale", ".72", "--midface-height", "-3",
                               "--chin-width-offset", ".6", "--neck-width-offset", "-1",
+                              "--model-crown", "-10", "--forehead-height", "-10", "--crown-follow", ".6",
                               "--multiplier", "2", "--inspect", "head-blank", "--validate",
                               output="compact.json")["model_results"]
         report = result["head_blank"]
         self.assertEqual(report["failed"], [])
         self.assertEqual(report["unmeasured_jaw_samples"], 0)
         self.assertEqual(set(report["chin_silhouette"]), {"X", "-X"})
+        vault = report["vault_outline"]
+        self.assertEqual(vault["missing_views_deg"], [])
+        self.assertEqual(vault["review_views_deg"], [])
+        self.assertEqual(len(vault["views"]), 3)
+        for view in vault["views"]:
+            self.assertLess(view["peak_deg"][0], 5.5)
+        self.assertEqual(result["function_generation"]["parameters"]["crown_follow"], .6)
         self.assertEqual(result["function_generation"]["parameters"]["face_height_scale"], .72)
         first = self.execute("sculpt", "compact.json", "head", "--strength", "鼻尖", ".25",
                              "--strength", "鼻梁", ".18", "--strength", "鼻翼", ".22",

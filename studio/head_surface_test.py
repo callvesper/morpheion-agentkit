@@ -8,7 +8,7 @@ import unittest
 import numpy as np
 
 from cpp_runner import generate, load_source
-from head_surface import chin_silhouette, inspect_blank
+from head_surface import chin_silhouette, inspect_blank, vault_outline
 from morpheion_core import json_io
 from morpheion_core.atelier import component
 from morpheion_core.loft import build
@@ -43,7 +43,8 @@ class HeadSurface(unittest.TestCase):
             self.assertNotIn("front_-X", result["failed"])
             self.assertGreater(result["lines"]["front_X"][metric], result[limit])
         lost = inspect_blank(p + [0, 0, 300], tri, params)
-        self.assertTrue(lost["failed"])
+        self.assertIn("vault_outline", lost["failed"])
+        self.assertEqual(lost["vault_outline"]["missing_views_deg"], [0, 45, -45])
         self.assertEqual(lost["missing_lines"], lost["line_count"])
         self.assertEqual(lost["unmeasured_jaw_samples"], lost["jaw_samples"])
         self.assertGreater(lost["missing_chin_columns"], 0)
@@ -115,6 +116,11 @@ class HeadSurface(unittest.TestCase):
         results = dict(readings(1))
         for name, row in results.items():
             with self.subTest(preset=name):
+                vault = row["vault_outline"]
+                self.assertFalse(vault["missing_views_deg"])
+                self.assertFalse(vault["review_views_deg"])
+                out = json_io.public_dumps(dict(vault_outline=vault), separators=(",", ":"))
+                self.assertLess(len(out.encode()), 750)
                 self.assertEqual(row["line_count"], 48)
                 self.assertEqual(row["missing_lines"], 0)
                 for region in row["oblique_chin"].values():
@@ -181,6 +187,65 @@ class JawProfile(unittest.TestCase):
         p,f,h = strip()
         p[:,1] += 80
         self.assertEqual(chin_silhouette(p, f, h), {})
+
+
+def sphere(radius=90., n=160):
+    u = np.arange(n)*2*np.pi/n
+    v = np.linspace(-np.pi/2, np.pi/2, n+1)[1:-1, None]
+    p = np.stack([np.cos(v)*np.sin(u), np.cos(v)*np.cos(u),
+                  np.broadcast_to(np.sin(v), (n-1, n))], axis=-1).reshape(-1, 3)
+    # Close each end with one shared pole.
+    size = len(p)
+    p = np.vstack([p, [0, 0, -1], [0, 0, 1]])*radius+[0, 8, 170]
+    i = np.arange(size-n)
+    j = i + np.where(i%n == n-1, 1-n, 1)
+    a = np.arange(n)
+    b = (a+1)%n
+    tri = np.vstack((np.column_stack((i, i+n, j+n)), np.column_stack((i, j+n, j)),
+                     np.column_stack((b, a, a*0+size)),
+                     np.column_stack((a+size-n, b+size-n, a*0+size+1))))
+    return p, tri
+
+
+class VaultProfile(unittest.TestCase):
+    def test_circle_angle_is_half_span_over_radius(self):
+        p, tri = sphere()
+        for faces in (tri, tri[:, ::-1]):
+            result = vault_outline(p, faces)
+            self.assertEqual(result["half_span_mm"], [5, 10])
+            self.assertEqual([v["azimuth_deg"] for v in result["views"]], [0, 45, -45])
+            self.assertFalse(result["review_views_deg"])
+            self.assertFalse(result["missing_views_deg"])
+            for view in result["views"]:
+                self.assertGreater(view["samples"], 0)
+                for key in ("peak_deg", "median_deg"):
+                    np.testing.assert_allclose(view[key], np.degrees(np.array([5., 10.])/90), atol=.15)
+
+    def test_one_missing_arc_keeps_the_other_views(self):
+        p, tri = sphere()
+        depth = (p[:, 0] + p[:, 1] - 8) / np.sqrt(2)
+        result = vault_outline(p, tri[(depth[tri] < 80).all(axis=1)])
+        self.assertEqual(result["missing_views_deg"], [45])
+        self.assertEqual([v["azimuth_deg"] for v in result["views"]], [0, -45])
+        self.assertFalse(result["review_views_deg"])
+
+    def test_local_flattening_concentrates_turn_on_near_vertical_arc(self):
+        from morpheion_core.core import smootherstep
+
+        p, tri = sphere()
+        for drop, expected in ((16, []), (20, [0, 45, -45])):
+            q = p.copy()
+            q[:, 2] -= drop*smootherstep((p[:, 2]-164)/82)
+            result = vault_outline(q, tri)
+            self.assertFalse(result["missing_views_deg"])
+            # Both profiles turn sharply. Only the deeper drop concentrates
+            # both peaks relative to the median of the same outline.
+            self.assertEqual(result["review_views_deg"], expected)
+            for view in result["views"]:
+                self.assertTrue(np.all(np.array(view["peak_deg"]) > result["review_deg"]))
+            for _, y, z in result["views"][0]["at_mm"]:
+                self.assertGreater(y, 90)
+                self.assertTrue(180 < z < 200)
 
 
 if __name__ == "__main__":

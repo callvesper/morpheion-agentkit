@@ -32,9 +32,10 @@ class Entry(unittest.TestCase):
             self.assertEqual(set(listing["head_options"]), expected)
             self.assertEqual(help_text["head_options"], listing["head_options"])
             self.assertIn("--face-height-scale", expected)
+            self.assertIn("--crown-follow", expected)
             for command in (("generate", "head"), ("generate",), ("inspect",)):
                 self.assertIn("head-blank", query("help", *command)["blank_check"])
-            for words in ("head", "头坯", "脸型", "参数化 头坯", "head cranIum", "chibi", "--face-height-scale"):
+            for words in ("head", "头坯", "脸型", "参数化 头坯", "head cranIum", "chibi", "--face-height-scale", "头顶", "后枕", "--crown-follow"):
                 row = query("help", "--index", words)
                 self.assertEqual(row["recommended_tool"], "generate head", words)
                 self.assertEqual(row["example_argv"], ["generate", "head", "--list"])

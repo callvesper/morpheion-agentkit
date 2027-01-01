@@ -31,7 +31,7 @@
 
 ## 直接输入和微调
 
-脸型仅提供初值。可直接指定下表任一项和 `--head-basis`，共 28 个选项。把 JSON 键的下划线换成短横线，加上 `--`。同一条命令中，数值选项与 `--params` 可以混用，同一键只写一次。已生成的裸坯可以用 `--reuse FILE` 沿用参数再改单项。先选定基底，再设置比例和添加五官。
+脸型仅提供初值。可直接指定下表任一项和 `--head-basis`，共 29 个选项。把 JSON 键的下划线换成短横线，加上 `--`。同一条命令中，数值选项与 `--params` 可以混用，同一键只写一次。已生成的裸坯可以用 `--reuse FILE` 沿用参数再改单项。先选定基底，再设置比例和添加五官。
 
 ```sh
 ./cli generate head --preset round --face-height-scale .72 --chin-width-offset 1 --multiplier 2 --inspect head-blank --validate
@@ -48,7 +48,19 @@
 
 建议在生成阶段用 `--face-height-scale` 做整体缩短，再用 `--midface-height`、`--lower-face-height` 和 `--chin-length-offset` 微调。脸长倍率低于 0.90 时，额外缩短以 Z=104 为中心分摊到眉眼和下巴，颌底随动。二次雕刻时的 `--lower-face-height` 是追加量，`--chin-length` 改动已有下巴。检查组和内置笔跟随新的眼、鼻、口、颏位置。自定义笔保留作者坐标。短脸建议用 2 倍密度复核上睑和耳前接区。短脸用肖像基底时，取样前按固定 UV 跨度混合相邻控制环，减轻缩短后聚在一起的浅带。用颅面基底时，随压缩减弱颏尖笔压，保留独立的下唇支撑。
 
-## 27 项连续控制
+## 颅顶与后枕联动
+
+```sh
+./cli generate head --model-crown -10 --forehead-height -10 --crown-follow .6 --multiplier 2 --inspect head-blank --validate
+```
+
+`--model-crown` 改动较高处的颅顶，`--forehead-height` 从更靠下的额部开始起效。两项相加决定顶点的高度变化。例中共降低 20 mm。两项保持 0 时，联动系数不改变形体。
+
+`--crown-follow`（JSON 键 `crown_follow`）控制颅宽和前后半径跟随高度变化的程度。默认 0.6，可在 0 至 1 之间连续微调。降顶时系数越大，后枕和颞侧越向内收，额头前缘只轻微跟随。抬高时向外扩张会逐渐减缓。系数 0 关闭横向联动，纵向仍沿颅弧分布。系数是造型参数。单独控制最大宽度或后脑深度可配合 `--skull-width`、`--head-depth`，实际尺寸以回读为准。极端组合仍需复核颅顶拱高。
+
+`head_blank.vault_outline` 从正侧和左右斜后 45° 追踪外轮廓，按弧长取样，能覆盖后枕接近垂直的部分。`half_span_mm` 的 5、10 对应总长 10、20 mm 的两段弦。每个视角的 `peak_deg`、`median_deg`、`at_mm` 分别给出峰值、中位数和峰值位置。两种跨度都出现局部集中时，`review_views_deg` 列出建议复查的视角。该提示保留造型选择。测不到外轮廓时，`missing_views_deg` 和 `failed` 会记录缺测。
+
+## 28 项连续控制
 
 除倍率、权重和偏侧控制外，下表数字为局部毫米控制量。渐变影响的实际尺寸用截线复查。
 
@@ -58,6 +70,7 @@
 | 面部比例 | `face_width_scale` 0.88–1.12，`face_height_scale` 0.68–1.10 | 面宽及脸长倍率，常规倍率以 Z=164 为基准 |
 | 三段高度 | `forehead_height` −10 至 12，`midface_height` ±7，`lower_face_height` ±10 | 正值加长，负值缩短。眉上、眉至鼻底、鼻底至颏底分段平滑过渡 |
 | 头颅 | `skull_width` −10 至 12，`head_depth` ±12，`model_crown` ±10 | 颅宽、后枕深度和颅顶高度 |
+| 颅顶联动 | `crown_follow` 0–1，默认 0.6 | 颅顶或额高变化时的横向跟随系数 |
 | 颞额 | `skull_arc` 与 `temple_arc` 0–1，`forehead_slope` ±6 | 颅弧、颞弧和额部后倾控制 |
 | 颧颊 | `cheekbone_widening` −2 至 9，`lower_cheek_widening` 0–16，`cheek_offset` ±6 | 颧弓、下颊增宽和颧颊横向支撑。颅面基底的前两项以 3 和 7.8 为中性值 |
 | 面中 | `face_width_support` −3 至 9，`midface_support` ±5，`cheek_turn` ±5 | 颌至颞侧的横向支撑、面中前后量、颊面转向 |

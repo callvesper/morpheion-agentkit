@@ -35,7 +35,7 @@ HEAD_CONTROLS = dict(
     basis=["head_basis", "asymmetry", "contour_blend"],
     proportions=["face_height_scale", "face_width_scale", "forehead_height",
                  "midface_height", "lower_face_height"],
-    vault=["head_depth", "skull_width", "forehead_slope", "model_crown", "skull_arc", "temple_arc"],
+    vault=["head_depth", "skull_width", "forehead_slope", "model_crown", "crown_follow", "skull_arc", "temple_arc"],
     cheeks=["cheekbone_widening", "lower_cheek_widening", "face_width_support",
             "midface_support", "cheek_offset", "cheek_turn", "lower_cheek_taper"],
     mandible=["jaw_width_factor", "jaw_offset", "chin_length_offset", "chin_width_offset",
@@ -50,6 +50,7 @@ def head_help():
         usage=["generate head --list", "generate head [--preset NAME] [--params JSON或文件] [--multiplier 2] [--verbose]",
                "generate head --preset round --face-height-scale 0.98 --lower-face-height -2 --inspect head-blank --validate",
                "generate head --head-basis 1 --skull-arc 0.8 --params params.json",
+               "generate head --model-crown -10 --forehead-height -10 --crown-follow .6 --inspect head-blank",
                "generate head --reuse FILE或D_ID --multiplier 2"],
         head_options=list(HEAD_OPTIONS),
         example_argv=["generate", "head", "--preset", "round", "--lower-face-height", "-2", "--params", '{"chin_width_offset":1}'],
@@ -57,6 +58,7 @@ def head_help():
         head_params="--list 查预设和参数名。head_controls 中的键可改成短横线选项，例如 face_height_scale 对应 --face-height-scale。"
                     "数值选项和 --params 可混用并覆盖初值，同名键只给一次。--verbose 查实际值与范围。"
                     "head_basis 为 0 肖像或 1 颅面。--head-basis 1 省略 --preset 时用颅面默认值。"
+                    "--crown-follow 0–1，默认 0.6。调节颅顶与额高时，联动颞侧和后枕。"
                     "--reuse 沿用同源参数，不与 --preset 混用。",
         blank_check=HEAD_CHECK,
         next_argv=["inspect", "FILE", "head-blank", "--validate"],

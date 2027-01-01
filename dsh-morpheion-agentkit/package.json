@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-morpheion-agentkit",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "private": true,
   "type": "module",
   "description": "Portable morpheion-agentkit studio preset for DSH Web",

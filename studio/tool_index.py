@@ -260,7 +260,7 @@ TOOLS = {
 MODES = {
     "generate head": Tool(
         "参数化头坯生成与脸型预设", "--preset oval", "用 --list 查参数，先测 inspect FILE head-blank，再接 sculpt FILE head",
-        "起稿", "头模 底坯 颅面 头型 头部 三庭 颏弧 颅顶 圆脸 方脸 长脸 心形脸 Q版 "
+        "起稿", "头模 底坯 颅面 头型 头部 三庭 颏弧 颅顶 降顶 头顶 颅顶联动 后枕 应变系数 圆脸 方脸 长脸 心形脸 Q版 "
                "head.cpp cranium.cpp cranium head_basis parametric presets oval round long square heart chibi "
                + " ".join(HEAD_OPTIONS) + " " + " ".join(HEAD_OPTIONS.values())
     ),

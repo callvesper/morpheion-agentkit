@@ -299,7 +299,7 @@ Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://githu
 
 ### 头面连续精修
 
-[参数化头坯](head_blank.md) 共用 `generate head` 入口。用 `generate head --list` 查六种预设和 27 项形体控制，`generate head --preset heart --inspect head-blank --validate` 可在添加五官前复验曲面。用 `--params` 覆盖预设，`--verbose` 看实际值、默认值和边界。两种基底都支持 `lower_cheek_taper` 和 `lower_cheek_widening`。
+[参数化头坯](head_blank.md) 共用 `generate head` 入口。用 `generate head --list` 查六种预设和 28 项形体控制，`generate head --preset heart --inspect head-blank --validate` 可在添加五官前复验曲面。用 `--params` 覆盖预设，`--verbose` 看实际值、默认值和边界。用 `--crown-follow` 联动调整颅顶周围的弧度。两种基底都支持 `lower_cheek_taper` 和 `lower_cheek_widening`。
 
 直接传 `samples/head.cpp` 仍支持旧的 `samples/head-base.json`，`samples/cranium.cpp` 默认选颅面基底。兼容入口默认 `contour_blend=0`，新预设启用轮廓过渡。可编辑粗模使用 `model_blockout=1, portrait=1`，五官后画。该模式不读 `smile`、`model_auricle`、`cheek_volume`、`nose_tip`。单独使用函数浮雕设 `model_blockout=0`，其中微笑和耳廓还要求 `portrait>0`。
 

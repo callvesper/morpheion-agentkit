@@ -39,10 +39,11 @@ class Blank(unittest.TestCase):
     def test_each_control_moves_the_surface_on_both_bases(self):
         code = load_source(SAMPLES / "head.cpp")
         for basis in (0, 1):
-            args = dict(粗模=1, 肖像=1, head_basis=basis)
+            # The follow gain only has a displacement to distribute on a raised or lowered vault.
+            args = dict(粗模=1, 肖像=1, head_basis=basis, 颅顶=-4)
             p, f, knobs = blank(code, args)
             controls = knobs.keys() - {"粗模", "肖像", "head_basis", "试验"}
-            self.assertEqual(len(controls), 27)
+            self.assertEqual(len(controls), 28)
             for key in sorted(controls):
                 with self.subTest(basis=basis, parameter=json_io.field(key)):
                     x, _, lo, hi = knobs[key]
@@ -50,6 +51,40 @@ class Blank(unittest.TestCase):
                     q, g, _ = blank(code, {**args, key: x+offset if x+offset <= hi else x-offset})
                     np.testing.assert_array_equal(f, g)
                     self.assertGreater(np.linalg.norm(q-p, axis=1).max(), .01)
+
+    def test_vault_follow_scales_the_arc_without_moving_the_lower_face(self):
+        from head_surface import vault_outline
+
+        code = load_source(SAMPLES / "head.cpp")
+        for basis in (0, 1):
+            args = dict(粗模=1, 肖像=1, head_basis=basis, 偏侧=0)
+            if basis:
+                args.update(颅弧=.8, 面宽支撑=4.5, face_width_scale=1.08,
+                            face_height_scale=.72, midface_height=-3, 颏宽=.6, 颈宽=-1)
+            neutral, f, controls = blank(code, args)
+            self.assertEqual(controls["crown_follow"][1:], [.6, 0., 1.])
+            still = (neutral[:, 2] < 155) & (neutral[:, 1] < 23)
+            for delta, pair in [(-20, (-10, -10)), (22, (10, 12))]:
+                with self.subTest(basis=basis, delta=delta):
+                    options = dict(args, 颅顶=pair[0], forehead_height=pair[1])
+                    q, g, _ = blank(code, options)
+                    np.testing.assert_array_equal(f, g)
+                    self.assertAlmostEqual(np.max(q[:, 2])-np.max(neutral[:, 2]), delta, places=5)
+                    np.testing.assert_array_equal(q[still], neutral[still])
+                    axial = blank(code, dict(options, crown_follow=0))[0]
+                    full = blank(code, dict(options, crown_follow=1))[0]
+                    np.testing.assert_array_equal(axial[:, :2], neutral[:, :2])
+                    np.testing.assert_array_equal(axial[:, 2], full[:, 2])
+                    np.testing.assert_allclose(q, .4*axial+.6*full, rtol=0, atol=1e-8)
+                    for j in (0, 1):
+                        self.assertGreater(np.max(abs(q[:, j]-neutral[:, j])), 1.)
+                    profile = vault_outline(q, g)
+                    self.assertFalse(profile["missing_views_deg"])
+                    self.assertFalse(profile["review_views_deg"])
+                    if basis and delta < 0:
+                        for view in profile["views"]:
+                            self.assertLess(view["peak_deg"][0], 5.5)
+                            self.assertLess(view["peak_deg"][1], 11.)
 
     def test_shortening_after_blending(self):
         from cli import main
@@ -73,6 +108,7 @@ class Blank(unittest.TestCase):
         code = load_source(SAMPLES / "head.cpp")
         for params, key in [({"head_basis": .5}, "head_basis"),
                             ({"face_height_scale": .5}, "face_height_scale"),
+                            ({"crown_follow": 1.1}, "crown_follow"),
                             ({"lower_face_height": -10, "midface_height": -7}, "累计高差")]:
             with self.subTest(params=params), self.assertRaisesRegex(ValueError, key):
                 generate(code, dict(params, 粗模=1, 肖像=1))
