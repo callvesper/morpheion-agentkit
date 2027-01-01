@@ -194,6 +194,15 @@ def _before_ears(mark):
 
 def build(raw, window=None):
     coded = type(raw) is dict and "函数面" in raw
+    if coded and "disabled_ears" in raw:
+        from .auricle import parameters
+        check("立耳" not in raw, "耳廓状态冲突")
+        parameters(raw["disabled_ears"])
+        form = raw["函数面"]
+        params = form.get("参数") if type(form) is dict else None
+        check(type(params) is dict and params.get("粗模") == params.get("肖像") == 1
+              and not params.get("试验"), "耳廓开关仅支持肖像头部粗模")
+        raw = {k: v for k, v in raw.items() if k != "disabled_ears"}
     if coded and "立耳" in raw:
         from .auricle import patch
 

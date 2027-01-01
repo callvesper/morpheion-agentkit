@@ -77,7 +77,7 @@ def current(raw):
         return None
     marks = marks if type(marks) is list else [marks]
     last = marks[-1]
-    if "立耳" in shape:
+    if "立耳" in shape or "disabled_ears" in shape:
         # Only cross the reversible, measured strokes supported by repair_cli.
         for last in reversed(marks):
             check(type(last) is dict, "雕刻修形格式无效")
@@ -186,10 +186,14 @@ def window(p, q, tri, pen, ops, initial, radius, verbose, mesh):
     return {k: v["最大增角度"] for k, v in result.items()}
 
 
-def command(args, verbose, quiet):
-    from head_controls import LIMITS, PROPORTIONS, change_features, change_proportions, place_head, transfer
+def command(args, verbose, quiet, *, input_recipe=None):
+    from head_options import catalog, states, take_details, update_ears
+    from head_controls import set_groups
+    if args == ["--list-ears"]:
+        return catalog(), 0
+    from head_controls import LIMITS, POSITIONS, PROPORTIONS, change_features, change_proportions, place_head, transfer
     from jaw_check import advisory
-    from shape_check import diagnose, failures, gauges, head_gauges, style_report
+    from shape_check import diagnose, failures, gauges, inspect_features, style_report
     from station import read_recipe
 
     check(args, "雕刻 独立配方/函数结果/雕刻码 [brush.json] [--推 名称 mm] [--护 名称]")
@@ -217,6 +221,8 @@ def command(args, verbose, quiet):
         head = brushes == "头面"
         new = read_recipe(str(D / "samples" / "head-detail.json") if brushes == "头面" else brushes)
         check(type(new) is dict and "雕刻" in new, "请给一组雕刻层或使用头面")
+    groups, enabled, ears = take_details(flags)
+    ear_change = enabled is not None or bool(ears)
     live = undo = listing = export = reanchor = False
     checks = radius = None
     ops, query = {}, []
@@ -279,14 +285,16 @@ def command(args, verbose, quiet):
             from interface import FLAGS
             option = next(("--" + k for k, v in FLAGS.items() if "--" + v == flag), flag)
             raise ValueError("雕刻选项缺值、未知或重复 " + option)
-    editing = bool(pinnae or ops or structure or features or profile or target is not None or new is not None)
+    editing = bool(ear_change or groups or pinnae or ops or structure or features or profile or target is not None or new is not None)
     check(not undo or not editing, "撤回与编辑分开使用")
     check(
         radius is None or (not export and any(op == "--推" for op, _ in ops.values())),
         "同窗与 --推 一起使用，不与 --配方 同用",
     )
     check(not export or not (live or listing or query or checks is not None), "配方不与求值或查询同时使用")
-    if re.fullmatch("D[0-9a-f]{20}", src):
+    if input_recipe is not None:
+        data, key = input_recipe, None
+    elif re.fullmatch("D[0-9a-f]{20}", src):
         key = src
     else:
         data = read_recipe(src)
@@ -307,7 +315,7 @@ def command(args, verbose, quiet):
         if head:
             place_head(component(raw)["形体"], new)
         raw = change(raw, None, [("加笔", new)])
-        if head:
+        if head and "disabled_ears" not in component(raw)["形体"]:
             # Fitted to the exposed lobule in the portrait. Other head
             # studies keep the neutral zero-height auricle by default.
             component(raw)["形体"].setdefault("立耳", {"耳高": -3.5, "耳前顺接": 1})
@@ -320,40 +328,30 @@ def command(args, verbose, quiet):
         if not key:
             build(shape)
         summary["换坯"] = transfer(shape, next_shape, verbose)
-    if pinnae:
-        check("立耳" not in shape, "已带耳廓，请直接调整耳高、耳展或耳倾")
-        check("函数面" in shape, "立耳只接规则头部函数面")
-        shape["立耳"] = {"耳高": 0, "耳前顺接": 1}
-    if structure:
-        check("立耳" in shape, "请先使用 --立耳 或雕刻头面")
-        if "耳高" in structure:
-            from morpheion_core.loft import _before_ears
-
-            edits = shape.get("修形", [])
-            check(
-                all(_before_ears(e) for e in (edits if isinstance(edits, list) else [edits])),
-                "耳高会改变头侧点号，请先撤回成形点号笔",
-            )
-        shape["立耳"].update(structure)
+    if pinnae or structure or ear_change:
+        update_ears(shape, ears, enabled, structure, pinnae)
     pen = current(raw)
     edits = shape.get("修形", [])
     edits = edits if isinstance(edits, list) else [edits]
     active = next((i for i, item in enumerate(edits) if item is pen), None)
     tail = edits[active + 1:] if active is not None else []
     if reanchor:
-        check(key and tail and profile and not (structure or target or new or pinnae or export),
+        check(key and tail and profile and not (ear_change or groups or structure or target or new or pinnae or export),
               "--reanchor 需要带后续平滑或重塑笔的 D_ID 和头面比例项，不与换坯、调耳或导出同用")
     if editing and tail:
         from head_replay import AnchorFailure, prepare, refusal
         from repair_cli import ReplayFailure, replay_tail
+    if groups or profile or features:
+        check(pen and ("立耳" in shape or "disabled_ears" in shape), "五官和比例控制需要当前头面雕刻层")
+    if groups:
+        summary["disabled_features"] = set_groups(pen, groups)
     if profile:
-        check(pen and "立耳" in shape, "比例控制需要带耳头面雕刻层")
-        change_proportions(pen, profile, shape)
+        positions = {k: features.pop(k) for k in POSITIONS if k in features}
+        change_proportions(pen, profile, shape, positions=positions)
+    if features:
+        summary["联动层"] = change_features(pen, features, shape)
     if pen and "head_proportions" in pen:
         summary["head_proportions"] = pen["head_proportions"]
-    if features:
-        check(pen and "立耳" in shape, "五官联动需要当前头面雕刻层")
-        summary["联动层"] = change_features(pen, features)
     initial = start = None
     if ops:
         check(pen, "最后一笔没有可调雕刻层，请先添加一组")
@@ -450,13 +448,18 @@ def command(args, verbose, quiet):
         if inspect_name == "头面":
             from portrait_gauge import chin_transition
             out.update(chin_transition(p, tri, shape))
-        lines = diagnose(p, tri, head_gauges(shape, checks, p, tri) if inspect_name == "头面" else checks, shape)
+        if inspect_name in ("头面", "耳廓"):
+            lines, extra = inspect_features(shape, checks, p, tri, mesh, inspect_name)
+            out.update(extra)
+        else:
+            lines = diagnose(p, tri, checks, shape)
         out.update(形检=len(lines), 未过=[k for k, val in lines.items() if not val["通过"]])
         out.update(advisory(lines))
         out.update(style_report(lines, style))
         if out["未过"]:
             out["超差或缺测"] = failures(lines)
     if listing:
+        out.update(states(shape, pen))
         out["层名"] = [item["名称"] for item in pen["雕刻"]] if pen else []
         if "立耳" in shape:
             from morpheion_core.auricle import landmarks

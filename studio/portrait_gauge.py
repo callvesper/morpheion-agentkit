@@ -124,7 +124,7 @@ def chin_transition(p, tri, shape):
     layers = shape.get("修形", [])
     layers = layers if isinstance(layers, list) else [layers]
     pen = next((row for row in reversed(layers) if "雕刻" in row), None)
-    if not pen or "立耳" not in shape:
+    if not pen or not any(layer["名称"] == "下巴" for layer in pen["雕刻"]):
         return {}
     offset = inspection_offsets(shape, pen.get("head_proportions", {}))
     z = np.arange(66 + offset["下巴"], 90 + offset["下唇"], .5)

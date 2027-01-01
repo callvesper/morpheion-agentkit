@@ -292,7 +292,7 @@ Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://githu
 ```
 
 - `函数` 把 C++ 代码在隔离环境中编译、运行，输出被动网格数据。插件只读数据。用 `--params file.json` 加载标量，`--multiplier 2` 加密，`--recipe` 输出自足数据。
-- `sculpt 输入 layers.json --ears` 给匹配的头部材料网格加耳廓。只需大形时省去雕刻。用 `--query 名称` 读首交深度、`--push 名称 mm` 和 `--patch 名称 mm` 联合解算。耳高改变接区拓扑，先撤回依赖旧点号的操作。
+- `sculpt 输入 layers.json --ears on` 给匹配的头部材料网格加耳廓。只需大形时省去雕刻。用 `--query 名称` 读首交深度、`--push 名称 mm` 和 `--patch 名称 mm` 联合解算。耳高改变接区拓扑，先撤回依赖旧点号的操作。
 - `outline 输入 --rulers ruler.json --reference 基准 --validate --verbose` 对相同正交机位逐行求交，先切三角面再裁剪世界空间盒。偏航、俯仰用度，原点在图上以像素表示，行号向下，坐标用世界毫米。把带装饰的外轮廓和需要保护的底面分开量测。空间盒本身也可能截断轮廓，需回看峰值落点。只测水平偏移，未给限移时只报告变化。
 - 用 `loft 配方 --sample` 生成库样件。用 [`export`](standalone_export.md) 另存独立工程，用 [`inspect --delivery`](delivery_check.md) 按规格核验工程。用 `--render --gray --angles '[[0,0],[-26,0],[-90,0],[180,0]]'` 看四视图，加 `--reference 原配方` 固定机位比较。默认逐次确认 CUDA 和 CPU。迭代可用 `loft 配方 --quick` 或 `views --quick model.blend`，无显卡的环境可显式选择 Cycles CPU。见[快览和出图参数](fast_preview.md)。
 - `组检` 比较多个独立配方中的同名部件，主动给出 `--neighbor` 做接触检测。层距使用反向射线抽样。遮挡、未命中和邻面距离都要结合形状判断。
@@ -300,6 +300,8 @@ Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://githu
 ### 头面连续精修
 
 [参数化头坯](head_blank.md) 共用 `generate head` 入口。用 `generate head --list` 查六种预设和 28 项形体控制，`generate head --preset heart --inspect head-blank --validate` 可在添加五官前复验曲面。用 `--params` 覆盖预设，`--verbose` 看实际值、默认值和边界。用 `--crown-follow` 联动调整颅顶周围的弧度。两种基底都支持 `lower_cheek_taper` 和 `lower_cheek_widening`。
+
+`generate head` 默认出裸坯。只指定 `--ear-preset elf` 时仅接耳。查四种耳型、轮廓点和控制范围用 `generate head --list-ears`。例如 `generate head --features on --eyes off --brows on --ear-preset elf --ear-length 36 --ear-left '{"ear_elevation":30}'` 保留眉弓并关闭眼部，单独调整左耳仰角。用 `sculpt D_ID --eyes on --eye-height 1 --nose-position -.5` 恢复眼部并移动眼鼻。耳廓可用 `--ears off` 关闭，再用 `--ears on` 恢复。详见[五官和耳廓](head_blank.md#五官和耳廓)。
 
 直接传 `samples/head.cpp` 仍支持旧的 `samples/head-base.json`，`samples/cranium.cpp` 默认选颅面基底。兼容入口默认 `contour_blend=0`，新预设启用轮廓过渡。可编辑粗模使用 `model_blockout=1, portrait=1`，五官后画。该模式不读 `smile`、`model_auricle`、`cheek_volume`、`nose_tip`。单独使用函数浮雕设 `model_blockout=0`，其中微笑和耳廓还要求 `portrait>0`。
 

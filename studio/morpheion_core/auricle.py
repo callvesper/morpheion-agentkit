@@ -45,8 +45,8 @@ OUTLINE = [
 ]
 
 
-def outline(theta):
-    points = np.asarray(OUTLINE)
+def outline(theta, controls=OUTLINE):
+    points = np.asarray(controls)
     x = theta / (2 * np.pi) * len(points)
     i = np.floor(x).astype(int)
     t = (x - i)[:, None]
@@ -104,23 +104,110 @@ def anatomy(a, b, r):
     return helix, anti, bowl, tragus + notch, lobe
 
 
+_SHARED = {
+    # Old recipes must still build the original weld.
+    "耳前顺接": (0, 0, 1),
+    "耳展": (0, -4, 5),
+    "耳高": (0, -8, 5),
+    "耳根高": (0, -7, 3),
+    "耳前保形": (0, 0, 1),
+    "耳倾": (0, -6, 6),
+    "耳轮": (1, 0.4, 1.5),
+    "对耳轮": (1, 0.4, 1.5),
+    "耳甲": (1, 0.4, 1.3),
+    "耳屏": (1, 0.5, 1.4),
+    "耳垂": (1, 0.5, 1.6),
+}
+
+
+# Defaults, lower and upper bounds. Angles are degrees; length and bend are mm.
+EAR_LIMITS = {
+    "ear_length": (0, 0, 50),
+    "ear_sharpness": (2, 1.5, 3),
+    "ear_width": (1, .7, 1.25),
+    "ear_bend": (0, -4, 4),
+    "ear_elevation": (0, -25, 45),
+    "ear_spread": (90, 50, 100),
+    "ear_sweep": (0, 0, 35),
+    "ear_rim": (1, .7, 1.25),
+    "ear_bowl": (1, .7, 1.25),
+    "ear_lobe": (1, .7, 1.25),
+}
+
+
+def _preset(lean, out, up, back, power, width):
+    # Store the measured free-tip displacement as a length and two angles.
+    horizontal = np.hypot(out, back)
+    return dict({k: v[0] for k, v in EAR_LIMITS.items()},
+                ear_length=float(np.hypot(horizontal, up)),
+                ear_sharpness=power, ear_width=width,
+                ear_elevation=float(np.degrees(np.arctan2(up, horizontal))),
+                ear_spread=float(np.degrees(np.arctan2(1, lean))),
+                ear_sweep=float(np.degrees(np.arctan2(back, out))))
+
+
+EAR_PRESETS = {
+    "normal": _preset(0, 0, 0, 0, 2, 1),
+    "elf": _preset(.48, 32, 24, 12, 2, 1),
+    "horizontal": _preset(.12, 39, -6, 8, 1.7, .76),
+    "airplane": _preset(-.08, 41, -10, 6, 1.5, .7),
+}
+_SIDES = {1: "ear_left", -1: "ear_right"}
+
+
+def _controls(points):
+    check(type(points) is list and len(points) == len(OUTLINE)
+          and all(type(p) is list and len(p) == 2 for p in points),
+          "ear_outline 需要 20 对 [后向mm, 上向mm]，从后缘起逆时针排列")
+    uv = np.array([[number(v, -32, 32, "ear_outline") for v in p] for p in points])
+    check(abs(uv-OUTLINE).max() <= 5, "ear_outline 各坐标偏离原轮廓不能超过 5 mm")
+    # The disk is a polar fan. One strictly increasing turn rules out crossed
+    # segments as well as outlines that would fold its radial rings.
+    a = uv - [-1.8, -1.]
+    b = np.roll(a, -1, axis=0)
+    turn = np.arctan2(a[:, 0]*b[:, 1] - a[:, 1]*b[:, 0], (a*b).sum(axis=1))
+    check(np.min(turn) > .025 and abs(turn.sum() - 2*np.pi) < 1.e-6
+          and np.min(np.linalg.norm(a-b, axis=1)) > 1, "ear_outline 轮廓自交、折返或退化")
+    return uv.tolist()
+
+
+def _options(data, shared):
+    limits = {**(_SHARED if shared else {k: _SHARED[k] for k in SITES}), **EAR_LIMITS}
+    keys = [*limits, "ear_preset", "ear_outline"]
+    if shared:
+        keys.extend(_SIDES.values())
+    check(type(data) is dict and set(data) <= set(keys), "耳廓参数为 " + "、".join(keys))
+    values = {k: number(data.get(k, v), lo, hi, k) for k, (v, lo, hi) in limits.items()
+              if k in data or (shared and k in _SHARED)}
+    if "ear_preset" in data:
+        name = data["ear_preset"]
+        check(type(name) is str and name in EAR_PRESETS, "ear_preset 可选 " + "、".join(EAR_PRESETS))
+        values["ear_preset"] = name
+    if "ear_outline" in data:
+        values["ear_outline"] = _controls(data["ear_outline"])
+    if shared:
+        for name in _SIDES.values():
+            if name in data:
+                values[name] = _options(data[name], False)
+    return values
+
+
 def parameters(data):
-    opts = {
-        # Old recipes must still build the original weld.
-        "耳前顺接": (0, 0, 1),
-        "耳展": (0, -4, 5),
-        "耳高": (0, -8, 5),
-        "耳根高": (0, -7, 3),
-        "耳前保形": (0, 0, 1),
-        "耳倾": (0, -6, 6),
-        "耳轮": (1, 0.4, 1.5),
-        "对耳轮": (1, 0.4, 1.5),
-        "耳甲": (1, 0.4, 1.3),
-        "耳屏": (1, 0.5, 1.4),
-        "耳垂": (1, 0.5, 1.6),
-    }
-    check(type(data) is dict and set(data) <= set(opts), "耳廓参数为 " + "、".join(opts))
-    return {k: number(data.get(k, v), lo, hi, k) for k, (v, lo, hi) in opts.items()}
+    """Keep old defaults and only serialize explicit extensions and overrides."""
+    return _options(data, True)
+
+
+def _resolved(cfg, side):
+    common = {k: v for k, v in cfg.items() if k not in _SIDES.values()}
+    local = cfg.get(_SIDES[side], {})
+    name = local.get("ear_preset", common.get("ear_preset", "normal"))
+    return {"ear_preset": name, **EAR_PRESETS[name], **common, **local}
+
+
+def side_parameters(data, side):
+    """Resolve +X (left) or -X (right) without modifying the recipe."""
+    check(type(side) is int and side in _SIDES, "耳侧需要 1 或 -1")
+    return _resolved(parameters(data), side)
 
 
 def layout(options):
@@ -150,7 +237,7 @@ def rings(cfg, density):
     around the free margin and back to the concha on the front."""
     n = density * 56
     theta = np.arange(n) * 2 * np.pi / n
-    edge = outline(theta)
+    edge = outline(theta, cfg.get("ear_outline", OUTLINE))
     center = np.array([-1.8, -1.0])
     root = np.array([-5.0, -1.0])
     unit = np.stack([np.cos(theta), np.sin(theta)], 1)
@@ -215,6 +302,7 @@ def rings(cfg, density):
     radii = np.r_[np.repeat(rr, n), 0.0]
     factor = np.r_[np.repeat(scale, n), 1.0]
     basis = np.column_stack(anatomy(a, b, radii)) * factor[:, None]
+    basis *= [cfg.get("ear_rim", 1), 1, cfg.get("ear_bowl", 1), 1, cfg.get("ear_lobe", 1)]
     change = basis @ [cfg[name] for name in SITES]
     xyz[:, 2] += change
     surface = np.arange(len(xyz) - 1).reshape(-1, n)[-(18 * density) :: density, ::density].ravel()
@@ -233,6 +321,65 @@ def rings(cfg, density):
     xyz[:, 0] += cy + slope * b
     xyz[:, 1] += cz
     return xyz, n, theta, change, ids, basis[ids]
+
+
+def _extend(ear, n, cfg, side):
+    """Deform front and back together outside the support line of the weld."""
+    length, width, bend = cfg["ear_length"], cfg["ear_width"]-1, cfg["ear_bend"]
+    if not (length or width or bend):
+        return
+    cy, cz, slope = layout(cfg)
+    spread, elevation, sweep = np.deg2rad([cfg["ear_spread"], cfg["ear_elevation"], cfg["ear_sweep"]])
+    lean = np.cos(spread)/np.sin(spread)
+    dx = length*np.cos(elevation)*np.cos(sweep)
+    dy = length*np.cos(elevation)*np.sin(sweep)
+    dz = length*np.sin(elevation)
+    x, y, z = ear[n:].T
+    b = z - cz
+    along = y - cy - slope*b + lean*b
+    start = -5 - lean + np.hypot(7.8, 20*lean)
+    span = along.max() - start
+    check(span > 1, "耳轮延展空间不足")
+    w = np.clip((along-start)/span, 0, 1)
+    power = cfg["ear_sharpness"]
+    # The YZ map is independent of X, preserving skin thickness. Its
+    # determinant is affine in b at fixed w. Test both ends of that interval.
+    u = np.linspace(0, 1, 129)
+    dt = power*u**(power-1)/span
+    db = 32*u*(1-u)*(1-2*u)/span
+    for height in (b.min(), b.max()):
+        dv = dz*dt + bend*db + width*height*1.7*u**.7/span
+        jac = (1+dy*dt)*(1+width*u**1.7) + (lean-slope)*dv
+        check(jac.min() > .05, "耳轮延展折返，请减小抬角、弯曲或宽度变化")
+    t = w**power
+    x += side*dx*t
+    y += dy*t
+    z += dz*t + width*b*w**1.7 + bend*16*w*w*(1-w)**2
+    if length:
+        _round_margin(ear, n, side, length)
+
+
+def _round_margin(ear, n, side, length):
+    """Wrap both skins around the extended crest without pinching the free edge."""
+    from .core import unit
+
+    # rings() places the back, crest and front at 11, 14 and 17 density
+    # intervals past the initial root. Hold all three material curves fixed.
+    d = n // 56
+    band = ear[:-1].reshape(-1, n, 3)[1 + 11*d:2 + 17*d]
+    back, crest, front = band[0], band[3*d], band[-1]
+    radial = crest - (front + back) * .5
+    tangent = np.roll(crest, -1, axis=0) - np.roll(crest, 1, axis=0)
+    across = side * unit(np.cross(radial, tangent))
+    # Only the drawn-out part of the lip needs to turn around a new normal.
+    # The cubic has no radial derivative at the tip, so the two skins meet
+    # with a common tangent. Recover the actual skin separation at the ends.
+    weight = smooth((np.linalg.norm(radial, axis=1) - 3) / 5) * smooth(length / 12)
+    t = np.linspace(-1., 1., 6*d + 1)[1:-1, None, None]
+    u = abs(t)**3
+    offset = (1-u)*2.1*across + u*(front-back)*.5
+    target = crest - u*radial + np.sin(t*np.pi/2)*offset
+    band[1:-1] += (target - band[1:-1]) * weight[None, :, None]
 
 
 def bridge(angles, theta, edge, inner):
@@ -270,6 +417,11 @@ def collar(rim, angles, theta, surface, side, ear, count, *, coarse_front=False)
         # Only four bridge rows are available on the coarse chart. Bring
         # the first one closer to the cheek while keeping both rims fixed.
         t = t * (1 - .55*(1-t)*smooth((-outer[:, 0]-10)/12))
+        # The high posterior corner can put the first coarse sample
+        # outside the 32 mm vertical skin fit. Ease the upper rows inward
+        # without moving either rim or relaxing the scalp residual limit.
+        high = smooth((outer[:, 1] - inner[:, 1].mean() - 24) / 10)
+        t += .12*t*(1-t)*high
     yz = (outer + (inner - outer) * t[:, :, None]).reshape(-1, 2)
     error = sample(side * rim[:, 0] - surface(*rim[:, 1:].T))
     x = surface(*yz.T) + (error * (1 - t) ** 2).ravel()
@@ -469,7 +621,9 @@ def patch(mesh, options):
     rows, cols = info["行数"], info["列数"]
     grid = np.arange(rows * cols).reshape(rows, cols)
     cy, cz, slope = layout(cfg)
-    ear, n, theta, relief, sites, response = rings(cfg, d)
+    left, right = (_resolved(cfg, side) for side in _SIDES)
+    ear, n, theta, relief, sites, response = rings(left, d)
+    responses = {}
     extra = 4 * d
     rings_count = (len(ear) - 1) // n + extra
     faces = mesh["faces"]
@@ -516,12 +670,18 @@ def patch(mesh, options):
     compact = compact_face(mesh.get("head_parameters"))
     coarse_front = compact and d == 1
     for side, boundary, angle in root_data:
+        options = left if side == 1 else right
+        if side < 0 and left != right:
+            ear, _, _, relief, sites, response = rings(right, d)
+        responses[side] = response
         height, residual = skin_fit(p, side, cy, cz)
         original = mesh.get("original", p)
         old_height = skin_fit(original, side, cy, cz)[0]
         y, z, lift = ear.T
         coords = np.column_stack([side * (height(y, z) + lift), y, z])
         baseline = np.column_stack([side * (old_height(y, z) + lift - relief), y, z])
+        _extend(coords, n, options, side)
+        _extend(baseline, n, options, side)
         coords = collar(p[boundary], angle, theta, height, side, coords, extra, coarse_front=coarse_front)
         baseline = collar(original[boundary], angle, theta, old_height, side, baseline, extra, coarse_front=coarse_front)
         first = sum(map(len, parts))
@@ -587,7 +747,8 @@ def patch(mesh, options):
     check(len(points) - len(result["e"]) + len(f) == 2, "立耳改变了封闭头面的拓扑")
     result.update(
         original=original,
-        耳响应=response,
+        耳响应=responses[1],
+        ear_responses=responses,
         底面=mesh,
         保留点=used,
         四边形=np.asarray([face for face in f if len(face) == 4], dtype=int),
@@ -648,9 +809,21 @@ def adjust(mesh, options, ops):
         "立耳落点用 --推 或 --护，调大形用 --耳展、--耳倾、--耳高",
     )
     ids = [list(SITES).index(k) for k in labels]
-    matrix = mesh["耳响应"][np.ix_(ids, ids)]
-    check(np.linalg.cond(matrix) < 100, "耳部约束不独立")
-    delta = np.linalg.solve(matrix, [value for _, value in ops.values()])
-    for key, dx in zip(labels, delta):
-        options[key] = round(float(cfg[key] + dx), 9)
-    parameters(options)
+
+    def solve(response, values):
+        matrix = response[np.ix_(ids, ids)]
+        check(np.linalg.cond(matrix) < 100, "耳部约束不独立")
+        delta = np.linalg.solve(matrix, [value for _, value in ops.values()])
+        return {k: round(float(values[k] + dx), 9) for k, dx in zip(labels, delta)}
+
+    # Unequal rims, bowls or custom outlines change the response matrices.
+    # Keep both target displacements, including protected sites, in mm.
+    if any(name in cfg for name in _SIDES.values()):
+        changes = {}
+        for side, name in _SIDES.items():
+            values = solve(mesh["ear_responses"][side], _resolved(cfg, side))
+            changes[name] = {**options.get(name, {}), **values}
+    else:
+        changes = solve(mesh["耳响应"], cfg)
+    parameters({**options, **changes})
+    options.update(changes)

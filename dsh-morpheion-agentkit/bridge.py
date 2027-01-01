@@ -127,7 +127,9 @@ def command(argv, stdin=None, *, worker=False):
 
 
 SURFACE_TERMS = frozenset("曲面 光顺 曲面折痕 曲率 折痕 曲率图 斑马纹 curvature zebra crease heatmap smoothness inspect_surface.scan".split())
-HEAD_TERMS = frozenset("头坯 底坯 脸型 头模 颅面 参数化头坯 参数化 脸型预设 head parametric".split())
+HEAD_TERMS = frozenset("头坯 底坯 脸型 头模 颅面 参数化头坯 参数化 脸型预设 head parametric "
+                       "耳型 耳朵 耳根 耳廓 精灵耳 横展耳 飞机耳 自定义轮廓 ear ears elf airplane horizontal "
+                       "五官 分组 开关 眼睛 鼻子 嘴巴 --list-ears --ear-preset --ear-outline --features".split())
 
 
 def search(args):
@@ -725,6 +727,7 @@ def execute(folder, args, diagnose=False):
         argv[0] in ("start", "stop", "refresh", "plugins", "help", "init", "status", "plan", "audit", "report")
         or any(flag in argv for flag in ("--help", "--report", "--status", "--stop", "--quick"))
         or (argv[:2] in (["inspect", "--delivery"], ["generate", "head"]) and "--list" in argv)
+        or argv in (["generate", "head", "--list-ears"], ["sculpt", "--list-ears"])
         or argv[:3] == ["detail", "--surface", "--check"]
     )
     kind = "诊断" if diagnose or argv[0] == "report-diagnose" else "工具试片" if example else "辅助" if auxiliary else "执行"
@@ -885,7 +888,7 @@ def continuation(data):
                 reduced = {k: section[k] for k in keys if k in section}
                 if len(dump(reduced)) <= 800 and len(dump(kept)) + len(dump(reduced)) < 1680:
                     kept[group] = reduced
-    for key in ("雕刻码", "上一步", "resume_sculpt_id", "保留原件", "形检", "replay_failure", "error_code", "recovery", "style_hint", "retry_argv", "inspection_style", "style_readings", "replayed_strokes", "样件编号", "配方文件", "样件",
+    for key in ("雕刻码", "上一步", "resume_sculpt_id", "保留原件", "形检", "disabled_features", "feature_groups", "ears_enabled", "replay_failure", "error_code", "recovery", "style_hint", "retry_argv", "inspection_style", "style_readings", "replayed_strokes", "样件编号", "配方文件", "样件",
                 "工程", "project", "输出", "verified", "sha256", "复查码", "复测码", "未过", "提示", "原因", "排除",
                 "face_region", "smooth_passes", "center_mm", "guarded_vertices", "chin_transition", "curvature_comparison", "轮廓差mm", "邻区新增", "全窗峰度", "原峰度", "移量mm", "applied_strength", "vertex_index"):
         if key in data and len(dump(data[key])) <= 800 and len(dump({**kept, key: data[key]})) <= 1700:

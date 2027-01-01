@@ -7,7 +7,7 @@ from cpp_runner import generate, load_source
 from loft_payload import publish
 from morpheion_core.atelier import components, samples
 from morpheion_core.core import check
-from recipes import HEAD_CONTROLS, HEAD_OPTIONS
+from recipes import DETAIL_HELP, EAR_HELP, HEAD_CONTROLS, HEAD_OPTIONS
 
 
 SAMPLES = Path(__file__).resolve().parent / "samples"
@@ -24,6 +24,8 @@ def head_catalog():
         head_presets=head_presets(),
         head_controls=HEAD_CONTROLS,
         head_options=list(HEAD_OPTIONS),
+        feature_controls=DETAIL_HELP,
+        ear_controls=EAR_HELP,
         basis_help="--head-basis 0 肖像，1 颅面。--preset 提供初值。数值选项和 --params 可混用，同名键只给一次。",
         usage="""generate head --preset round --lower-face-height -2 --params '{"chin_width_offset":0.8}' --verbose""",
         下一步="生成时加 --verbose 查当前值、函数默认值和范围。取 recipe_file，先用 inspect FILE head-blank --validate 测裸坯。",
@@ -117,9 +119,11 @@ def replay(raw, parts):
         shape = parts[name]["形体"]
         x, y = shape["函数面"], item["形体"]["函数面"]
         check((x["类型"], x["封口"]) == (y["类型"], y["封口"]), name + " 的拓扑类型已变")
-        if "立耳" in shape or shape.get("修形"):
+        if "立耳" in shape or "disabled_ears" in shape or shape.get("修形"):
             check(x["参数"].get("head_basis") == y["参数"].get("head_basis"),
                   "不同 head_basis 的材料坐标不同，不能沿用旧雕刻或 UV 落点")
+        if "disabled_ears" in shape:
+            item["形体"]["disabled_ears"] = shape["disabled_ears"]
         if "立耳" in shape:
             check(x["参数"] == y["参数"], "立耳改大形参数需用结构换坯")
             item["形体"]["立耳"] = shape["立耳"]
@@ -220,29 +224,32 @@ def fit(build_case, name, goal, verbose):
     )
 
 
-def screen_parameters(code, params, density, tolerance, previous, flags, force, verbose, quiet, *, head=False):
+def screen_parameters(code, params, density, tolerance, previous, flags, force, verbose, quiet, *, head=False, decorate=None, style=None):
     """Test low-cost alternatives in order, keep the first passing cage, evaluate it once on request."""
     from time import perf_counter
     from jaw_check import advisory
     from region_cli import evaluate
-    from shape_check import diagnose, failures as failed_readings, gauges, head_gauges
+    from shape_check import diagnose, failures as failed_readings, gauges, inspect_features, style_report
     from station import read_recipe
 
     checks = flags.pop(0)
     blank = checks == "head-blank"
-    tests = None if blank else gauges(checks)
+    check(not (blank and decorate), "请先用 --inspect head-blank 测裸坯，加耳或五官后用 --inspect head 或 ear")
+    tests = None if blank else gauges(checks, style=style)
 
     def inspect(p, tri, shape):
         if blank:
             from head_surface import inspect_blank
             from shape_check import blank_parameters
             readings = inspect_blank(p, tri, blank_parameters(shape))
-            return readings, readings["failed"]
-        if checks == "头面":
-            readings = diagnose(p, tri, head_gauges(shape, tests, p, tri), shape)
+            return readings, readings["failed"], {}
+        extra = {}
+        if checks in ("头面", "耳廓"):
+            readings, extra = inspect_features(shape, tests, p, tri, mesh, checks)
+            extra.update(style_report(readings, style))
         else:
             readings = diagnose(p, tri, tests, shape)
-        return readings, [k for k, v in readings.items() if not v["通过"]]
+        return readings, [k for k, v in readings.items() if not v["通过"]], extra
 
     choices = []
     if "--试参" in flags:
@@ -266,9 +273,11 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
         raw, meta, _ = generate(code, candidate, density, tolerance, force and not attempts)
         if previous:
             replay(raw, previous)
+        if decorate:
+            raw = decorate(raw)
         check(len(raw["部件"]) == 1, "形检请用单件函数面")
         spec, mesh, report = next(samples(raw))
-        readings, failures = inspect(mesh["v"], mesh["f"], spec["形体"])
+        readings, failures, extra = inspect(mesh["v"], mesh["f"], spec["形体"])
         row = dict(
             改动=overrides,
             未过=failures,
@@ -294,13 +303,14 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
     if blank:
         result.update(head_blank=readings, 范围="离线三角面")
     else:
-        result.update(组数=len(tests))
+        result.update(组数=len(readings), **extra)
     if failures or report["提示"]:
         return dict(**result, 保留原稿="给定参数都未通过，检查未过项、保护区和密度"), 2
     if flags:
         p, tri, actual = evaluate(raw, quiet)
         detail = actual["部件"][spec["名称"]]
-        actual_result, failed = inspect(p, tri, spec["形体"])
+        actual_result, failed, extra = inspect(p, tri, spec["形体"])
+        result.update(extra)
         if blank:
             result.update(head_blank=actual_result, 范围="实际求值三角面")
         else:
@@ -328,6 +338,10 @@ def command(args, source, force, verbose, quiet):
     )
     head = args[1] == "head"
     flags = args[2:]
+    if head and "--list-ears" in flags:
+        from head_options import catalog
+        check(flags == ["--list-ears"] and not force, "generate head --list-ears 单独使用")
+        return catalog(), 0
     if head and "--列" in flags:
         check(flags == ["--列"] and not force, "generate head --list 单独使用，不生成模型")
         return head_catalog(), 0
@@ -343,8 +357,17 @@ def command(args, source, force, verbose, quiet):
 
     params = take("--参数", {}, parameters)
     check(type(params) is dict, "参数应为对象")
+    decorate = style = None
     if head:
+        from head_options import generation_details
         flags = head_overrides(flags, params)
+        decorate = generation_details(flags, params)
+        style = take("--风格", None, str)
+        if style is not None:
+            check(style == "stylized", "头面风格可用 --style stylized")
+            if "--形检" not in flags:
+                flags.extend(["--形检", "头面"])
+            check(flags[flags.index("--形检")+1:][:1] == ["头面"], "--style stylized 仅用于 --inspect head")
     prior = take("--沿用", None, str)
     density = take("--倍率", None, int)
     tolerance = take("--误差", None, float)
@@ -382,7 +405,7 @@ def command(args, source, force, verbose, quiet):
             force,
             verbose,
             quiet,
-            head=head,
+            head=head, decorate=decorate, style=style,
         )
     goal = None
     if "--定尺寸" in flags:
@@ -407,7 +430,7 @@ def command(args, source, force, verbose, quiet):
             )
             if prior:
                 info["沿用笔数"] = replay(raw, parts)
-            return prepare(raw), info, names
+            return prepare(decorate(raw) if decorate else raw), info, names
 
         raw, info, names = fit(candidate, name, goal, verbose) if goal else candidate({})
         meta.update(info)

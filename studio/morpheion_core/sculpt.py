@@ -15,6 +15,40 @@ from .region import guards, lattice
 from .routes import number, vec
 
 
+FEATURE_GROUPS = {
+    "eyes": frozenset({"眼窝", "眼球面", "上睑", "下睑"}),
+    "brows": frozenset({"眉弓"}),
+    "nose": frozenset({"鼻翼", "鼻尖", "鼻梁"}),
+    "mouth": frozenset({"上唇", "下唇", "口周", "唇缝"}),
+}
+
+
+def disabled_layers(pen):
+    """Validate passive recipes too. A depth constraint must never unmute a layer."""
+    if "disabled_features" not in pen:
+        return set()
+    groups = pen["disabled_features"]
+    check(type(groups) is list and 1 <= len(groups) <= len(FEATURE_GROUPS)
+          and all(type(g) is str and g in FEATURE_GROUPS for g in groups)
+          and len(groups) == len(set(groups)),
+          "disabled_features 需为不重复的 eyes、brows、nose、mouth 数组")
+    names = set().union(*(FEATURE_GROUPS[g] for g in groups))
+    labels = {layer["名称"] for layer in pen["雕刻"]
+              if type(layer) is dict and type(layer.get("名称")) is str}
+    check(names <= labels, "关闭五官需要完整的对应层，缺少 " + "、".join(sorted(names - labels)))
+    goals = pen.get("目标深度", {})
+    check(type(goals) is dict, "目标深度格式无效")
+    locked = names.intersection(goals)
+    check(not locked, "关闭层不能锁定或推移深度，请先 --release " + "、".join(sorted(locked)))
+    if "护片" in pen:
+        lock = pen["护片"]
+        check(type(lock) is dict and type(lock.get("半径")) is dict and type(lock.get("原目标")) is dict,
+              "护片缺少半径或原目标")
+        check(not names.intersection(lock["半径"]) and not names.intersection(lock["原目标"]),
+              "关闭层与护片冲突，请先撤回护片或开启对应五官")
+    return names
+
+
 def frame(view, mirrored=False):
     check(view in ("X", "-X", "Y", "-Y", "Z", "-Z"), "视向用 X、-X、Y、-Y、Z、-Z")
     depth = "XYZ".index(view[-1])
@@ -101,11 +135,12 @@ def inputs(mesh, pen):
     info = mesh.get("函数网格")
     lattice(info)
     check(
-        set(pen) <= {"雕刻", "目标深度", "限移", "保护区", "护片", "head_proportions"},
+        set(pen) <= {"雕刻", "目标深度", "限移", "保护区", "护片", "head_proportions", "disabled_features"},
         "雕刻支持目标深度、限移、保护区和护片",
     )
     layers = pen["雕刻"]
     check(type(layers) is list and 1 <= len(layers) <= 32, "一笔雕刻用 1–32 个命名层")
+    disabled = disabled_layers(pen)
     fields, anchors, views = {}, {}, {}
     n = normals(p, f)
     normal = np.column_stack([np.bincount(f.ravel(), np.repeat(t, 3), minlength=len(p)) for t in n.T])
@@ -171,7 +206,12 @@ def inputs(mesh, pen):
                 keep.sum() >= 3 and np.max(abs(delta[keep])) > 1.0e-5,
                 "雕刻作用面不足 " + key[0] + "，请检查遮挡、视向或网格密度",
             )
-            fields[key] = (which[keep], delta[keep], gain)
+            # Keep source brushes, anchors and gains editable. Empty support also
+            # prevents a later protection mask from restoring the saved gain.
+            if key[0] in disabled:
+                fields[key] = (which[:0], delta[:0], 0.)
+            else:
+                fields[key] = (which[keep], delta[keep], gain)
     return fields, anchors
 
 

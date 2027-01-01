@@ -45,13 +45,29 @@ HEAD_OPTIONS = {"--" + name.replace("_", "-"): name for group in HEAD_CONTROLS.v
 HEAD_CHECK = "inspect FILE head-blank [--validate] 在添加五官前测裸坯曲面。FILE 取自 function_generation.recipe_file。"
 
 
+DETAIL_HELP = (
+    "--features on/off 控制眼眉鼻嘴，--eyes、--brows、--nose、--mouth、--ears 单独 on/off。"
+    "--eye-width 2 --eye-gap 1 --eye-tip .5 --eye-height 1 --nose-width -1 --nose-position .5 "
+    "--nose-height -.5 --mouth-width 2 --mouth-height .5 --mouth-corner .4 均为 mm。"
+)
+EAR_HELP = (
+    "generate head --list-ears 查数值、范围和 20 点轮廓。--ear-preset normal/elf/horizontal/airplane 提供初值。"
+    "可直接改 --ear-length 36 --ear-elevation 22 --ear-bend 1。--ear-outline 接轮廓数组，"
+    "--ear-left (+X)、--ear-right (-X)、--ear-params 接对象，均可给 JSON 文件。用 --inspect ear --validate 查耳根与邻面。"
+)
+
+
 def head_help():
     return dict(
         usage=["generate head --list", "generate head [--preset NAME] [--params JSON或文件] [--multiplier 2] [--verbose]",
                "generate head --preset round --face-height-scale 0.98 --lower-face-height -2 --inspect head-blank --validate",
                "generate head --head-basis 1 --skull-arc 0.8 --params params.json",
                "generate head --model-crown -10 --forehead-height -10 --crown-follow .6 --inspect head-blank",
-               "generate head --reuse FILE或D_ID --multiplier 2"],
+               "generate head --reuse FILE或D_ID --multiplier 2",
+               "generate head --ear-preset elf --features on --eye-height 1 --nose-width -.5 --inspect head --validate"],
+        details="默认裸坯。单给耳型只加耳，给五官参数或开关自动接头面层和耳。--params 也接受对应下划线键，开关用布尔值。",
+        feature_controls=DETAIL_HELP,
+        ear_controls=EAR_HELP,
         head_options=list(HEAD_OPTIONS),
         example_argv=["generate", "head", "--preset", "round", "--lower-face-height", "-2", "--params", '{"chin_width_offset":1}'],
         head_presets="oval 椭圆（默认）、round 圆脸、long 长脸、square 方脸、heart 心形、chibi Q 版。",
@@ -137,11 +153,12 @@ def region_help(key):
             inspection_style="--style stylized 启用头面检查，只调鼻尖、鼻梁、颏唇交界的形态下限。每次检查显式给出，省略用标准档。首次失败可用 sculpt RESUME_ID head 重试。",
             stroke_replay="先调比例再光顺。已有平滑或重塑笔，调比例时可加 --reanchor 逐笔跟随原材料点并重新回装。失败查 replay_failure 与 resume_sculpt_id。",
             continue_edit="取 sculpt_id 续雕，联动五官时复测后续约束笔。失败保留原件并查 resume_sculpt_id。loft D_ID --quick --gray --reference OLD_ID 同机位对照。loft D_ID --sample 取 sample_id 路径，再 export SAMPLE.blend OUTPUT.blend --verify。",
-            联动="--眼距 2 --眼宽 2 --眼尾 .8 --口宽 2 --嘴角 .6 --鼻宽 1。单位 mm，改笔触和落点",
+            feature_controls=DETAIL_HELP,
+            ear_controls=EAR_HELP,
             耳廓="自定义层加 --立耳 接入耳廓。--耳根高 -4 单独降低上附着点 4 mm，保留下附着点与耳轮、耳垂。--耳展 -2 --耳高 2 --耳倾 3。相对中性耳形的 mm、mm、度，肖像耳高预设 -3.5。--推 耳轮 .25 --护 耳垂 按双侧材料点复测",
             换坯="函数 samples/head.cpp --参数 base-new.json --倍率 2 | ./cli 雕刻 D码 --换坯 - --形检 头面",
             顺接="--耳前保形 1 将下部接区贴回原颊面，--列 查看耳根、耳轮、耳垂坐标。头面默认 --耳前顺接 1。0 复现原接缝，1 仅调整双耳前方的过渡环。--形检 侧颌 单测双侧跳变",
-            复验="--同窗 内半径 外半径 比较推点附近折角。--形检 头面 检查31组，耳廓单测16组。--回装 核对求值面",
+            复验="--同窗 内半径 外半径 比较推点附近折角。--形检 头面 默认检查31组，耳廓单测16组。关组时跳过对应项，异型耳改测耳轮材料点。--回装 核对求值面",
             加密="函数 samples/head.cpp --沿用 D码 --倍率 2 | ./cli 雕刻 - --形检 头面 --回装",
             限制="加密保留绝对深度。换坯限同源码、单组头面，按两侧材料定位，保留相对粗模的深度。详见README.md",
         )

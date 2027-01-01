@@ -10,8 +10,8 @@
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.9.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.9.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.10.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.10.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。
@@ -95,6 +95,8 @@ node dsh-morpheion-agentkit/test.mjs
 分发 `dsh-morpheion-agentkit/dist/` 中的 `.tgz` 和 `.sha256`。构建会重新生成独立工具包，检查技能引用、归档清单、文件摘要和本机路径。更改发行内容时递增 `package.json` 版本，避免覆盖已安装的同版文件。
 
 用户可以把多个词放在一次搜索中，例如 `曲面 光顺 zebra curvature`。查看 `search_ranking` 里的命中顺序。`inspect --delivery MODEL.blend --list` 保留 `mesh_candidates`，同时提供 `mesh_inventory` 的世界毫米尺寸和包围盒。长清单摘要显示到小数点后四位，通过 `full_result` 或 `report_argv` 指定索引取完整值。
+
+用 `["generate","head","--list-ears"]` 查四种耳型、数值范围和轮廓模板。可直接执行 `["generate","head","--features","on","--ear-preset","elf","--ear-length","36","--eye-height",".5","--nose-position",".3","--mouth-width","1","--inspect","head","--validate"]`。左右耳可用 `--ear-left` 和 `--ear-right` 分别传 JSON，`--ear-outline` 接 20 点轮廓文件。用 `sculpt D_ID --eyes off --ears off` 临时关闭，传 `on` 恢复。检查 `ear_surface` 的左右耳根和耳前折角、最小厚度、背隙与缺测项。
 
 搜“参数化 头坯”或 `generate head`。给 execute 传 `["generate","head","--list"]` 查可用脸型和参数。脸型只提供初值，29 个参数均可用短横线选项直接输入，例如 `--head-basis 1 --face-height-scale .72 --midface-height -3 --chin-width-offset .6`。降顶用 `--model-crown -10 --forehead-height -10 --crown-follow .6`，查 `head_blank.vault_outline` 复核后枕转角。大幅缩脸建议用 `--multiplier 2`，先测裸坯再加五官。传 `["generate","head","--preset","chibi","--multiplier","2","--inspect","head-blank","--validate"]` 生成并测量。把成功回执保存到 `blank.json`，用 `["sculpt","blank.json","head","--inspect","head"]` 加五官。具体范围见随包 `runtime/studio/head_blank.md`。
 

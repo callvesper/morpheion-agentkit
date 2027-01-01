@@ -172,6 +172,10 @@ try {
     assert.ok(entry.model_tools['surface-scan'])
   }
   await assert.rejects(call('morpheion_agentkit_execute',{argv:['sculpt','','head']}),/exit_code.*1/)
+  const earHelp=await call('morpheion_agentkit_search',{query:'精灵耳',help:true})
+  assert.ok(earHelp.ear_controls.includes('--ear-outline'))
+  const earSearch=await call('morpheion_agentkit_search',{query:'飞机耳'})
+  assert.deepEqual(earSearch.example_argv,['generate','head','--list-ears'])
   const surfaceHelp=await call('morpheion_agentkit_search',{query:'曲面',help:true})
   assert.ok(surfaceHelp.model_usage.includes('--roi-box') && surfaceHelp.model_usage.includes('--maps'))
   const guide=await call('morpheion_agentkit_search',{query:'blender',help:true})

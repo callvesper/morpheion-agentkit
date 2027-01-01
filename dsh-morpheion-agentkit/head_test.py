@@ -26,6 +26,28 @@ class HeadRoundTrip(unittest.TestCase):
         self.assertEqual(output["exit_code"], 0, output)
         return output
 
+    def test_custom_ears_and_groups(self):
+        catalog = self.execute("generate", "head", "--list-ears")["model_results"]
+        self.assertEqual(set(catalog["ear_presets"]), {"normal", "elf", "horizontal", "airplane"})
+        points = catalog["ear_outline"]
+        points[3][1] += 1
+        (self.root / "outline.json").write_text(json.dumps(points))
+        generated = self.execute("generate", "head", "--features", "on", "--eye-height", ".5",
+                                 "--nose-position", ".3", "--mouth-width", "1", "--ear-preset", "elf",
+                                 "--ear-outline", "outline.json", "--ear-right", '{"ear_preset":"airplane"}',
+                                 "--inspect", "head", "--validate", output="custom.json")["model_results"]
+        for side in ("left", "right"):
+            measured = generated["ear_surface"][side]
+            self.assertEqual(measured["failed"], [])
+            self.assertEqual(measured["weld_edges"], 86)
+            self.assertEqual(measured["rim_probes"], 29)
+        off = self.execute("sculpt", "custom.json", "--eyes", "off", "--ears", "off", "--inspect", "head")
+        self.assertEqual(set(off["model_results"]["disabled_features"]), {"eyes", "ears"})
+        on = self.execute("sculpt", off["sculpt_id"], "--eyes", "on", "--ears", "on", "--list")
+        self.assertTrue(on["model_results"]["feature_groups"]["eyes"])
+        self.assertEqual(on["model_results"]["ear_parameters"]["ear_right"]["ear_preset"], "airplane")
+        self.assertEqual(self.execute("sculpt", on["sculpt_id"], "--undo")["sculpt_id"], off["sculpt_id"])
+
     def test_parametric_blank(self):
         catalog = self.execute("generate", "head", "--list")["model_results"]
         self.assertIn("chibi", catalog["head_presets"])

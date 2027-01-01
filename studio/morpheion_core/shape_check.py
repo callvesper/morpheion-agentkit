@@ -132,7 +132,9 @@ def failures(rows):
     for name, row in rows.items():
         if row["通过"]:
             continue
-        if "读数mm" in row:
+        if "ear_surface_failed" in row:
+            result[name] = dict(ear_surface_failed=row["ear_surface_failed"], 读数mm=row["读数mm"])
+        elif "读数mm" in row:
             result[name] = row["读数mm"]
         else:
             values = dict(zip(row["列"], row["峰值"])) if row["峰值"] else {}

@@ -35,7 +35,7 @@ FLAGS = pairs("""
     undo-layer:撤层 undo-stroke:撤笔 resize:改半径 allowance:放量 recut:整面 zebra:斑马 direction:方向
     exposure:曝光 curvature:曲率 surface:曲面 relax:松弛 sway:柔摆 flexible:柔链 query:查 station:查站
     check:核对 lattice:格架 level:档 verify:检查 horizontal:横向 step:步 pitch:步距 radius-ratio:比半径
-    strand:沿束 along:沿线 area:测区 depth:深度 gray:灰模 point:点 ring:环排 eye-width:眼宽 eye-tip:眼尾
+    strand:沿束 along:沿线 area:测区 depth:深度 gray:灰模 point:点 ring:环排 eye-height:眼位高度 nose-position:鼻位高度 eye-width:眼宽 eye-tip:眼尾
     eye-gap:眼距 matrix:矩阵 move:移 ears:立耳 stroke:笔 brief:简报 index:索引 lines:细纹 catalog:编目
     mesh:网格 ear-tilt:耳倾 ear-shape:耳前保形 ear-blend:耳前顺接 ear-span:耳展 ear-root:耳根高
     ear-height:耳高 linked:联动 joined:联片 joint-fit:联解 portrait:肖像 fill:补光 bare:裸形
@@ -276,10 +276,13 @@ def dispatch(argv, run):
         args[0] = ACTIONS[name].get(args[0], args[0])
     # A shared spelling such as --lower-face-height means a blank control
     # on generate head and a sculpt adjustment on sculpt. Keep them scoped.
-    direct = ()
+    direct = set()
+    if name == 'sculpt' or (name == 'generate' and args[:1] == ['head']):
+        from head_options import DETAIL_FLAGS
+        direct.update((*DETAIL_FLAGS, '--list-ears'))
     if name == "generate" and args[:1] == ["head"]:
         from recipes import HEAD_OPTIONS
-        direct = HEAD_OPTIONS
+        direct.update(HEAD_OPTIONS)
     for i, arg in enumerate(args):
         if arg.startswith("--"):
             if arg in direct or arg in ("--report", "--baseline"):

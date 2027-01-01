@@ -93,14 +93,17 @@ def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=No
             row["通过"] = False
             row["需复核"].append("去褶后原峰未降或全窗峰增大")
     if inspect_name:
-        from shape_check import diagnose, gauges, head_gauges, style_report
+        from shape_check import diagnose, gauges, inspect_features, style_report
         shape = component(trial)["形体"]
         checks = gauges(inspect_name, style=style)
         if inspect_name == "头面":
             from portrait_gauge import chin_transition
-            checks = head_gauges(shape, checks, q, g)
             row.update(chin_transition(q, g, shape))
-        lines = diagnose(q, g, checks, shape)
+        if inspect_name in ("头面", "耳廓"):
+            lines, extra = inspect_features(shape, checks, q, g, m, inspect_name)
+            row.update(extra)
+        else:
+            lines = diagnose(q, g, checks, shape)
         row.update(style_report(lines, style))
         row["形检"] = len(lines)
         row["未过"] = [name for name, result in lines.items() if not result["通过"]]
@@ -135,7 +138,7 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None,
             k = int(location)
         else:
             pen = current(raw)
-            check(pen and "立耳" in component(raw)["形体"], "区域修形需要 sculpt head 的 D_ID")
+            check(pen and {"立耳", "disabled_ears"}.intersection(component(raw)["形体"]), "区域修形需要 sculpt head 的 D_ID")
         radius=float(flags.pop(0))
         if mode=="抓取":
             check(len(flags)>=3,"抓取需三轴位移")

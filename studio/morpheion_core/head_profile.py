@@ -8,6 +8,7 @@ from .routes import number
 LIMITS = {
     "lower_face_height": 12, "chin_length": 5, "chin_width": 10, "chin_roundness": 3,
     "chin_support": 1, "jaw_width": 12, "mouth_height": 4, "nose_height": 7,
+    "eye_height": 4, "nose_position": 4,
 }
 
 
@@ -60,7 +61,9 @@ def shifts(profile, params=None):
     nose_z = station(116, params) if compact_face(params) else 114
     chin = float(lift(chin_z, profile, params))
     mouth = float(lift(mouth_z, profile, params)) + profile.get("mouth_height", 0)
-    nose = float(lift(nose_z, profile, params))
+    bridge = profile.get("nose_position", 0.)
+    nose = float(lift(nose_z, profile, params)) + bridge
+    eye = profile.get("eye_height", 0.)
     # The original 25 and 20 mm spacings allowed contractions of 12 and
     # 9 mm. Keep both those caps and the remaining physical clearance.
     if params and "head_basis" in params:
@@ -71,7 +74,8 @@ def shifts(profile, params=None):
           and nose - mouth > max(-9, 11 - (nose_z - mouth_z)),
           "唇颏或鼻唇间距过窄，请减少纵向压缩")
     return {"下巴": chin, "口周": mouth, "唇缝": mouth, "上唇": mouth, "下唇": mouth,
-            "鼻翼": nose, "鼻尖": nose, "鼻梁": 0.}
+            "鼻翼": nose, "鼻尖": nose, "鼻梁": bridge,
+            "上睑": eye, "下睑": eye, "眼窝": eye, "眼球面": eye}
 
 
 def deform(mesh, profile):

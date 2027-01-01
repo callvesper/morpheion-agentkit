@@ -4,7 +4,7 @@ from morpheion_core import jaw_check
 from morpheion_core.core import check
 from morpheion_core.shape_check import diagnose, failures, measure, rays, section
 
-__all__ = ["command", "gauges", "check_shape", "diagnose", "failures", "measure", "rays", "section"]
+__all__ = ["command", "gauges", "check_shape", "inspect_features", "diagnose", "failures", "measure", "rays", "section"]
 
 
 # Optional design envelope for facial relief only. Units and the upper
@@ -67,13 +67,28 @@ def gauges(arg, *, style=None):
     return read_recipe(arg)
 
 
+def _feature_state(shape):
+    edits = shape.get("修形", [])
+    edits = edits if isinstance(edits, list) else [edits]
+    pen = next((row for row in reversed(edits) if "雕刻" in row), {})
+    disabled = set(pen.get("disabled_features", ()))
+    # Keep legacy bare-blank diagnostics: missing pinnae must not look
+    # like a successful ear inspection.
+    if (pen or "disabled_ears" in shape) and "立耳" not in shape:
+        disabled.add("ears")
+    return pen, disabled
+
+
 def head_gauges(shape, tests, points=None, tri=None):
     """Move only built-in sampling windows with their landmarks. Never change the tolerances."""
     from head_controls import inspection_offsets
 
-    edits = shape.get("修形", [])
-    edits = edits if isinstance(edits, list) else [edits]
-    profile = next((pen.get("head_proportions") for pen in reversed(edits) if "雕刻" in pen), None)
+    pen, disabled = _feature_state(shape)
+    profile = pen.get("head_proportions")
+    groups = {"eyes": ("上睑沟", "下睑沟"), "nose": ("鼻尖", "鼻梁"),
+              "mouth": ("唇缝", "下唇", "颏唇交界")}
+    skip = {name for group in disabled for name in groups.get(group, ())}
+    tests = [s for s in tests if s["名称"] not in skip and not ("ears" in disabled and s.get("耳区"))]
     offset = inspection_offsets(shape, profile or {})
     if not profile and "立耳" not in shape and not any(offset.values()):
         return tests
@@ -102,6 +117,60 @@ def head_gauges(shape, tests, points=None, tri=None):
     return moved
 
 
+def inspect_features(shape, tests, p, tri, mesh, inspect_name, previous=None):
+    """Run built-in checks against the same geometry used for sculpt or live inspection."""
+    head = inspect_name in ("头面", "head")
+    check(head or inspect_name in ("耳廓", "ear"), "需要内置 head 或 ear 形检")
+    _, disabled = _feature_state(shape)
+    check(head or "ears" not in disabled, "双耳已关闭，开启后再用 inspect FILE ear")
+    active = head_gauges(shape, tests, p, tri) if head else tests
+    check(active, "所查五官已关闭，请先开启再检查")
+    extra = dict(disabled_features=sorted(disabled)) if head and disabled else {}
+    if "立耳" not in shape or not any(s.get("耳区") for s in active):
+        return diagnose(p, tri, active, shape, previous), extra
+
+    from ear_surface import REGIONS, TURN_LIMITS, inspect_side
+
+    charts = mesh.get("函数网格", {}).get("耳廓", [])
+    fields = {"侧", "每环", "根环", "首点", "末点", "接区末点", "盘面首点"}
+    check(len(p) == len(mesh["v"]) and charts and len(charts) == 2
+          and all(fields <= c.keys() and c["每环"] in TURN_LIMITS for c in charts)
+          and charts[0]["每环"] == charts[1]["每环"] and {c["侧"] for c in charts} == {1, -1},
+          "耳廓材料索引或左右缝环缺测")
+    surface = extra["ear_surface"] = dict(turn_order=list(REGIONS), limits_deg=list(TURN_LIMITS[charts[0]["每环"]]))
+    replaced = set()
+    for chart in charts:
+        label = "left" if chart["侧"] == 1 else "right"
+        row = surface[label] = inspect_side(p, tri, chart, shape["立耳"])
+        replaced.update(row.get("replaced", ()))
+    fixed = [s for s in active if s["名称"] not in replaced]
+    rows = diagnose(p, tri, fixed, shape, previous) if fixed else {}
+    result = {}
+    for spec in active:
+        name = spec["名称"]
+        if name in rows:
+            result[name] = rows[name]
+        elif spec["量"] in ("背隙", "廓厚"):
+            # The free tip intentionally projects beyond the ordinary 18 mm
+            # clearance window. Material probes measure its actual minimum.
+            data = surface["left" if spec["方向"] == "X" else "right"]
+            metric = "gap_x_mm" if spec["量"] == "背隙" else "rim_thickness_mm"
+            values = [data[metric]] if metric in data else []
+            result[name] = dict(通过=bool(values) and metric not in data["failed"], 读数mm=values,
+                                缺测线=int(not values), 分线=[], method=metric,
+                                bounds_mm=[1.2, None] if metric == "gap_x_mm" else [2, 11])
+    check(result, "此自定义耳型的固定窗已由耳轮材料测量替代，请用 inspect FILE ear")
+    for label, prefix in (("left", ""), ("right", "负X")):
+        # Keep the normal 31 built-ins. Reject only the affected feature:
+        # a thin outer rim does not imply a broken root or a failed gap.
+        for failure in surface[label]["failed"]:
+            key = prefix + {"gap_x_mm": "耳背间隙", "rim_thickness_mm": "耳廓厚度"}.get(failure, "耳根连接")
+            row = result.setdefault(key, dict(读数mm=[], 缺测线=surface[label]["missing"], 分线=[]))
+            row["通过"] = False
+            row.setdefault("ear_surface_failed", []).append(failure)
+    return result, extra
+
+
 def blank_parameters(shape):
     form = shape.get("函数面")
     check(isinstance(form, dict) and isinstance(form.get("参数"), dict), "head-blank 需要头坯函数面")
@@ -112,7 +181,7 @@ def blank_parameters(shape):
     return params
 
 
-def check_shape(path, tests, live, quiet, verbose=False, previous=None, *, head=False, blank=False):
+def check_shape(path, tests, live, quiet, verbose=False, previous=None, *, head=False, ear=False, blank=False):
     from region_cli import evaluate, independent
     from station import read_recipe
     from morpheion_core.atelier import component
@@ -122,7 +191,7 @@ def check_shape(path, tests, live, quiet, verbose=False, previous=None, *, head=
     shape = component(raw)["形体"]
     if blank:
         params = blank_parameters(shape)
-    if not live or tests is None:
+    if not live or tests is None or head or ear:
         mesh, _ = build(shape)
     if live:
         points, tri, report = evaluate(raw, quiet)
@@ -154,7 +223,11 @@ def check_shape(path, tests, live, quiet, verbose=False, previous=None, *, head=
     if head:
         from portrait_gauge import chin_transition
         meta.update(chin_transition(points, tri, shape))
-    return diagnose(points, tri, head_gauges(shape, tests, points, tri) if head else tests, shape, previous), meta, raw
+    if head or ear:
+        result, extra = inspect_features(shape, tests, points, tri, mesh, "head" if head else "ear", previous)
+        meta.update(extra)
+        return result, meta, raw
+    return diagnose(points, tri, tests, shape, previous), meta, raw
 
 
 def command(args, verbose, quiet):
@@ -198,8 +271,8 @@ def command(args, verbose, quiet):
         check(len(tests) == 1, "请给唯一的截线名称")
     prior = None
     if old is not None:
-        prior, meta, original = check_shape(old, tests, live, quiet, verbose, head=task == "头面")
-    result, info, raw = check_shape(path, tests, live, quiet, verbose, prior, head=task == "头面")
+        prior, meta, original = check_shape(old, tests, live, quiet, verbose, head=task == "头面", ear=task == "耳廓")
+    result, info, raw = check_shape(path, tests, live, quiet, verbose, prior, head=task == "头面", ear=task == "耳廓")
     if prior is not None:
         check(not live or info["进程"] == meta["进程"], "对照切换了后台")
     if tests is None:
@@ -210,6 +283,8 @@ def command(args, verbose, quiet):
     bad = [k for k, v in result.items() if not v["通过"]]
     focus = key or (bad[0] if bad else None)
     out = dict(范围="实际求值三角面" if live else "离线三角面", 组数=len(result), 未过=bad, **info)
+    if prior is not None and "ear_surface" in meta:
+        out["reference_ear_surface"] = meta["ear_surface"]
     out.update(jaw_check.advisory(result))
     out.update(style_report(result, style))
     if verbose:
@@ -220,9 +295,10 @@ def command(args, verbose, quiet):
         # All checks ran. Send two paired minima only after a clean
         # result. Failures, individual lines and comparisons stay explicit.
         for label in ("耳背间隙", "耳廓厚度"):
-            out[label + "最小mm"] = [min(result[side + label]["读数mm"]) for side in ("", "负X")]
+            if label in result and "负X" + label in result:
+                out[label + "最小mm"] = [min(result[side + label]["读数mm"]) for side in ("", "负X")]
     else:
-        subset = [s for s in tests if not bad or s["名称"] in bad]
+        subset = [s for s in tests if s["名称"] in result and (not bad or s["名称"] in bad)]
         jumps = {s["名称"]: result[s["名称"]] for s in subset if s["量"] == jaw_check.KIND}
         if jumps:
             out["侧颌"] = jaw_check.compact(jumps, prior)
@@ -232,14 +308,16 @@ def command(args, verbose, quiet):
             if name in jumps:
                 continue
             row = result[name]
-            line = [name, spec["量"], row["读数mm"], spec["上下限"], row["缺测线"]]
+            line = [name, row.get("method", spec["量"]), row["读数mm"],
+                    row.get("bounds_mm", spec["上下限"]), row["缺测线"]]
             if prior:
-                line.append(prior[name]["读数mm"])
+                old_row = prior.get(name, {})
+                line.append(old_row.get("读数mm") if old_row.get("method") == row.get("method") else None)
             lines.append(line)
         if lines:
             out["列"] = "名称 量 读数mm 范围mm 缺测线" + (" 原稿mm" if prior else "")
             out["检查"] = lines
-        if key and lines:
+        if key and lines and result[key]["分线"]:
             out["峰位mm"] = [r.get("峰位mm") for r in result[key]["分线"]]
     for s in tests:
         if s["名称"] == focus and "机位" in s:

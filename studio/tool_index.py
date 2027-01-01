@@ -61,7 +61,7 @@ TOOLS = {
         "头坯与自定义层雕刻", "recipe.json --list", "查看正侧轮廓、首交与撤回",
         words="下半脸 缩脸 下巴 颏 唇颏 去褶 眉心 面颊 脸颊 下颊 下唇 嘴角 口周 光顺 平滑 风格化 二次元 重定位 "
               "chin cheek lower-face-height --smooth --soften-crease below-lip mouth-corner lower-cheek "
-              "--style stylized --reanchor --passes"
+              "--style stylized --reanchor --passes 五官开关 眼位 鼻位 嘴宽 调耳 耳廓 --ear-left --ear-right --eyes --nose --mouth"
     ),
     "fit": Tool("多档目标贴合", "assembly.json controls.json fit.json", "复测未拟合姿势和静区"),
     "smooth": Tool("线性形态顺角", "assembly.json controls.json requests.json", "核对限移、折角和保护点"),
@@ -262,6 +262,9 @@ MODES = {
         "参数化头坯生成与脸型预设", "--preset oval", "用 --list 查参数，先测 inspect FILE head-blank，再接 sculpt FILE head",
         "起稿", "头模 底坯 颅面 头型 头部 三庭 颏弧 颅顶 降顶 头顶 颅顶联动 后枕 应变系数 圆脸 方脸 长脸 心形脸 Q版 "
                "head.cpp cranium.cpp cranium head_basis parametric presets oval round long square heart chibi "
+               "耳型 耳朵 精灵耳 横展耳 飞机耳 自定义轮廓 耳根 耳廓 五官 分组 开关 眼睛 鼻子 嘴巴 "
+               "elf horizontal airplane ear ears --ear-preset --list-ears --ear-outline --ear-params --features "
+               "--eye-height --nose-position --mouth-height "
                + " ".join(HEAD_OPTIONS) + " " + " ".join(HEAD_OPTIONS.values())
     ),
     "views --quick": Tool("工程 CPU 多角度快览", "model.blend --output output-dir", "查看轮廓与遮挡，材质和透明另验", words="快渲 无显卡"),
@@ -366,7 +369,8 @@ def card(key):
     spec = spec_for(key)
     result = dict(用途=spec.use, 输入模板=template(key), 实件复查=spec.review, 相关侧栏=location(spec.page))
     if key == "generate head":
-        result.update(example_argv=["generate", "head", "--list"], help_argv=["help", "generate", "head"])
+        result.update(example_argv=["generate", "head", "--list"], help_argv=["help", "generate", "head"],
+                      ear_argv=["generate", "head", "--list-ears"])
     if key == "inspect":
         result["blank_argv"] = ["inspect", "FILE", "head-blank", "--validate"]
     if key == "loft":
@@ -417,7 +421,7 @@ def _keyword_hits(keys, terms):
             # Preserve the scan shortcut for shared keywords like zebra and 光顺.
             # Head blanks take precedence over editing when the query only names the blank.
             shortcut = key == "surface-scan" and max(hits) >= 3 or (
-                key == "generate head" and any(t in {"头坯", "脸型", "底坯", "head"} for t in terms)
+                key == "generate head" and any(t in {"头坯", "脸型", "底坯", "head", "耳型", "五官", "耳廓"} for t in terms)
             )
             scores[key] = (len(hits), sum(hits), shortcut)
     return sorted(scores, key=scores.get, reverse=True), scores
@@ -459,7 +463,11 @@ def lookup(words, verbose=False):
                 if keys and (len(keys) == 1 or scores[keys[0]] > scores[keys[1]]):
                     featured["首选工具"] = keys[0]
         if keys and keys[0] in ("surface-scan", "generate head"):
-            featured.update(首选工具=keys[0], example_argv=card(keys[0])["example_argv"])
+            item = card(keys[0])
+            ear_query = "耳" in term or any(t in {"ear", "ears", "airplane", "elf", "horizontal", "--list-ears"}
+                                         or t.startswith("--ear-") for t in term.split())
+            example = item["ear_argv"] if "ear_argv" in item and ear_query else item["example_argv"]
+            featured.update(首选工具=keys[0], example_argv=example)
     if term in ("diagnose", "surface-scan", "report-diagnose", "诊断"):
         featured.update(geometry_command="surface-scan", report_command="report-diagnose",
                         bridge_hint="DSH diagnose 只读测量报告。网格用 execute 的 argv 调 surface-scan。")

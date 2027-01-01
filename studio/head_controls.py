@@ -10,11 +10,37 @@ from morpheion_core.function_mesh import load
 from morpheion_core.head_profile import blank_lift, compact_face
 from morpheion_core.projection import intersections, bounds
 from morpheion_core.routes import number
+from morpheion_core.sculpt import FEATURE_GROUPS, disabled_layers
 
-EYE = {"眼窝", "眼球面", "眉弓", "上睑", "下睑"}
-LIP = {"上唇", "下唇", "口周", "唇缝"}
-NOSE = {"鼻翼", "鼻尖", "鼻梁"}
-LIMITS = {"眼距": 6, "眼宽": 6, "眼尾": 3, "口宽": 8, "嘴角": 2, "鼻宽": 4}
+# Eye width, spacing and tilt historically move the brow as well. Eye
+# elevation and visibility address the eye itself, independently of the brow.
+EYE = FEATURE_GROUPS["eyes"] | FEATURE_GROUPS["brows"]
+LIP = FEATURE_GROUPS["mouth"]
+NOSE = FEATURE_GROUPS["nose"]
+LIMITS = {"眼距": 6, "眼宽": 6, "眼尾": 3, "口宽": 8, "嘴角": 2, "鼻宽": 4,
+          "眼位高度": 4, "鼻位高度": 4}
+POSITIONS = {"眼位高度": "eye_height", "鼻位高度": "nose_position"}
+
+
+def set_groups(pen, groups):
+    """Toggle the contribution of a whole feature without rewriting its saved gains."""
+    check(type(groups) is dict and groups.keys() <= FEATURE_GROUPS.keys()
+          and all(type(enabled) is bool for enabled in groups.values()),
+          "五官开关仅支持 eyes、brows、nose、mouth 的布尔值")
+    check(type(pen) is dict and type(pen.get("雕刻")) is list, "五官开关需要头面雕刻层")
+    disabled_layers(pen)
+    before = set(pen.get("disabled_features", []))
+    after = before.difference(groups) | {name for name, enabled in groups.items() if not enabled}
+    required = set().union(*(FEATURE_GROUPS[g] for g in groups))
+    labels = {layer["名称"] for layer in pen["雕刻"]}
+    check(required <= labels, "五官开关缺少对应层 " + "、".join(sorted(required - labels)))
+    check(before == after or "护片" not in pen, "切换五官前请先撤回护片")
+    if after:
+        disabled_layers(dict(pen, disabled_features=sorted(after)))
+        pen["disabled_features"] = sorted(after)
+    else:
+        pen.pop("disabled_features", None)
+    return sorted(after)
 
 
 def blank_offsets(shape):
@@ -292,7 +318,10 @@ def transfer(shape, new, verbose=False):
         "换坯需要单组头面雕刻，不能跳过其他修形",
     )
     pen = edits[0]
-    check(not pen.get("head_proportions"), "先换坯，再改头面比例，以免重复迁移落点")
+    # Rigid eye and nose translations are already in the material strokes.
+    # No base deformation needs undoing or replaying when only these are set.
+    check(set(pen.get("head_proportions", {})) <= set(POSITIONS.values()),
+          "先换坯，再改头面比例，以免重复迁移落点")
     src, dst = load(old)[0], load(target)[0]
     added = refine_paths(pen, src, dst)
     refs = list(contacts(pen))
@@ -372,7 +401,7 @@ PROPORTIONS = dict(下脸高度="lower_face_height", 颏部长度="chin_length",
                    颏部圆度="chin_roundness", 颏部支撑="chin_support", 颌宽="jaw_width", 口位高度="mouth_height", 鼻突高度="nose_height")
 
 
-def change_proportions(pen, edits, shape=None):
+def change_proportions(pen, edits, shape=None, *, positions=None):
     """Store cumulative offsets. Translate complete layer groups, never individual lip samples."""
     from morpheion_core.head_profile import shifts, validate
 
@@ -381,6 +410,10 @@ def change_proportions(pen, edits, shape=None):
     for label, delta in edits.items():
         key = PROPORTIONS[label]
         new[key] = round(new.get(key, 0) + delta, 7)
+    # Judge nasal/labial clearance on the requested final positions, including
+    # coordinated vertical moves on short blanks that cannot be made in isolation.
+    if positions:
+        _add_positions(new, positions)
     validate(new)
     layers = {layer["名称"]: layer for layer in pen["雕刻"]}
     check(EYE | LIP | NOSE | {"下巴", "颧颊"} <= layers.keys(), "需要完整头面层")
@@ -410,16 +443,28 @@ def change_proportions(pen, edits, shape=None):
     return new
 
 
-def change_features(pen, options):
+def _add_positions(profile, positions):
+    for label, delta in positions.items():
+        key = POSITIONS[label]
+        value = round(profile.get(key, 0) + number(delta, -LIMITS[label], LIMITS[label], label), 7)
+        if value:
+            profile[key] = value
+        else:
+            profile.pop(key, None)
+
+
+def change_features(pen, options, shape=None):
     """Make a single coordinated change in the local frame of each feature."""
     for key, value in options.items():
         number(value, -LIMITS[key], LIMITS[key], key)
     names = set()
     if options.keys() & {"眼距", "眼宽", "眼尾"}:
         names |= EYE
+    if "眼位高度" in options:
+        names |= FEATURE_GROUPS["eyes"]
     if options.keys() & {"口宽", "嘴角"}:
         names |= LIP
-    if "鼻宽" in options:
+    if options.keys() & {"鼻宽", "鼻位高度"}:
         names |= NOSE
     check(
         not names.intersection(pen.get("目标深度", {})) and "护片" not in pen,
@@ -427,6 +472,14 @@ def change_features(pen, options):
     )
     layers = {l["名称"]: l for l in pen["雕刻"]}
     check(names <= layers.keys(), "五官联动需要对应的完整头面层")
+    moved = options.keys() & POSITIONS.keys()
+    if moved:
+        from morpheion_core.head_profile import shifts, validate
+
+        profile = dict(pen.get("head_proportions", {}))
+        _add_positions(profile, {label: options[label] for label in sorted(moved)})
+        params = shape["函数面"]["参数"] if shape and blank_offsets(shape) else None
+        shifts(validate(profile), params)
     refs = [r for r in contacts(pen) if r[0] in names]
     coords = []
     transforms = []
@@ -451,6 +504,8 @@ def change_features(pen, options):
             mid = (lo + hi) * 0.5
             dx = shift + (x - mid) * (scale - 1)
             z += dz * (x - lo)
+            if label in FEATURE_GROUPS["eyes"]:
+                z += options.get("眼位高度", 0)
         elif label in LIP:
             lo, hi = span("唇缝", side)
             mid = (lo + hi) * 0.5
@@ -463,9 +518,15 @@ def change_features(pen, options):
             mid = side * layers["鼻尖"]["落点"][0]
             half = local("鼻翼", side)["落点"][0] - mid
             check(half > 4, "鼻翼过近，先复查基准")
-            scale = 1 + options["鼻宽"] / (2 * half)
+            scale = 1 + options.get("鼻宽", 0) / (2 * half)
+            z += options.get("鼻位高度", 0)
             dx = (x - mid) * (scale - 1)
         coords.append([x + dx, z])
         transforms.append([[scale, dz], [0.0, 1.0]])
     write_points(refs, np.asarray(coords), np.asarray(transforms))
+    if moved:
+        if profile:
+            pen["head_proportions"] = profile
+        else:
+            pen.pop("head_proportions", None)
     return len(names)
