@@ -56,7 +56,12 @@ TOOLS = {
     "bake": Tool(
         "静态笔转可动配方", "assembly.json controls.json strokes.json", "检查形态开关、联动与同号点"
     ),
-    "sculpt": Tool("头坯与自定义层雕刻", "recipe.json --list", "查看正侧轮廓、首交与撤回", words="下半脸 缩脸 下巴 颏 唇颏 去褶 眉心 面颊 平滑 chin cheek lower-face-height soften-crease"),
+    "sculpt": Tool(
+        "头坯与自定义层雕刻", "recipe.json --list", "查看正侧轮廓、首交与撤回",
+        words="下半脸 缩脸 下巴 颏 唇颏 去褶 眉心 面颊 脸颊 下颊 下唇 嘴角 口周 光顺 平滑 风格化 二次元 重定位 "
+              "chin cheek lower-face-height --smooth --soften-crease below-lip mouth-corner lower-cheek "
+              "--style stylized --reanchor --passes"
+    ),
     "fit": Tool("多档目标贴合", "assembly.json controls.json fit.json", "复测未拟合姿势和静区"),
     "smooth": Tool("线性形态顺角", "assembly.json controls.json requests.json", "核对限移、折角和保护点"),
     "stitch": Tool(
@@ -253,7 +258,10 @@ TOOLS = {
 MODES = {
     "views --quick": Tool("工程 CPU 多角度快览", "model.blend --output output-dir", "查看轮廓与遮挡，材质和透明另验", words="快渲 无显卡"),
     "loft --quick": Tool("放样 CPU 多角度快览", "recipe.json --output output-dir", "核对形体，正式光影用 --render", words="快渲 无显卡"),
-    "inspect --delivery": Tool("冷开验收工程尺寸与拓扑", "input.blend --spec spec.json", "核对实际场景单位、世界坐标、量测范围和偏差", words="交付 单位 尺寸精度"),
+    "inspect --delivery": Tool(
+        "冷开验收工程尺寸与拓扑", "input.blend --spec spec.json", "核对实际场景单位、世界坐标、量测范围和偏差",
+        words="交付 单位 尺寸精度 包围盒 网格清单 网格名称 --list inventory dimensions_mm bounds_mm"
+    ),
     "preview --fit": Tool("原网锚点试修", "job.json output-dir", "同站复测邻环、反例和归零，另查装配"),
     "preview --rank": Tool(
         "三角网格局部候选排序", "job.json output-dir", "另给法线目标和装配做 --validate，检查邻圈和归零"
@@ -351,6 +359,9 @@ def card(key):
     result = dict(用途=spec.use, 输入模板=template(key), 实件复查=spec.review, 相关侧栏=location(spec.page))
     if key == "loft":
         result["zebra_render"] = "loft D_ID --render --zebra"
+    if key == "inspect --delivery":
+        result.update(inventory_argv=["inspect", "--delivery", "model.blend", "--list"],
+                      inventory_help="mesh_inventory 按名称列出世界毫米尺寸 dimensions_mm 和包围盒 bounds_mm。")
     if key == "surface-scan":
         result.update(example_argv=["surface-scan","model.blend","--object","Head","--view","-Y","--maps","scan-01"],
                       recipe_argv=["surface-scan","D_ID","--validate"],
@@ -372,9 +383,33 @@ def card(key):
     return result
 
 
+def _keyword_hits(keys, terms):
+    """Rank first by number of distinct terms, then by specificity of each match."""
+    scores = {}
+    for key in keys:
+        spec = spec_for(key)
+        label = COMMANDS.get(key, "")
+        use, hints, page = spec.use.casefold(), spec.words.casefold(), location(spec.page).casefold()
+        names, aliases = key.split(), hints.split()
+        hits = []
+        for term in terms:
+            if term == label or term in names:
+                hits.append(4)
+            elif term in use or term in aliases:
+                hits.append(3)
+            elif term in key or term in label or term in hints:
+                hits.append(2)
+            elif term in page:
+                hits.append(1)
+        if hits:
+            # Preserve the scan shortcut for shared keywords like zebra and 光顺.
+            scores[key] = (len(hits), sum(hits), key == "surface-scan" and max(hits) >= 3)
+    return sorted(scores, key=scores.get, reverse=True), scores
+
+
 def lookup(words, verbose=False):
     """Search the public catalog, including the same Chinese names used in group help."""
-    term = " ".join(words).strip().casefold()
+    term = " ".join(" ".join(words).split()).casefold()
     keys = list(TOOLS) + list(MODES)
     if not term and not verbose:
         return dict(
@@ -382,28 +417,33 @@ def lookup(words, verbose=False):
             匹配=True,
             展开="help --index WORD 或 help --index --verbose",
         )
+    featured = {}
     if term in GROUPS:
         keys = list(GROUPS[term])
     elif term:
-        from discovery import named_tool
+        from discovery import named_tool, search_terms
         from interface import TOPICS
         named = named_tool(term)
+        if named in TOOLS and named != term:
+            # An embedded generic verb can be a keyword too ("曲面 smooth zebra").
+            named = None
         if named and named in TOPICS and named not in TOOLS:
             from discovery import primary_key
             from planning import _single
             named = primary_key(_single(TOPICS[named]))
         exact = [named] if named else [k for k in keys if term in (k, COMMANDS.get(k))]
-        keys = exact or [
-            k
-            for k in keys
-            if term
-            in " ".join(
-                (k, COMMANDS.get(k, ""), spec_for(k).use, spec_for(k).words, location(spec_for(k).page))
-            ).casefold()
-        ]
-    featured = {}
-    if term and "surface-scan" in keys and term not in GROUPS:
-        featured.update(首选工具="surface-scan", example_argv=card("surface-scan")["example_argv"])
+        if exact:
+            keys = exact
+        else:
+            terms = search_terms(term)
+            keys, scores = _keyword_hits(keys, terms)
+            if len(terms) > 1:
+                # The wire serializer sorts object keys. Keep relevance in an explicit array.
+                featured["search_ranking"] = keys
+                if keys and (len(keys) == 1 or scores[keys[0]] > scores[keys[1]]):
+                    featured["首选工具"] = keys[0]
+        if keys and keys[0] == "surface-scan":
+            featured.update(首选工具="surface-scan", example_argv=card("surface-scan")["example_argv"])
     if term in ("diagnose", "surface-scan", "report-diagnose", "诊断"):
         featured.update(geometry_command="surface-scan", report_command="report-diagnose",
                         bridge_hint="DSH diagnose 只读测量报告。网格用 execute 的 argv 调 surface-scan。")

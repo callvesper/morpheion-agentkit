@@ -53,7 +53,13 @@
 ./studio/cli report assembly-result.json --level detail --pointer /relations
 ```
 
-`--list` 返回当前视图层的网格名称，最多列 4096 个，超出时标记 `inventory_truncated`。列名不算实测，不会产生 `passed`。例如，检查外壳和嵌件的间隙可用以下规格。
+`--list` 用于编写规格前核对对象与尺度。当前视图层的网格按名称排序，最多列 4096 个，超出时标记 `inventory_truncated`。清单不产生 `passed`，验收需另给 `--spec`。
+
+- `mesh_candidates` 保留原名称数组。`mesh_inventory` 以相同顺序逐件给出 `object`、`dimensions_mm` 和 `bounds_mm`。尺寸依次为宽、深、高，包围盒为两组世界 XYZ 最小值和最大值。两者均使用当前帧的求值顶点、世界变换和场景物理单位。
+- 缺少物理单位、场景重名、对象无法求值、空网格、零缩放或孤立顶点等情况会使该行的尺寸和包围盒为 `null`。查看该行的 `issues` 后再决定如何检查。有效平面沿法线方向的跨度可以为零。
+- 若适配器只显示摘要，可用 `report FILE --pointer /mesh_inventory/0 --level raw` 读取完整清单文件的第一个对象。把 FILE 换为本次返回的 `full_result` 路径。
+
+例如，检查外壳和嵌件的间隙可用以下规格。
 
 ```json
 {

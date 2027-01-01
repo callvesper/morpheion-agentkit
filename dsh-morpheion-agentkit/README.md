@@ -10,8 +10,8 @@
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.4.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.4.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.5.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.5.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。
@@ -93,6 +93,10 @@ node dsh-morpheion-agentkit/test.mjs
 ```
 
 分发 `dsh-morpheion-agentkit/dist/` 中的 `.tgz` 和 `.sha256`。构建会重新生成独立工具包，检查技能引用、归档清单、文件摘要和本机路径。更改发行内容时递增 `package.json` 版本，避免覆盖已安装的同版文件。
+
+用户可以把多个词放在一次搜索中，例如 `曲面 光顺 zebra curvature`。查看 `search_ranking` 里的命中顺序。`inspect --delivery MODEL.blend --list` 保留 `mesh_candidates`，同时提供 `mesh_inventory` 的世界毫米尺寸和包围盒。长清单摘要显示到小数点后四位，通过 `full_result` 或 `report_argv` 指定索引取完整值。
+
+`sculpt INPUT head --style stylized` 适合小鼻、浅颏唇转折的形检。先调比例，再用 `sculpt D_ID --smooth below-lip 6 .35 --passes 4 --style stylized`。同一头坯已有平滑笔时，可在调整比例的命令加 `--reanchor`，回装失败保留原件。首次形检失败可用 `resume_sculpt_id` 和 `retry_argv` 重新开始。只用成功结果的 `sculpt_id` 接续。桥接错误 JSON 带 `exit_code=1`、`error_code` 和 `error_message`，与返回 2 的测量拦截区分。获取原始输出时同时检查进程返回码。
 
 Linux 开发机可另跑 `python3 -B dsh-morpheion-agentkit/head_test.py`。使用已构建的运行包在隔离目录中验证头面续雕、自动摘要、英文笔刷、重放和撤回。可传 `--bundle` 指定已安装插件目录。摘要会保留 `sculpt_id` 与 `model_results.sculpt_id`。失败时查看 `resume_sculpt_id` 和 `model_failed`，不把旧码当成本次产物。
 

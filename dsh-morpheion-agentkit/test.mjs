@@ -166,6 +166,12 @@ try {
     assert.equal(entry.recommended_tool,'surface-scan')
     assert.equal(entry.example_argv[0],'surface-scan')
   }
+  for(const query of ['曲面 光顺 zebra','曲面 光顺 zebra curvature']){
+    const entry=await call('morpheion_agentkit_search',{query})
+    assert.equal(entry.search_ranking[0],'surface-scan')
+    assert.ok(entry.model_tools['surface-scan'])
+  }
+  await assert.rejects(call('morpheion_agentkit_execute',{argv:['sculpt','','head']}),/exit_code.*1/)
   const surfaceHelp=await call('morpheion_agentkit_search',{query:'曲面',help:true})
   assert.ok(surfaceHelp.model_usage.includes('--roi-box') && surfaceHelp.model_usage.includes('--maps'))
   const guide=await call('morpheion_agentkit_search',{query:'blender',help:true})
@@ -211,6 +217,10 @@ try {
   assert.equal(checked.model_results.passed,true)
   const scanInventory=await resume('morpheion_agentkit_execute',{argv:['inspect','--delivery','model.blend','--list']})
   const name=scanInventory.model_results.mesh_candidates[0]
+  const firstMesh=scanInventory.model_results.mesh_inventory[0]
+  assert.equal(firstMesh.object,name)
+  assert.equal(firstMesh.dimensions_mm.length,3)
+  assert.equal(firstMesh.bounds_mm.length,2)
   const measured=await resume('morpheion_agentkit_execute',{argv:['surface-scan','model.blend','--object',name,
     '--view','-Y','--roi-box','-30','-30','-5','30','30','25','--reference','model.blend',
     '--maps','surface-maps','--verbose'],summary:true,output:'surface.json'})

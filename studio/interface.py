@@ -9,7 +9,7 @@ from morpheion_core.core import check
 FLAGS = pairs("""
     lower-face-height:下脸高度 chin-length:颏部长度 chin-width:颏部宽度 chin-roundness:颏部圆度 chin-support:颏部支撑
     jaw-width:颌宽 mouth-height:口位高度 nose-height:鼻突高度
-    smooth:区域平滑 soften-crease:局部去褶 reshape:区域重塑
+    smooth:区域平滑 soften-crease:局部去褶 reshape:区域重塑 passes:轮次 style:风格 reanchor:重定位
     roi-box:范围框 maps:诊断图 reference-object:对照对象
     quick:快览 device:渲染设备 samples:渲染采样
     resume:续测 log:日志 days:天数 isolated:独立进程 status:后台状态 stop:停试修
@@ -149,6 +149,7 @@ def help_topic(words, verbose):
     if key == "inspect --delivery":
         from delivery_check import USAGE
         row["usage"] = USAGE
+        row["inventory_help"] = "--list 的 mesh_inventory 给出世界毫米 dimensions_mm [宽,深,高] 与 bounds_mm [XYZ最小值,XYZ最大值]，缺测查 issues。"
         row["example_argv"] = ["inspect", "--delivery", "--example", "multi"]
     if verbose:
         from tool_index import card
@@ -297,6 +298,8 @@ def dispatch(argv, run):
         elif name == "brush" and i == 1:
             args[i] = {"smooth": "平滑", "reshape": "重塑", "grab": "抓取", "inflate": "膨胀",
                        "shrink": "收缩", "push": "推拉"}.get(arg, arg)
+        elif name == "inspect" and i == 1 and arg in ("head", "jaw", "ear", "face"):
+            args[i] = CASES[arg]
         elif name == "sculpt" and i == 1 and arg == "head":
             args[i] = "头面"
     result, status = run([op, *args])

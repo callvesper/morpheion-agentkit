@@ -649,6 +649,8 @@ def main(argv):
             quick_preview="views --quick model.blend [--output NEW_DIR] [--gray] [--size 640 800] [--angles '[[0,0],[-40,0],[-90,0]]'] [--reference before.blend]"
         ), 0
     if op == "多视":
+        if len(args) >= 3 and args[1].lower().endswith(".blend") and args[2] == "--快览":
+            args = [op, "--快览", args[1], *args[3:]]
         if args[1:2] == ["--快览"]:
             from fast_preview import command
             return command(args[1:])
@@ -706,7 +708,7 @@ def main(argv):
         if k in ("形检", "雕刻", "区域") and op == "帮助":
             data = region_help(k)
             if k == "形检":
-                data["delivery"] = "inspect --delivery INPUT.blend --list 列网格，--spec spec.json 验收。多件可用 inspect --delivery --example multi 查看对象、间距和交叉规格，见 delivery_check.md"
+                data["delivery"] = "inspect --delivery INPUT.blend --list 列网格及世界毫米尺寸、包围盒，--spec spec.json 验收。多件可用 inspect --delivery --example multi 查看对象、间距和交叉规格，见 delivery_check.md"
             return data, 0
         if k == "放样":
             if op == "帮助":

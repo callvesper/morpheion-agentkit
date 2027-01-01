@@ -59,6 +59,39 @@ def dependencies():
                 external_paths=len(paths - weak), linked_libraries=len(bpy.data.libraries))
 
 
+def inventory_row(frame, name, counts):
+    """Measure one evaluated surface. A missing measurement must never look like a zero span."""
+    row = dict(object=name, dimensions_mm=None, bounds_mm=None)
+    if counts[name] != 1:
+        return dict(row, issues=["AMBIGUOUS_OBJECT"])
+    if frame.c.scene.unit_settings.system == "NONE":
+        return dict(row, issues=["PHYSICAL_UNITS_UNDEFINED"])
+    try:
+        obj = frame.evaluated(name)
+        if not obj.is_evaluated or obj.type != "MESH":
+            return dict(row, issues=["EVALUATION_UNAVAILABLE"])
+        data = obj.data
+        if not data.vertices or not data.polygons:
+            return dict(row, issues=["EMPTY_SURFACE"])
+        # Use the same transformed vertices as --spec. Rotating a local bounding
+        # box instead can overestimate the world span of an irregular object.
+        data.calc_loop_triangles()
+        mesh = frame.surface(name)
+        v, f = mesh["v"], mesh["f"]
+        if not len(f):
+            return dict(row, issues=["EMPTY_SURFACE"])
+        if not np.bincount(f.ravel(), minlength=len(v)).all():
+            return dict(row, issues=["DIMENSIONS_REQUIRE_SURFACE_VERTICES"])
+        low, high = v.min(axis=0), v.max(axis=0)
+        row.update(bounds_mm=[low.tolist(), high.tolist()], dimensions_mm=(high - low).tolist())
+    except (ValueError, RuntimeError, ArithmeticError):
+        row["issues"] = ["INVALID_SURFACE"]
+    finally:
+        # The inventory never needs relations or previously measured geometry.
+        frame.meshes.pop(name, None)
+    return row
+
+
 def inspect_object(frame, spec, result, selected, surfaces):
     problems = result["issues"]
     data = frame.evaluated(selected).data
@@ -155,12 +188,16 @@ def inspect(spec):
     if spec.get("require_standalone") and (result["external_paths"] or result["linked_libraries"]):
         problems.append("EXTERNAL_DEPENDENCY")
     names = [o.name for o in c.view_layer.objects if o.type == "MESH"]
-    if spec.get("inventory"):
-        result.update(inventory=True, mesh_candidates=sorted(names)[:4096], mesh_count=len(names),
-                      inventory_truncated=len(names) > 4096)
-        return result
     counts = Counter(o.name for o in scene.objects)
     frame = Frame(c)
+    if spec.get("inventory"):
+        listed = sorted(names)[:4096]
+        result.update(inventory=True, mesh_candidates=listed, mesh_count=len(names),
+                      inventory_truncated=len(names) > len(listed),
+                      mesh_inventory=[inventory_row(frame, name, counts) for name in listed])
+        if units.system != "NONE":
+            result["mm_per_blender_unit"] = frame.units
+        return result
     if "objects" not in spec:
         selected = spec.get("object")
         if selected is None and len(names) == 1:

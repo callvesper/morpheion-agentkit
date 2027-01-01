@@ -7,7 +7,29 @@ from morpheion_core.shape_check import diagnose, failures, measure, rays, sectio
 __all__ = ["command", "gauges", "check_shape", "diagnose", "failures", "measure", "rays", "section"]
 
 
-def gauges(arg):
+# Optional design envelope for facial relief only. Units and the upper
+# bounds, sampling requirements and structural checks stay unchanged.
+STYLE_LIMITS = {
+    "鼻尖": ("nose_tip", 1.0),
+    "鼻梁": ("nose_bridge", 0.25),
+    "颏唇交界": ("lip_chin", 0.0),
+}
+
+
+def style_report(lines, style):
+    if not style:
+        return {}
+    readings = []
+    for name, (region, low) in STYLE_LIMITS.items():
+        if name in lines:
+            row = lines[name]
+            readings.append(dict(region=region, readings_mm=row["读数mm"], 通过=row["通过"],
+                                 missing=row["缺测线"], minimum_mm=low))
+    return dict(inspection_style=style, style_readings=readings)
+
+
+def gauges(arg, *, style=None):
+    check(style is None or (style == "stylized" and arg == "头面"), "--style stylized 仅用于头面形检")
     from station import read_recipe
 
     if arg == "侧颌":
@@ -21,6 +43,10 @@ def gauges(arg):
             # The final eight gauges in the legacy portrait file only test relief.
             tests = [s for s in read_recipe(str(folder / "portrait-lines.json")) if "耳" not in s["名称"]]
             tests += read_recipe(str(folder / "features.json"))
+            if style:
+                for test in tests:
+                    if test["名称"] in STYLE_LIMITS:
+                        test["上下限"][0] = STYLE_LIMITS[test["名称"]][1]
         ear = read_recipe(str(folder / "ear.json"))
         for side in (1, -1):
             for test in ear:
@@ -128,12 +154,14 @@ def command(args, verbose, quiet):
 
     check(len(args) >= 2, "形检 配方/- profiles.json [--对照 原稿] [--查 名称] [--回装]")
     path, task, *flags = args
-    old = key = None
+    old = key = style = None
     live = False
     while flags:
         flag = flags.pop(0)
         if flag == "--回装" and not live:
             live = True
+        elif flag == "--风格" and flags and style is None:
+            style = flags.pop(0)
         elif flag == "--对照" and flags and old is None:
             old = flags.pop(0)
         elif flag == "--查" and flags and key is None:
@@ -141,7 +169,8 @@ def command(args, verbose, quiet):
         else:
             raise ValueError("未知、缺值或重复的形检选项 " + flag)
     check([path, task, old].count("-") <= 1, "只能从管道读取一份数据")
-    tests = None if task == "脸缘" else gauges(task)
+    check(style is None or task == "头面", "--style stylized 仅用于 inspect D_ID head")
+    tests = None if task == "脸缘" else gauges(task, style=style)
     check(tests is not None or key is None, "脸缘用 --明细 查看各行，不支持 --查")
     if key is not None:
         check(type(tests) is list, "请给截线数组")
@@ -162,6 +191,7 @@ def command(args, verbose, quiet):
     focus = key or (bad[0] if bad else None)
     out = dict(范围="实际求值三角面" if live else "离线三角面", 组数=len(result), 未过=bad, **info)
     out.update(jaw_check.advisory(result))
+    out.update(style_report(result, style))
     if verbose:
         out.update(截线=result)
         if prior is not None:

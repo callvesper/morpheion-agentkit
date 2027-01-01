@@ -313,9 +313,12 @@ Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://githu
 ./cli export SAMPLE.blend OUTPUT.blend --verify
 ```
 
-- 改量累加，单位 mm。下脸高度 ±12，颏长 ±5，两者合计 ±13。负值缩短。颏宽 ±10、颌宽 ±12 为左右合计控制量。颏圆度 ±3，正值放圆。嘴部高度 ±4，正值上移。鼻突高度 ±7，正值前突。另用 `--chin-support .3` 增加唇颏之间的支撑，累计 ±1。控制量带渐变，轮廓实移需另测。先换坯再调比例。
+- 改量累加，单位 mm。下脸高度 ±12，颏长 ±5，两者合计 ±13。负值缩短。颏宽 ±10、颌宽 ±12 为左右合计控制量。颏圆度 ±3，正值放圆。嘴部高度 ±4，正值上移。鼻突高度 ±7，正值前突。`--chin-support` 增加唇颏之间的支撑会使弦凹变浅，建议先省略，按截线逐次小幅调整，累计 ±1。控制量带渐变，轮廓实移需另测。先换坯再调比例。
 - `--inspect head` 内置截线随五官移动，颏尖起点排除落到颈部的射线。自定义截线和阈值保持原样。`chin_transition` 在 X 为 −20 到 +20 mm 的 11 条竖线上，每 0.5 mm 取样。检查 12 mm 弦中点的最大凹深、位置和中间 5 条线从下向上的最大回凹量。缺测窗单列。这里包括自然唇颏转折，需同时看正面、斜侧、侧面和仰视，不能按零凹深验收。
-- 按区域单独成笔，用 `--smooth` 平滑、`--reshape` 拟合外环、`--soften-crease` 在指定范围内找双尺度一致折痕并试减弱。参数依次为区域、半径 2–12 mm、强度 .001–1。区域可选 `cheek+x`、`cheek-x`、`brow-center`、`forehead`、`chin`。面颊按模型 X 正负区分。默认限移 .35 mm，可用 `--max-move`、`--guard-sphere`、`--keep-outline`、`--keep-volume`。已知点号用 `brush D_ID smooth 点号 半径 强度`。局部操作均回装，返回 `curvature_comparison` 的作用区与邻区曲率、`silhouette_delta_mm`、峰值前后对照及新增超限数。去褶可能减小强度，先看实际选点和剩余峰值再决定是否继续。
+- 按区域单独成笔，用 `--smooth` 平滑、`--reshape` 拟合外环、`--soften-crease` 在指定范围内找双尺度一致折痕并试减弱。参数依次为区域、半径 2–12 mm、强度 .001–1。区域可选 `cheek+x`、`cheek-x`、`brow-center`、`forehead`、`chin`、`below-lip`、`mouth-corner+x`、`mouth-corner-x`、`lower-cheek+x`、`lower-cheek-x`。面颊按模型 X 正负区分。默认限移 .35 mm，可用 `--max-move`、`--guard-sphere`、`--keep-outline`、`--keep-volume`。已知点号用 `brush D_ID smooth 点号 半径 强度`。局部操作均回装，返回 `curvature_comparison` 的作用区与邻区曲率、`silhouette_delta_mm`、峰值前后对照及新增超限数。去褶可能减小强度，先看实际选点和剩余峰值再决定是否继续。
+- `--style stylized` 只改变头面形检的三项设计下限。鼻尖拱高从 9 改为 1 mm，鼻梁从 4 改为 0.25 mm，颏唇交界弦凹从 0.15 改为 0 mm。上限、采样、唇缝、耳廓和接缝等约束不变。这些是造型参考值，不能用来判定审美。每次需要此档都显式传入。雕刻时该选项会启用 `--inspect head`，不会自动改变几何。单独复查看 `inspect D_ID head --style stylized --validate`，报告有 `style_readings`。首次形检拒绝时，`resume_sculpt_id` 指向未施加失败编辑的输入，按 `retry_argv` 重新加头面层。
+- 下唇下方可从 `sculpt D_ID --smooth below-lip 6 .35 --passes 4 --inspect head` 开始。嘴角外侧及下颊也随落点和唇线移动，带有眼鼻和唇部保护。检查 `center_mm`，不要把 `chin` 当作嘴周。平滑和去褶支持 `--passes 1` 至 `24`，默认 1。按全笔累计限移，整笔一次撤回。邻区、保护和超限检查仍可能拦截。对照 `surface-scan D_NEW --reference D_OLD --validate --view -Y --roi-box -25 -105 82 25 -45 111 --maps mouth-check`，按实际毫米范围调整。
+- 调比例前已有局部笔，默认仍核对原锚点，漂移上限为 1 mm 和 0.15 倍笔半径中的较小值。若决定让单侧平滑、重塑笔随原材料点移动，可用 `sculpt D_ID --lower-face-height -6 --reanchor --inspect head --validate`。只适用于同一头坯、同一采样及三角连接，校验旧落点和邻面翻转、面积变化，保留用户保护球，逐笔回装检查。查看 `replayed_strokes` 中的 `prior_anchor_gap_mm` 和重定位后的 `anchor_drift_mm`。更换底坯或需要重选位置时先撤回旧笔。
 - 后续五官编辑会按顺序复测已有约束笔。拓扑不符、锚点失效、保护冲突或检查未过时保留原件。查 `resume_sculpt_id`，需要时用 `sculpt D_ID --undo` 撤回。样件路径取自 `loft --sample` 的 `sample_id`。只能用同工作区、同算法的 D 码续雕，跨安装请先用原版本的 `sculpt D_ID --recipe` 保存自足配方。
 
 ### 投影内隙

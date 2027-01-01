@@ -91,6 +91,27 @@ class TaskEvidence(unittest.TestCase):
         self.call("search","lookup",1,query="inspect --delivery",help=True,capabilities=True)
         self.assertFalse(self.call("status","lookup")["task_exists"])
 
+    def test_errors_and_inventory_survive_bridge(self):
+        for kwargs in (dict(argv=["sculpt", "", "head"]), dict(argv=["sculpt", "D" + "f"*20, "--list"])):
+            error = self.call("execute", "bad", 1, **kwargs)
+            self.assertEqual(error["exit_code"], 1)
+            self.assertTrue(error["error_code"])
+            self.assertTrue(error["error_message"])
+            self.assertNotIn("sculpt_id", error)
+        for flag in (True, False):
+            result = self.call("search", "lookup", query="曲面 光顺 zebra curvature", help=flag)
+            self.assertEqual(result["search_ranking"][0], "surface-scan")
+            self.assertIn("surface-scan", result["model_tools"])
+        reply = self.call("execute", "inventory", argv=["inspect", "--delivery", "model.blend", "--list"],
+                          summary=True)
+        brief = reply["model_results"]
+        self.assertEqual(brief["mesh_inventory"][0]["object"], brief["mesh_candidates"][0])
+        full = json.loads((self.work/reply["full_result"]).read_bytes())
+        exact = self.call("execute", "inventory", argv=reply["report_argv"])["model_results"]["data"]
+        self.assertEqual(exact, full["mesh_inventory"][0])
+        self.assertEqual(brief["mesh_inventory"][0]["dimensions_mm"],
+                         [round(v, 4) for v in exact["dimensions_mm"]])
+
     def test_plan_identity(self):
         intent = dict(checks=CHECKS, goal="复核成品", region="主体")
         self.assertEqual(len(self.call("plan", "plan", intent=intent, preview=True)["entries"]), 5)

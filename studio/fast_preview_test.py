@@ -136,5 +136,8 @@ class Headless(unittest.TestCase):
         self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), key)
         self.assertEqual(record["sources"][0]["triangle_count"], 5472)
         self.assertFalse(record["clipped"])
+        alias = self.call("views", path, "--quick", "--size", "128", "160", "--output", "file-first")
+        paired = self.verify(alias, "file-first", 3, 128)
+        self.assertEqual([f["sha256"] for f in paired["frames"]], [f["sha256"] for f in record["frames"]])
         self.call("views", "--quick", path, "--size", "512", "0", code=1)
         self.call("views", "--quick", path, "--output", "scene", code=1)

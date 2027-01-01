@@ -9,7 +9,7 @@ import numpy as np
 from morpheion_core.core import check
 from storage import sha
 from cpp_runner import generate, load_source
-from head_accept import SOURCE, STUDIES, Round, exercise, read
+from head_accept import STUDIES, Round, exercise, read
 from jaw_check import inspect
 from loft_payload import publish
 from storage import atomic, digest
@@ -19,6 +19,12 @@ from session_client import CACHE
 from shape_check import diagnose, gauges
 from morpheion_core.projection import rays
 from morpheion_core.surface import hinges
+
+# The hand annotation and both geometry signatures refer only to this specimen.
+# Keep the three inputs byte-for-byte from f66dfc610f76e869f93c903484c24574e2d78862.
+SOURCE = STUDIES / "jaw37-head.cpp"
+BASE = STUDIES / "jaw37-head-base.json"
+DETAIL = STUDIES / "jaw37-head-detail.json"
 
 
 def score_mark(row, p, tri, marks):
@@ -149,11 +155,13 @@ def verify(live, quiet, save=False, render=False):
     start = perf_counter()
 
     task = Round(live, quiet)
-    base = read(STUDIES / "head-base.json")
+    code = load_source(SOURCE)
+    base = read(BASE)
     table = gauges("头面")
     expected = [s["名称"] for s in gauges("侧颌")]
     report = dict(
         源码=sha(SOURCE),
+        base_sha256=sha(BASE), detail_sha256=sha(DETAIL),
         量规=sha(STUDIES / "jaw.cpp"),
         圈注依据=sha(STUDIES / "jaw-region.json"),
         设置=gauges("侧颌"),
@@ -179,11 +187,14 @@ def verify(live, quiet, save=False, render=False):
     for d in (1, 2):
         entry = dict(标定=calibrate(task, d))
         report["档位"][str(d)] = entry
-        blank = generate(task.code, base, d)[0]
+        blank = generate(code, base, d)[0]
         _, p, f, proof = measured(blank)
         entry.update(粗坯=inspect(p, f), 粗坯回读=proof)
         path = publish(blank)
-        old_key = run("雕刻", path, "头面", "--耳前顺接", 0)["雕刻码"]
+        # Explicitly restore the historical head preset with the frozen strokes,
+        # leaving the current ear weld and all tests under examination.
+        head = ("雕刻", path, DETAIL, "--立耳", "--耳高", -3.5)
+        old_key = run(*head, "--耳前顺接", 0)["雕刻码"]
         original = recall(old_key)[0]
         # Isolate the welding step from both the original C++ and every facial stroke.
         skin = deepcopy(original)
@@ -192,7 +203,7 @@ def verify(live, quiet, save=False, render=False):
         entry.update(接耳前=inspect(p, f), 接耳前回读=proof)
         for test in ("粗坯", "接耳前"):
             check(all(t["通过"] for t in entry[test].values()), test + " 应为阴性对照")
-        key = run("雕刻", path, "头面")["雕刻码"]
+        key = run(*head)["雕刻码"]
         revised = recall(key)[0]
         reverted = run("雕刻", key, "--耳前顺接", 0)["雕刻码"]
         recalled, parent = recall(reverted)

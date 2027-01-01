@@ -251,6 +251,19 @@ void build(Model& m) {
             z -= band*(1-mid)*.18*(y+53)*bell((y+53)/32,0);
             y += band*6.2*bell((y+59)/28,0)*(1-.65*mid);
         }
+        // The ring supporting the lip-to-chin turn continues up the cheek.
+        // Its front setback and the mandible taper used to reverse the side
+        // tangent near that ring. Blend across guide rows, not a horizontal
+        // slice in Z, to follow the jaw all the way to the ear.
+        if (block && role > 0) {
+            double row = v*(std::size(guide)-3) - 12; // guide[13] at row zero
+            double band = role*smooth((6-std::abs(row))/2);
+            double lateral = smooth((.86-c)/.33)*smooth((c+.24)/.30);
+            x += band*s*lateral*(1.22*bell(row/1.36,0) - .10*bell((row+2)/1.65,0));
+            // Rotate the support toward the front outside the central chin pad.
+            double anterior = smooth((std::abs(x)-12)/16)*smooth((c-.58)/.30);
+            y -= band*anterior*1.14*bell((row+.45)/1.2,0);
+        }
         if (!block && c > 0 && v > .31 && v < .84) {
             double d = 0;
             for (int sign : {-1,1}) {

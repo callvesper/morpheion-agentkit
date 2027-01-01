@@ -98,11 +98,23 @@ def exact(term):
     return LABELS.get(name) or USES.get(term.strip())
 
 
+def negated(text):
+    return NEGATED.search(text) or re.search(r"\b(?:not|avoid|skip|without|never|no)\b", text)
+
+
+def search_terms(term):
+    """Only split keyword queries. Negations must not promote the excluded tool."""
+    if negated(term):
+        return (term,)
+    parts = re.split(r"[\s,，、;；]+", term)
+    return tuple(dict.fromkeys(w for w in parts if w)) or (term,)
+
+
 def named_tool(term):
     """Recognize an explicit, whitespace-delimited catalog ID within a description."""
     from interface import TOPICS
     lower = " ".join(term.lower().split())
-    if NEGATED.search(lower) or re.search(r"\b(?:not|avoid|skip|without|never|no)\b", lower):
+    if negated(lower):
         return None
     if lower in TOOLS or lower in MODES:
         return lower

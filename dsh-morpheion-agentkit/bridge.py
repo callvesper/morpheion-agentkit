@@ -109,12 +109,24 @@ def command(argv, stdin=None, *, worker=False):
             data = json.RawReport(wire.loads(p.stdout))
         else:
             data = json.loads(p.stdout)
-    except ValueError:
-        data = p.stdout or p.stderr[-600:]
-    if p.returncode == 1 and isinstance(data, dict) and data.get("error_code") and "错误" in data:
-        raise CommandFailure(data)
-    check(p.returncode in (0, 2), "造型台命令失败 " + str(data)[:700])
+    except ValueError as exc:
+        if p.returncode == 0 and "--source" in argv and p.stdout.strip():
+            return 0, p.stdout, p.stdout
+        detail = (p.stderr or p.stdout or "无输出").strip()[-500:]
+        raise CommandFailure(dict(错误=f"造型台未返回有效 JSON，进程码 {p.returncode}。{detail}",
+                                  error_code="CLI_INVALID_RECEIPT", process_exit_code=p.returncode)) from exc
+    if data is None:
+        raise CommandFailure(dict(错误="造型台返回了空值", error_code="CLI_INVALID_RECEIPT",
+                                  process_exit_code=p.returncode))
+    if p.returncode not in (0, 2):
+        if isinstance(data, dict) and "错误" in data:
+            raise CommandFailure({"error_code": "CLI_FAILED", **data})
+        raise CommandFailure(dict(错误="造型台命令失败 " + str(data)[:700], error_code="CLI_FAILED",
+                                  process_exit_code=p.returncode))
     return p.returncode, data, p.stdout
+
+
+SURFACE_TERMS = frozenset("曲面 光顺 曲面折痕 曲率 折痕 曲率图 斑马纹 curvature zebra crease heatmap smoothness inspect_surface.scan".split())
 
 
 def search(args):
@@ -126,11 +138,8 @@ def search(args):
         for k in options:
             if k in args:
                 argv.extend(["--" + k, str(args[k])])
-    elif args.get("help") and word.casefold() in {
-        "曲面", "光顺", "曲面折痕", "曲率", "折痕", "曲率图", "斑马纹", "curvature", "zebra",
-        "crease", "heatmap", "smoothness", "inspect_surface.scan",
-    }:
-        argv = ["help", "surface-scan"]
+    elif args.get("help") and word and all(term in SURFACE_TERMS for term in word.casefold().split()):
+        argv = ["help", "--index", word] if len(word.split()) > 1 else ["help", "surface-scan"]
     elif args.get("help"):
         check(word == "版本" or re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*(?: +(?:--)?[a-zA-Z][a-zA-Z0-9_-]*)*", word),
               "请给命令或已登记的专项名称，例如 inspect --delivery。关键词查询请去掉 help。")
@@ -812,11 +821,44 @@ def execute(folder, args, diagnose=False):
             else:
                 item[kind] = record
         if compact or (linked and len(dump(out)) > LIMIT):
-            out["结果"] = {**continuation(data), **overview(data)}
-            out["report_argv"] = ["report", out["完整结果"], "--level", "detail"]
+            if (argv[:2] == ["inspect", "--delivery"] and isinstance(data, dict)
+                    and data.get("inventory") and isinstance(data.get("mesh_inventory"), list)):
+                out["结果"] = inventory_summary(data)
+                out["report_argv"] = ["report", out["完整结果"], "--level", "raw", "--pointer",
+                                      "/mesh_inventory/0" if data["mesh_inventory"] else "/mesh_inventory"]
+            else:
+                out["结果"] = {**continuation(data), **overview(data)}
+                out["report_argv"] = ["report", out["完整结果"], "--level", "detail"]
             if type(data) is dict and "实测诊断" in data:
                 out["首选工具"] = data["实测诊断"].get("首选工具")
         return out
+
+
+def inventory_summary(data):
+    """Fit a typical multi-object inventory in one response. Keep full precision on disk."""
+    kept = {k: data[k] for k in ("inventory", "mesh_count", "inventory_truncated", "model_sha256", "unit_system")
+            if k in data}
+    names, rows = data["mesh_candidates"], data["mesh_inventory"]
+    kept.update(mesh_candidates=[], mesh_inventory=[], summary_decimals_mm=4, 已截断=True,
+                inventory_hint="完整精度见 full_result。用 report_argv 并替换末尾索引，首行为 0。")
+    used = len(dump(kept))
+    for name in names:
+        used += len(dump(name)) + 1
+        if used > 1400:
+            break
+        kept["mesh_candidates"].append(name)
+    used = len(dump(kept))
+    for row in rows:
+        brief = row.copy()
+        if row.get("dimensions_mm") is not None:
+            brief.update(dimensions_mm=[round(v, 4) for v in row["dimensions_mm"]],
+                         bounds_mm=[[round(v, 4) for v in end] for end in row["bounds_mm"]])
+        used += len(dump(brief)) + 1
+        if used > 4850:
+            break
+        kept["mesh_inventory"].append(brief)
+    kept["inventory_rows_shown"] = len(kept["mesh_inventory"])
+    return kept
 
 
 def continuation(data):
@@ -824,6 +866,8 @@ def continuation(data):
     if type(data) is not dict:
         return {}
     kept = {}
+    if data.get("inventory") and isinstance(data.get("mesh_inventory"), list):
+        return inventory_summary(data)
     if "surface_metrics" in data:
         for key in ("版本", "覆盖", "surface_metrics", "roi_box_mm", "view_axis", "候选数", "两档一致点数"):
             if key in data and len(dump(data[key])) < 360:
@@ -836,9 +880,9 @@ def continuation(data):
                 reduced = {k: section[k] for k in keys if k in section}
                 if len(dump(reduced)) <= 800 and len(dump(kept)) + len(dump(reduced)) < 1680:
                     kept[group] = reduced
-    for key in ("雕刻码", "上一步", "resume_sculpt_id", "保留原件", "形检", "样件编号", "配方文件", "样件",
+    for key in ("雕刻码", "上一步", "resume_sculpt_id", "保留原件", "形检", "replay_failure", "error_code", "recovery", "style_hint", "retry_argv", "inspection_style", "style_readings", "replayed_strokes", "样件编号", "配方文件", "样件",
                 "工程", "project", "输出", "verified", "sha256", "复查码", "复测码", "未过", "提示", "原因", "排除",
-                "face_region", "chin_transition", "curvature_comparison", "轮廓差mm", "邻区新增", "全窗峰度", "原峰度", "移量mm", "applied_strength", "vertex_index"):
+                "face_region", "smooth_passes", "center_mm", "guarded_vertices", "chin_transition", "curvature_comparison", "轮廓差mm", "邻区新增", "全窗峰度", "原峰度", "移量mm", "applied_strength", "vertex_index"):
         if key in data and len(dump(data[key])) <= 800 and len(dump({**kept, key: data[key]})) <= 1700:
             kept[key] = data[key]
     generated = data.get("函数生成")
@@ -872,8 +916,23 @@ def bounded(result, folder, preview=False):
         out["report_argv"] = ["report", path, "--level", "detail"]
     handles = continuation(result.get("结果"))
     if handles:
+        if handles.get("inventory"):
+            while handles["mesh_inventory"] and len(dump({**out, "结果": handles})) > LIMIT - 64:
+                handles["mesh_inventory"].pop()
+            handles["inventory_rows_shown"] = len(handles["mesh_inventory"])
+            out["report_argv"] = result["report_argv"]
         out["结果"] = {**handles, "已截断": True}
     # Keep IDs and blockers before descriptions, including for multi-batch plans.
+    if "search_ranking" in result:
+        out["search_ranking"] = result["search_ranking"][:12]
+        out["匹配"] = bool(out["search_ranking"])
+        if "example_argv" in result:
+            out["example_argv"] = result["example_argv"]
+        out["工具"] = {}
+        for name in out["search_ranking"]:
+            row = result.get("工具", {}).get(name)
+            if row and len(dump(out)) + len(dump(row)) < LIMIT - 100:
+                out["工具"][name] = row
     if "未结" in result and len(dump(result["未结"])) < 1200:
         out["未结"] = result["未结"]
     if "item_batches" in result:
@@ -934,8 +993,9 @@ if __name__ == "__main__":
     try:
         print(dump(main(sys.argv[1], sys.argv[2], json.loads(sys.stdin.read(48001) if sys.argv[3] == "-" else sys.argv[3]))))
     except CommandFailure as exc:
-        print(dump(exc.report))
+        print(dump({**exc.report, "退出码": 1, "拦截": True, "验收": 0}))
         sys.exit(1)
-    except (ValueError, OSError, TypeError, KeyError, IndexError) as exc:
-        print(dump({"错误": str(exc)[:800]}))
+    except (ValueError, OSError, TypeError, KeyError, IndexError, AttributeError, RuntimeError) as exc:
+        print(dump(dict(错误=str(exc)[:800] or type(exc).__name__, error_code="BRIDGE_FAILED",
+                        退出码=1, 拦截=True, 验收=0)))
         sys.exit(1)

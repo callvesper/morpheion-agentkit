@@ -189,14 +189,25 @@ def window(p, q, tri, pen, ops, initial, radius, verbose, mesh):
 def command(args, verbose, quiet):
     from head_controls import LIMITS, PROPORTIONS, change_features, change_proportions, transfer
     from jaw_check import advisory
-    from shape_check import diagnose, failures, gauges, head_gauges
+    from shape_check import diagnose, failures, gauges, head_gauges, style_report
     from station import read_recipe
 
     check(args, "雕刻 独立配方/函数结果/雕刻码 [brush.json] [--推 名称 mm] [--护 名称]")
     src, *flags = args
+    check(src.strip(), "雕刻输入为空，请取上次成功的 sculpt_id、resume_sculpt_id 或原始配方")
+    style = None
+    if "--风格" in flags:
+        i = flags.index("--风格")
+        check(flags.count("--风格") == 1 and flags[i+1:i+2] == ["stylized"],
+              "可用 --style stylized，省略使用默认头面检查")
+        style = flags[i+1]
+        del flags[i:i+2]
+        if "--形检" not in flags:
+            flags.extend(["--形检", "头面"])
+        check(flags[flags.index("--形检")+1:][:1] == ["头面"], "--style stylized 仅用于 --inspect head")
     if any(flag in ("--区域平滑", "--局部去褶", "--区域重塑") for flag in flags):
         from repair_cli import face_command
-        return face_command(src, flags, verbose, quiet)
+        return face_command(src, flags, verbose, quiet, style=style)
     check(args.count("-") <= 1, "管道只能读取一次")
     new = None
     head = False
@@ -206,7 +217,7 @@ def command(args, verbose, quiet):
         head = brushes == "头面"
         new = read_recipe(str(D / "samples" / "head-detail.json") if brushes == "头面" else brushes)
         check(type(new) is dict and "雕刻" in new, "请给一组雕刻层或使用头面")
-    live = undo = listing = export = False
+    live = undo = listing = export = reanchor = False
     checks = radius = None
     ops, query = {}, []
     structure = {}
@@ -217,6 +228,8 @@ def command(args, verbose, quiet):
         flag = flags.pop(0)
         if flag == "--回装" and not live:
             live = True
+        elif flag == "--重定位" and not reanchor:
+            reanchor = True
         elif flag == "--撤" and not undo:
             undo = True
         elif flag == "--列" and not listing:
@@ -225,7 +238,7 @@ def command(args, verbose, quiet):
             export = True
         elif flag == "--形检" and flags and checks is None:
             inspect_name = flags.pop(0)
-            checks = gauges(inspect_name)
+            checks = gauges(inspect_name, style=style)
         elif flag == "--同窗" and len(flags) >= 2 and radius is None:
             radius = [number(float(flags.pop(0)), 0.01, 250, "同窗半径") for _ in range(2)]
             check(radius[0] < radius[1], "同窗请先给内半径再给外半径")
@@ -325,6 +338,12 @@ def command(args, verbose, quiet):
     edits = edits if isinstance(edits, list) else [edits]
     active = next((i for i, item in enumerate(edits) if item is pen), None)
     tail = edits[active + 1:] if active is not None else []
+    if reanchor:
+        check(key and tail and profile and not (structure or target or new or pinnae or export),
+              "--reanchor 需要带后续平滑或重塑笔的 D_ID 和头面比例项，不与换坯、调耳或导出同用")
+    if editing and tail:
+        from head_replay import AnchorFailure, prepare, refusal
+        from repair_cli import ReplayFailure, replay_tail
     if profile:
         check(pen and "立耳" in shape, "比例控制需要带耳头面雕刻层")
         change_proportions(pen, profile)
@@ -337,25 +356,41 @@ def command(args, verbose, quiet):
     if ops:
         check(pen, "最后一笔没有可调雕刻层，请先添加一组")
         if any(flag in ("--推", "--护") for flag, _ in ops.values()):
-            before, _ = build(component(raw)["形体"])
-            initial = depths(before["v"], before["f"], pen, before)
+            # Read the requested pose including its later strokes. Never let
+            # a failed pre-push replay bypass the recoverable rejection path.
             start = copy.deepcopy(raw)
+            if tail:
+                try:
+                    preview, _ = prepare(original, raw, active, reanchor)
+                    component(start)["形体"]["修形"][active + 1:] = preview
+                    before, _ = build(component(start)["形体"])
+                except ValueError as exc:
+                    check(not export, str(exc))
+                    if not isinstance(exc, AnchorFailure):
+                        exc = ReplayFailure(active + 2, str(exc), None)
+                    return refusal(exc, key or record(original)), 2
+            else:
+                before, _ = build(shape)
+            initial = depths(before["v"], before["f"], pen, before)
         ear_ops = {k: v for k, v in ops.items() if "立耳" in shape and k in SITES}
         if ear_ops:
             check(initial is not None, "耳部落点用 --推 或 --护")
             adjust(before, shape["立耳"], ear_ops)
         update(pen, {k: v for k, v in ops.items() if k not in ear_ops}, initial)
     if editing and tail:
-        from repair_cli import ReplayFailure, replay_tail
         base = copy.deepcopy(raw)
         component(base)["形体"]["修形"] = edits[:active + 1]
         try:
-            replayed, receipts = replay_tail(base, tail, quiet, verbose, original=original)
+            prepared, anchors = prepare(original, raw, active, reanchor)
+            replayed, receipts = replay_tail(base, prepared, quiet, verbose, original=original)
+            edits[active + 1:] = prepared
             check(replayed == raw, "重放配方与请求不一致")
+            for row, info in zip(receipts, anchors, strict=True):
+                row.update(info)
             summary["replayed_strokes"] = receipts
-        except ReplayFailure as exc:
+        except (ReplayFailure, AnchorFailure) as exc:
             check(not export, str(exc))
-            return exc.rejection(key), 2
+            return refusal(exc, key or record(original)), 2
     mesh, report = build(component(raw)["形体"])
     p, tri = mesh["v"], mesh["f"]
     warnings = list(report["提示"])
@@ -416,6 +451,7 @@ def command(args, verbose, quiet):
         lines = diagnose(p, tri, head_gauges(shape, checks, p, tri) if inspect_name == "头面" else checks, shape)
         out.update(形检=len(lines), 未过=[k for k, val in lines.items() if not val["通过"]])
         out.update(advisory(lines))
+        out.update(style_report(lines, style))
         if out["未过"]:
             out["超差或缺测"] = failures(lines)
     if listing:
@@ -453,8 +489,14 @@ def command(args, verbose, quiet):
         out["累计"] = report["累计"]
     if warnings or out.get("未过"):
         check(not export, "雕刻待复核，请去掉 --配方 查看原因")
-        if key:
-            out["resume_sculpt_id"] = key
+        if key or editing:
+            out["resume_sculpt_id"] = key or record(original)
+            if head:
+                out["retry_argv"] = ["sculpt", out["resume_sculpt_id"], "head", "--inspect", "head"]
+            if not style and checks is not None and inspect_name == "头面" and out.get("未过"):
+                from shape_check import STYLE_LIMITS
+                if set(out["未过"]) <= STYLE_LIMITS.keys():
+                    out["style_hint"] = "若设计需要小鼻或平缓唇颏，可用 --style stylized 复测。失败候选未保存。"
         return dict(**out, 提示=warnings, 保留原件=True), 2
     if export:
         return raw, 0

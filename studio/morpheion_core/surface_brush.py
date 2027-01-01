@@ -73,11 +73,83 @@ def compensate(p,q,f,direction):
     return q
 
 
+def guard_weight(p, segments):
+    """Material stroke protections in the portrait's frontal XZ plane, in mm."""
+    check(type(segments) is list and 1 <= len(segments) <= 192, "面部保护带格式错误")
+    weight = np.ones(len(p))
+    x, z = p[:, 0], p[:, 2]
+    fade = 2.5
+    for row in segments:
+        x0, z0, x1, z1, r = vec(row, 5, 1e6, "面部保护带")
+        check(0 < r <= 32, "面部保护带半径无效")
+        pad = r + fade
+        ids = np.flatnonzero((x > min(x0, x1)-pad) & (x < max(x0, x1)+pad)
+                             & (z > min(z0, z1)-pad) & (z < max(z0, z1)+pad))
+        if len(ids):
+            dx, dz = x1-x0, z1-z0
+            a, b = x[ids]-x0, z[ids]-z0
+            t = np.clip((a*dx + b*dz) / max(1.e-15, dx*dx + dz*dz), 0, 1)
+            d = np.hypot(a - t*dx, b - t*dz)
+            weight[ids] = np.minimum(weight[ids], smootherstep((d-r)/fade))
+    return weight
+
+
+def smooth_delta(p, edges, normals, weights, value, passes, protect, budget):
+    """Jacobi smoothing along frozen material normals with fixed boundary vertices.
+
+    Only the compact, moving neighbourhood participates in subsequent rounds.
+    Project neighbouring heights onto the centre's normal, so constrained vertices
+    continue to support the fit without moving. The displacement cap spans all rounds.
+    """
+    i, b = edges.T
+    mean = np.zeros_like(p)
+    np.add.at(mean, i, p[b])
+    np.add.at(mean, b, p[i])
+    degree = np.bincount(edges.ravel(), minlength=len(p))
+    lap = mean / np.maximum(degree, 1)[:, None] - p
+    step = np.sum(lap*normals, 1)
+    if passes == 1:
+        return normals * (weights*value*step)[:, None]
+    moving = (weights > 0) & ~protect
+    active = np.flatnonzero(moving)
+    check(len(active) >= 6, "多轮平滑在保护后需要至少 6 个活动点")
+    local = np.full(len(p), -1, dtype=int)
+    local[active] = np.arange(len(active))
+    left, right = local[edges[moving[edges].all(1)]].T
+    n = normals[active]
+    cosine = np.einsum("ij,ij->i", n[left], n[right])
+    alpha = weights[active]*value
+    h = np.zeros(len(active))
+    # A plain Laplacian also shrinks a perfectly smooth convex cheek.
+    # Divide by the mean squared edge length for local sampling density,
+    # then retain the neighbourhood's median curvature throughout the stroke.
+    u, v = edges[moving[edges].any(1)].T
+    length2 = np.sum((p[u]-p[v])**2, axis=1)
+    scale = (np.bincount(u, length2, minlength=len(p)) + np.bincount(v, length2, minlength=len(p)))[active]
+    scale /= degree[active]
+    check((scale > 0).all(), "多轮平滑邻域有退化边")
+    slope = step[active] - np.median(step[active]/scale) * scale
+    for _ in range(passes):
+        carry = (np.bincount(left, cosine*h[right], minlength=len(h))
+                 + np.bincount(right, cosine*h[left], minlength=len(h)))
+        h += alpha * (slope + carry/degree[active] - h)
+        check(np.max(np.abs(h)) <= budget + 1.e-8, "多轮平滑累计超出限移，请减小 --passes 或强度")
+    delta = np.zeros_like(p)
+    delta[active] = n*h[:, None]
+    return delta
+
+
 def apply(mesh,pen):
     keys={"约束笔","定位","半径","幅度","锚点mm","拓扑","保护球","限移","保持轮廓","保持体量","对称","层名"}
+    keys.update(("smooth_passes", "face_guard", "face_region"))
     check(set(pen)<=keys and {"约束笔","定位","半径","幅度","锚点mm"}<=set(pen),"约束笔字段错误")
     mode=pen["约束笔"]
     check(mode in MODES,"未知约束笔")
+    passes = pen.get("smooth_passes", 1)
+    check(("smooth_passes" not in pen or mode == "平滑") and type(passes) is int and 1 <= passes <= 24,
+          "--passes 仅用于平滑，需为 1–24 的整数")
+    check(("face_region" in pen) == ("face_guard" in pen) and type(pen.get("face_region", "")) is str,
+          "面部落点和保护带需成组出现")
     check(all(type(pen.get(a,False)) is bool for a in ("保持轮廓","保持体量","对称")),"开关必须是布尔值")
     check(type(pen.get("层名",mode)) is str and 0<len(pen.get("层名",mode))<=64,"层名不能为空或超过 64 字")
     radius=number(pen["半径"],.05,48,"半径")
@@ -93,6 +165,9 @@ def apply(mesh,pen):
         check(np.linalg.norm(p-ball[:3],axis=1).min()<=ball[3],"保护球无材料点，请重新定位")
     edges,_,vn,bad,stats=graph(p,f)
     check(not any(n for key,n in stats.items() if key!="开口边"),"先处理非流形、朝向或退化面")
+    guard = guard_weight(p, pen["face_guard"]) if "face_guard" in pen else None
+    if guard is not None:
+        locked |= guard == 0
     protect=locked|bad
     centers=[k]
     flip=np.array([-1.,1.,1.])
@@ -112,6 +187,8 @@ def apply(mesh,pen):
         dist=np.minimum(dist,d)
         t=np.minimum(1.,d/radius)
         w=(1-t*t)**3
+        if guard is not None:
+            w *= guard
         active=w>0
         check(active.sum()>=6,"作用区采样不足")
         if mode=="推拉": delta=w[:,None]*vn[center]*value
@@ -119,15 +196,11 @@ def apply(mesh,pen):
         elif mode in ("膨胀","收缩"):
             delta=w[:,None]*vn*value*(1 if mode=="膨胀" else -1)
         elif mode=="平滑":
-            i,b=edges.T
-            mean=np.zeros_like(p)
-            np.add.at(mean,i,p[b])
-            np.add.at(mean,b,p[i])
-            degree=np.bincount(edges.ravel(),minlength=len(p))
-            lap=mean/np.maximum(degree,1)[:,None]-p
-            delta=vn*(w*value*np.sum(lap*vn,1))[:,None]
+            delta = smooth_delta(p, edges, vn, w, value, passes, protect, budget)
         else:
             delta=reconstruct(p,center,d,radius,vn[center],protect)*value
+            if guard is not None:
+                delta *= guard[:, None]
         delta[protect]=0.
         if pen.get('保持体量'):
             compensation=(w*t*t)[:,None]*vn

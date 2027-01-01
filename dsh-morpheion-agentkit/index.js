@@ -55,14 +55,14 @@ const tools = {
     preview: flag('只看方案，不写清单。'),
   }],
   search: ['查询造型台命令、输入模板、侧栏或验证方法。留空取短目录。', {
-    query: string('中文症状、英文命令、工作台或子模式。曲面、curvature、zebra、光顺均可查 surface-scan。'),
+    query: string('中文症状、英文命令、工作台或子模式。支持多词组合，示例“曲面 光顺 zebra”。按 search_ranking 查看顺序。'),
     help: flag('查询命令、完整专项名称或环境主题，如 mesh、inspect --delivery、figure face --preset、blender、version。不要附文件或执行参数。'), verbose,
     capabilities: flag('列出能力目录，按检查类别、工具、工作台、输入筛选。'),
     category, tool, group: label('工作台 ID。'), input: label('输入角色名或扩展名。'),
     limit: {type:'integer', minimum:1, maximum:100, description:'每页条数，1–100。'},
     offset: {type:'integer', minimum:0, description:'结果偏移，第一页从 0 开始。'},
   }],
-  execute: ['在会话工作目录运行造型台 CLI，含 Blender 求值。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
+  execute: ['在会话工作目录运行造型台 CLI，含 Blender 求值。小鼻浅颏形检用 --style stylized，下唇下方用 --smooth below-lip。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
     argv: array('CLI 参数，首项为英文命令，如 ["loft","knob.json","--validate","--next"]。不含 shell 或 cli 前缀。'),
     reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item、items 或 bind_spec。与 argv 二选一。'),
     bind_spec: flag('按本任务 from_spec 登记的完整路径与摘要一次关联全部项。配合 inspect --delivery --spec 或 reuse_report，核对 binding_summary。与 item、items 互斥。'),
@@ -182,8 +182,10 @@ async function dispatch(ctx, action, args, exec) {
   const v = result.value
   if (v.kind !== 'foreground') return JSON.stringify({model_status:'后台执行中，请用 job_output 回读', jobId:v.jobId})
   if (v.stdout?.truncated) throw Error('DSH 输出被截断，请按单项查阅')
-  if (v.exitCode !== 0) throw Error((v.stdout?.text || v.stderr?.text || '命令未完成').slice(-1000))
-  const raw = v.stdout.text.trim()
+  const raw = v.stdout?.text?.trim()
+  if (!raw) throw Error(JSON.stringify({exit_code:1, error_code:'EMPTY_RECEIPT',
+    process_exit_code:v.exitCode, error_message:v.stderr?.text?.slice(-500) || '无返回，请检查执行记录'}))
+  if (v.exitCode !== 0) throw Error(raw)
   JSON.parse(raw)
   return raw
 }

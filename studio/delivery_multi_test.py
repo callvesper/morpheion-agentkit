@@ -71,6 +71,25 @@ with bpy.data.libraries.load(str(lib), link=True) as (src, dst):
     dst.objects = ["A"]
 scene.collection.objects.link(dst.objects[0])
 save("linked")
+
+# Inventory uses evaluated points, including shape keys and mirrored transforms.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.unit_settings.system = "METRIC"
+scene.unit_settings.scale_length = .01
+keyed = box("moved", (6,4,-1))
+keyed.scale.x = -2
+keyed.shape_key_add(name="Basis")
+raised = keyed.shape_key_add(name="raised")
+raised.data[0].co.z = 5
+raised.value = .5
+box("hidden", (0,0,0)).hide_viewport = True
+loose = bpy.data.meshes.new("loose")
+loose.from_pydata([(0,0,0),(0,1,0),(1,0,0),(90,90,90)], [], [(0,1,2)])
+scene.collection.objects.link(bpy.data.objects.new("loose", loose))
+for i in range(26):
+    box("part %02d" % i, (i, i, i))
+save("inventory")
 '''
 
 
@@ -147,6 +166,43 @@ class MultiDelivery(unittest.TestCase):
         self.assertFalse(result["inventory_truncated"])
         self.assertEqual(result["mesh_count"], 5)
         self.assertEqual(result["mesh_candidates"], sorted(["A","乙","overlap","empty","flattened"]))
+        self.assertEqual([r["object"] for r in result["mesh_inventory"]], result["mesh_candidates"])
+        rows = {r["object"]: r for r in result["mesh_inventory"]}
+        self.assertEqual([round(v, 5) for v in rows["A"]["dimensions_mm"]], [7, 2, 2])
+        self.assertEqual([[round(v, 5) for v in end] for end in rows["A"]["bounds_mm"]],
+                         [[-1, -1, -1], [6, 1, 1]])
+        self.assertEqual(rows["empty"]["issues"], ["EMPTY_SURFACE"])
+        self.assertEqual(rows["flattened"]["issues"], ["INVALID_SURFACE"])
+        for key in ["empty", "flattened"]:
+            self.assertIsNone(rows[key]["dimensions_mm"])
+            self.assertIsNone(rows[key]["bounds_mm"])
+
+    def test_inventory_units_and_duplicates(self):
+        unitless = self.inspect("unitless")
+        self.assertNotIn("mm_per_blender_unit", unitless)
+        for row in unitless["mesh_inventory"]:
+            self.assertEqual(row["issues"], ["PHYSICAL_UNITS_UNDEFINED"])
+            self.assertIsNone(row["dimensions_mm"])
+            self.assertIsNone(row["bounds_mm"])
+        linked = self.inspect("linked")
+        a = next(r for r in linked["mesh_inventory"] if r["object"] == "A")
+        self.assertEqual(a["issues"], ["AMBIGUOUS_OBJECT"])
+        self.assertIsNone(a["dimensions_mm"])
+
+    def test_large_inventory_preserves_world_measurements(self):
+        result = self.inspect("inventory")
+        self.assertEqual(result["mesh_count"], 29)
+        rows = {r["object"]: r for r in result["mesh_inventory"]}
+        self.assertEqual(list(rows), result["mesh_candidates"])
+        self.assertEqual(rows["loose"]["issues"], ["DIMENSIONS_REQUIRE_SURFACE_VERTICES"])
+        self.assertEqual(rows["hidden"]["issues"], ["EVALUATION_UNAVAILABLE"])
+        self.assertAlmostEqual(result["mm_per_blender_unit"], 10, places=5)
+        moved = rows["moved"]
+        self.assertEqual([round(v, 5) for v in moved["dimensions_mm"]], [40, 20, 30])
+        self.assertEqual([[round(v, 5) for v in end] for end in moved["bounds_mm"]],
+                         [[40, 30, -20], [80, 50, 10]])
+        spec = self.inspect("inventory", objects=[object_rule("moved")])
+        self.assertEqual(moved["bounds_mm"], spec["objects"][0]["world_bounds_mm"])
 
     def test_world_dimensions_and_gap(self):
         width = dict(width=dict(target=7, tolerance=.001))

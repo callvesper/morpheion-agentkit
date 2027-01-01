@@ -36,8 +36,12 @@ def layers(raw):
     return pens if type(pens) is list else [pens]
 
 
+def face_details(row):
+    return {key: row[key] for key in ("inspection_style", "style_readings", "guarded_vertices") if key in row}
+
+
 def compact(row):
-    return dict(curvature_comparison=row["curvature_comparison"],原峰度=row['原峰同位度'],全窗峰度=row["分区"]["全窗"].get("全窗峰度"),
+    return dict(**face_details(row), curvature_comparison=row["curvature_comparison"],原峰度=row['原峰同位度'],全窗峰度=row["分区"]["全窗"].get("全窗峰度"),
                 邻区新增=row["分区"]["邻区"].get("新增超限"),同边增角度=row["同边最大增角度"],
                 移量mm=row["最大位移mm"],保护偏差mm=row["保护最大偏差mm"],轮廓差mm=row['轮廓支持差mm'],等效厚度mm=row['等效厚度mm'],
                 需复核=row['需复核'])
@@ -61,7 +65,7 @@ def check_sculpt_locks(raw, mesh, p, f, q, g):
         check(np.max(np.linalg.norm(q[locked] - p[locked], axis=1), initial=0) <= 5.e-5, "笔刷移动了护片")
 
 
-def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=None):
+def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=None,style=None):
     if state is None:
         p,f,pid=live(raw,quiet)
         base=scan(p,f,fields=True)
@@ -72,23 +76,32 @@ def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=No
     k,_=brush.resolve(m,pen)
     check_sculpt_locks(raw, m, p, f, q, g)
     protected,_=restrictions(p,f,pen.get("保护球",[]))
+    if "face_guard" in pen:
+        # Check both the stored and the current guards. On replay a prior edit
+        # may have shifted the lip line, even when the stroke centre still fits.
+        _, updated = face_focus(current(raw), pen["face_region"])
+        protected |= brush.guard_weight(p, pen["face_guard"]) == 0
+        protected |= brush.guard_weight(p, updated) == 0
     row = recheck.evaluate(p,q,f,g,k,pen["半径"],protected,base=base,repair=auto,
                             outline=pen.get('保持轮廓'),volume=pen.get('保持体量'),limit=pen.get('限移',1.))
 
+    if "face_guard" in pen:
+        row["guarded_vertices"] = int(protected.sum())
     if pen.get("层名") == "局部去褶":
         center, window = row["原峰同位度"], row["分区"]["全窗"].get("全窗峰度")
         if not center or center[1] >= center[0] or not window or window[1] > window[0] + 1.e-4:
             row["通过"] = False
             row["需复核"].append("去褶后原峰未降或全窗峰增大")
     if inspect_name:
-        from shape_check import diagnose, gauges, head_gauges
+        from shape_check import diagnose, gauges, head_gauges, style_report
         shape = component(trial)["形体"]
-        checks = gauges(inspect_name)
+        checks = gauges(inspect_name, style=style)
         if inspect_name == "头面":
             from portrait_gauge import chin_transition
             checks = head_gauges(shape, checks, q, g)
             row.update(chin_transition(q, g, shape))
         lines = diagnose(q, g, checks, shape)
+        row.update(style_report(lines, style))
         row["形检"] = len(lines)
         row["未过"] = [name for name, result in lines.items() if not result["通过"]]
         if row["未过"]:
@@ -97,7 +110,7 @@ def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=No
     return row
 
 
-def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None):
+def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None, style=None):
     check(args,"请给配方/D码")
     path,*flags=args
     if op=='复核':
@@ -134,9 +147,16 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None)
         flag=flags.pop(0)
         if flag in ('--保持体量','--保持轮廓','--对称') and flag[2:] not in opts: opts[flag[2:]]=True
         elif flag=="--限移" and flags and "限移" not in opts:opts["限移"]=float(flags.pop(0))
+        elif flag == "--轮次":
+            check(not auto and mode == "平滑" and "smooth_passes" not in opts and flags
+                  and flags[0].isascii() and flags[0].isdigit() and len(flags[0]) <= 2 and 1 <= int(flags[0]) <= 24,
+                  "--passes 仅用于平滑，需为 1–24 的整数")
+            opts["smooth_passes"] = int(flags.pop(0))
         elif flag=="--半径" and flags and auto and fixed is None:fixed=number(float(flags.pop(0)),.05,48,"半径")
         elif flag=="--保护球" and len(flags)>=4:opts["保护球"].append([float(flags.pop(0)) for _ in range(4)])
         else:raise ValueError("未知、重复或缺值选项 "+flag)
+    if opts.get("smooth_passes") == 1:
+        del opts["smooth_passes"]  # Preserve the original single-pass recipe and address.
     m=build(component(raw)["形体"])[0]
     p,f,pid=live(raw,quiet)
     locked,hidden=restrictions(p,f,opts['保护球'])
@@ -155,6 +175,9 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None)
         choices=recheck.trials(hit,fixed)
     elif face:
         try:
+            if location in MOUTH_REGIONS:
+                _, segments = face_focus(pen, location)
+                opts.update(face_region=location, face_guard=segments)
             k = select_face(p, f, base[1], pen, location, radius, locked, peak)
         except ValueError as exc:
             return dict(保留原件=True, 原因=str(exc), resume_sculpt_id=parent), 2
@@ -166,16 +189,22 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None)
         choices=[(mode,radius,value)]
     options,rejected=recheck.rank(m,p,f,k,choices,opts,base,auto)
     info=dict(候选=len(choices),初筛合格=len(options))
+    if "smooth_passes" in opts:
+        info.update(smooth_passes=opts["smooth_passes"])
     if face:
         info.update(face_region=location, vertex_index=k, center_mm=p[k].round(6).tolist())
     if auto and token=="--唯一":
         info.update(覆盖=marked["覆盖"],拓扑={k:v for k,v in marked["拓扑"].items() if v},峰位mm=hit["位置mm"])
+    last_check = {}
     for _,pen in options:
         try:
             trial=change(raw,None,[("加笔",pen)])
-            row=review(raw,trial,pen,quiet,state=(p,f,pid,base),auto=auto,inspect_name=inspect_name,mesh=m)
+            row=review(raw,trial,pen,quiet,state=(p,f,pid,base),auto=auto,inspect_name=inspect_name,mesh=m,style=style)
             if inspect_name:
                 info.update(形检=row["形检"], 未过=row["未过"])
+                last_check = face_details(row)
+                if verbose:
+                    info.update(last_check)
                 if "chin_transition" in row:
                     info["chin_transition"] = row["chin_transition"]
             if not row["通过"]:raise ValueError('、'.join(row["需复核"]))
@@ -188,6 +217,7 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None)
         if face:
             info["applied_strength"] = pen["幅度"]
         return dict(**info,雕刻码=key,笔=pen["约束笔"],半径mm=pen["半径"],**(dict(复核=row,排除=rejected) if verbose else compact(row))),0
+    info.update(last_check)
     return dict(**info,保留原件=True,resume_sculpt_id=parent,排除=rejected if verbose else sorted({a[-1] for a in rejected}) or ["无可用半径"]),2
 
 
@@ -287,16 +317,54 @@ def replay_tail(trial, tail, quiet, verbose, *, original=None):
     return trial, receipts
 
 
-FACE_REGIONS = ("cheek+x", "cheek-x", "brow-center", "forehead", "chin")
+MOUTH_REGIONS = ("below-lip", "mouth-corner+x", "mouth-corner-x", "lower-cheek+x", "lower-cheek-x")
+FACE_REGIONS = ("cheek+x", "cheek-x", "brow-center", "forehead", "chin", *MOUTH_REGIONS)
 
 
-def face_command(src, flags, verbose, quiet):
+def face_focus(pen, region):
+    """Measure in the edited portrait's coordinate frame. Return a site and XZ keep-out capsules."""
+    from morpheion_core.sculpt import anchor
+
+    check(pen and region in MOUTH_REGIONS, "口周定位需要头面雕刻层及有效区域")
+    layers = {item["名称"]: item for item in pen["雕刻"]}
+    required = {"颧颊", "眼窝", "鼻尖", "鼻翼", "上唇", "下唇", "唇缝"}
+    check(required <= layers.keys() and all(layers[key]["视向"] == "-Y" for key in required),
+          "口周定位需要正面头部的眼、鼻、颧颊与唇层")
+    guard = []
+    for name in ("唇缝", "上唇"):
+        line = layers[name]["笔"][0].get("线")
+        check(line and len(line) >= 2, "口周定位需要连续的" + name + "曲线")
+        guard.extend([*a[:2], *b[:2], 2.4] for a, b in zip(line, line[1:]))
+    x, z = anchor(layers["下唇"], False)[1:]
+    seam = layers["唇缝"]["笔"][0]["线"]
+    lo, hi = seam[0][0], seam[-1][0]
+    check(lo < x < hi and hi-lo > 10, "口周定位需要左右分明的唇缝")
+    # Maintain the lower lip roll as well as the visible lip seam. Taper
+    # outside each capsule to avoid forming a sharp border beside a held lip.
+    guard.append([x + .42*(lo-x), z, x + .42*(hi-x), z, 2.1])
+    for name, limit in (("眼窝", 16.), ("鼻翼", 5.), ("鼻尖", 7.)):
+        layer = layers[name]
+        for mirror in range(1 + layer.get("镜像", False)):
+            a, b = anchor(layer, mirror)[1:]
+            guard.append([a, b, a, b, limit])
+    if region == "below-lip":
+        return (x, z-5.), guard
+    mirror = region.endswith("-x")
+    cx, cz = seam[0 if mirror else -1][:2]
+    if region.startswith("mouth-corner"):
+        return (cx + (-5.5 if mirror else 5.5), cz-2.), guard
+    check(layers["颧颊"].get("镜像"), "下颊定位需要双侧颧颊")
+    qx, qz = anchor(layers["颧颊"], mirror)[1:]
+    return (.85*qx + .15*cx, .25*qz + .75*cz), guard
+
+
+def face_command(src, flags, verbose, quiet, *, style=None):
     """A named region selects a material vertex. Editing still uses the constrained Blender brush."""
     modes = {"--区域平滑": "平滑", "--区域重塑": "重塑", "--局部去褶": "平滑"}
     index = next(i for i, flag in enumerate(flags) if flag in modes)
     flags = flags[index:] + flags[:index]
     check(len(flags) >= 4 and flags[0] in modes,
-          "sculpt D_ID --smooth/--soften-crease/--reshape cheek+x|cheek-x|brow-center|chin|forehead 半径mm 强度")
+          "sculpt D_ID --smooth/--soften-crease/--reshape 区域 半径mm 强度，区域可选 " + ", ".join(FACE_REGIONS))
     action, region, radius, strength, *options = flags
     check(region in FACE_REGIONS, "面部区域可选 " + ", ".join(FACE_REGIONS))
     number(float(radius), 2, 12, "面部半径 mm")
@@ -307,12 +375,13 @@ def face_command(src, flags, verbose, quiet):
         check(i + 1 < len(options), "--inspect 缺少形检名称")
         inspect_name = options[i+1]
         del options[i:i+2]
+    check(style is None or inspect_name == "头面", "--style 只能配合 --inspect head 使用")
     if "--回装" in options:
         options.remove("--回装")  # This path always evaluates before and after.
     if "--限移" not in options:
         options.extend(["--限移", "0.35"])
     return command("笔刷", [src, modes[action], region, radius, strength, *options],
-                   verbose, quiet, face=True, peak=action == "--局部去褶", inspect_name=inspect_name)
+                   verbose, quiet, face=True, peak=action == "--局部去褶", inspect_name=inspect_name, style=style)
 
 
 def select_face(p, f, fields, pen, region, radius, locked, peak):
@@ -325,6 +394,9 @@ def select_face(p, f, fields, pen, region, radius, locked, peak):
     sites = {"cheek+x": anchor(cheek, False)[1:], "cheek-x": anchor(cheek, True)[1:],
              "brow-center": (0, 158), "forehead": (0, 184), "chin": anchor(layers_by_name["下巴"], False)[1:]}
     check(region in FACE_REGIONS, "面部区域无效")
+    if region in MOUTH_REGIONS:
+        sites[region], guard = face_focus(pen, region)
+        locked = locked | (brush.guard_weight(p, guard) == 0)
     front = p[:, [0, 2, 1]] * [1, 1, -1]
     dist = np.linalg.norm(front[:, :2] - sites[region], axis=1)
     # Never move to a different region when the requested spot is protected or hidden.

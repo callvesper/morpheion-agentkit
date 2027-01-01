@@ -34,6 +34,34 @@ class Discovery(unittest.TestCase):
                 dispatch(template(key).split(), lambda a: ({}, 0))
         self.assertIn("mesh --lod", query("help", "--index", "减面")["工具"])
 
+    def test_ranked_keyword_search(self):
+        from storage import canonical
+        import json
+
+        mixed = query("help", "--index", "曲面 光顺 zebra curvature")
+        self.assertEqual(mixed, query("help", "--index", "曲面", "光顺", "zebra", "curvature"))
+        self.assertEqual(mixed, query("help", "--index", "curvature  ZEBRA，光顺、曲面 zebra"))
+        # The CLI sorts JSON object keys. Consumers must not depend on their order.
+        wire = json.loads(canonical(mixed))
+        self.assertEqual(wire["recommended_tool"], "surface-scan")
+        self.assertEqual(wire["search_ranking"][0], "surface-scan")
+        self.assertEqual(set(wire["search_ranking"]), set(wire["model_tools"]))
+        self.assertEqual(wire["example_argv"][0], "surface-scan")
+        self.assertIn("loft", wire["model_tools"])
+        self.assertLess(len(canonical(mixed)), 5900)
+        for words, tool in (("曲面 smooth zebra", "surface-scan"), ("口周 光顺", "sculpt"),
+                            ("下颊 下唇", "sculpt"), ("未知词 斑马纹", "surface-scan"),
+                            ("尺寸 包围盒", "inspect --delivery")):
+            row = query("help", "--index", words)
+            self.assertEqual(row["首选工具"], tool, words)
+            self.assertEqual(row["search_ranking"][0], tool)
+        for words in ("xyzunknown 未登记词", "不要 减面", "skip zebra"):
+            self.assertFalse(query("help", "--index", words)["匹配"])
+        for words in ("inspect --delivery", "inspect   --delivery", "inspect --delivery 尺寸"):
+            data = query("help", "--index", words)
+            self.assertEqual(list(data["工具"]), ["inspect --delivery"])
+            self.assertEqual(data["工具"]["inspect --delivery"]["inventory_argv"][-1], "--list")
+
     def test_short_help(self):
         from morpheion_core import json_io as json
 
