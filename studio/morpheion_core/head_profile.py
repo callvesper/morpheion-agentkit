@@ -20,6 +20,14 @@ def validate(options):
     return options
 
 
+def blank_lift(z, params):
+    """Generated front centreline displacement in mm below the fixed brow datum."""
+    below = np.maximum(164 - z, 0.)
+    return (below * (1 - params.get("face_height_scale", 1))
+            - params.get("midface_height", 0) * smootherstep(below / 48)
+            - params.get("lower_face_height", 0) * smootherstep((below - 48) / 56))
+
+
 def lift(z, profile):
     """Anchor the orbital rim. Move the nose base less than the lips, the chin at full weight."""
     return (-profile.get("lower_face_height", 0) * smootherstep((137 - z) / 75)
@@ -65,8 +73,18 @@ def deform(mesh, profile):
         strength *= smootherstep((depth[1] - .5 * (depth[0] + depth[2]) - 2.8) / 2.8)
     pad = np.exp(-(x / 29)**2 - ((q[:, 2] - support) / 8.4)**2)
     flank = np.exp(-((abs(x) - 19) / 15)**2 - ((q[:, 2] - support - 4.7) / 8.3)**2)
-    q[:, 1] -= face * (.72 * strength + profile.get("chin_support", 0)) * (
-        pad + .8 * flank * smootherstep(abs(x) / 16))
+    spread = pad + .8 * flank * smootherstep(abs(x) / 16)
+    params = mesh.get("head_parameters", {})
+    blend = number(params.get("contour_blend", 0), 0, 1, "contour_blend")
+    correction = (.72 * strength + profile.get("chin_support", 0)) * spread
+    if strength and blend:
+        # The new blank already carries the flanks. Keep automatic support
+        # near the centre and follow the actual height of the chin tip.
+        centre = 69 + blank_lift(69, params) + offsets["下巴"]
+        tip = np.exp(-(x / 9)**2 - ((q[:, 2] - centre) / 9.5)**2)
+        narrow = .78 * pad * np.exp(-(x / 8)**2) + .5 * tip
+        correction += .72 * strength * blend * (narrow - spread)
+    q[:, 1] -= face * correction
     # Width controls are total left-to-right changes, with no seam at X=0.
     q[:, 0] += .5 * np.tanh(x / 16) * (
         profile.get("chin_width", 0) * face * chin

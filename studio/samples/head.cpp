@@ -162,15 +162,219 @@ Vec3 auricle(double y, double z) {
 }
 } // namespace head
 
+// Neutral craniofacial block in mm. Periodic bicubic surface from the nape
+// through the underside of the jaw to the vault. No image, mesh or relief.
+namespace cranial {
+struct Row {
+    Vec3 front, para, chin, cheek, angle, ramus, side;
+    double back, occiput;
+};
+// Sagittal, parasagittal, mental, buccal, gonial, preauricular and lateral
+// control curves. Horizontal loops turn back beneath the free chin.
+const Row lower[] = {
+ {{0,-24,39},{8,-23,39},{16,-20,40},{22,-15,41},{27,-8,42},{30,1,43},{31,11,44},52,48},
+ {{0,-24,54},{8,-23,54},{16,-20,55},{23,-15,56},{28,-8,58},{31,1,59},{32,11,61},54,69},
+ {{0,-27,68},{9,-26,68},{18,-23,69},{25,-18,70},{30,-10,72},{33,-1,75},{34,10,78},56,87},
+ {{0,-38,72},{11,-37,72},{22,-33,73},{29,-26,76},{34,-17,81},{37,-5,86},{39,10,90},59,102},
+ {{0,-54,65},{12,-52,67},{24,-46,71},{33,-38,77},{39,-25,86},{43,-9,94},{46,9,101},68,114},
+ {{0,-68,59},{12,-65,62},{25,-58,69},{36,-46,78},{44,-33,89},{49,-13,100},{52,8,109},81,128},
+ {{0,-78,58.3},{13,-74,61.5},{26,-66,69},{38,-53,81},{47,-37,93},{53,-16,105},{55,8,118},92,141},
+ {{0,-81,66},{14,-77,68},{28,-70,75},{40,-58,86},{50,-42,99},{55,-19,111},{58,7,127},99,154},
+ {{0,-80,76},{15,-78,77},{30,-73,84},{42,-62,94},{52,-46,106},{58,-21,120},{61,6,136},101,166},
+ {{0,-83,88},{16,-81,89},{31,-76,94},{44,-65,104},{54,-49,116},{60,-24,129},{63,6,145},101,178},
+ {{0,-86,100},{17,-85,101},{33,-79,105},{46,-69,115},{56,-51,126},{62,-24,139},{65,6,154},100,189},
+ {{0,-85,112},{18,-85,113},{34,-81,117},{48,-70,126},{58,-52,137},{64,-24,148},{67,6,163},97,199},
+ {{0,-84,124},{18,-83,125},{35,-80,129},{49,-70,137},{59,-51,147},{65,-24,157},{68,6,172},93,208},
+ {{0,-83,137},{18,-82,138},{35,-78,142},{49,-68,148},{59,-50,157},{66,-24,166},{69,6,181},88,217},
+ {{0,-83,149},{18,-82,150},{35,-77,153},{49,-66,158},{60,-49,166},{66,-24,175},{70,6,190},82,225},
+ {{0,-85,161},{18,-84,162},{36,-78,164},{50,-66,168},{61,-49,176},{67,-24,184},{70,6,199},76,233},
+ {{0,-86,176},{19,-84,177},{36,-77,179},{50,-65,183},{61,-47,189},{68,-22,196},{70,6,208},69,240},
+ {{0,-84,192},{19,-81,193},{36,-74,195},{50,-61,199},{61,-43,204},{67,-20,210},{69,6,218},62,246},
+ {{0,-79,207},{18,-76,208},{35,-69,210},{49,-56,214},{59,-39,219},{64,-18,224},{65,6,230},54,251},
+ {{0,-70,222},{17,-67,223},{33,-60,225},{45,-49,229},{54,-33,233},{58,-15,236},{58,6,240},46,255},
+ {{0,-57,236},{15,-55,237},{28,-49,238},{39,-40,241},{46,-27,244},{49,-11,246},{49,6,249},39,258},
+ {{0,-42,248},{12,-40,248},{22,-35,249},{30,-28,251},{36,-18,253},{38,-6,254},{37,6,255},32,260},
+ {{0,-26,256},{8,-25,256},{15,-22,256},{20,-17,257},{24,-10,258},{25,-2,258},{25,6,259},25,261},
+ {{0,-9,261},{4,-8.5,261},{7,-7,261},{9.5,-4,261},{11,-1,261},{12,2,261},{12.5,6,261},19,261}
+};
+constexpr int last = 5 + int(std::size(lower));
+Vec3 guide(int i,int j){
+    int k=(j+24)%24-12;
+    double t=k*pi/12, s=sin(t), c=cos(t);
+    if(i<=4) {
+        const double radius[]={-14,0,14,40,40,34};
+        double w=radius[i+1], h=i<3?0:i==3?4:18;
+        return {w*s,11-1.22*w*c,h};
+    }
+    if(i==last) return {0,6,262};
+    if(i>last) return Vec3{0,12,522}-guide(last-1,j);
+    auto& r=lower[i-5];
+    if(std::abs(k)<=6){
+        Vec3 band[]={r.front,r.para,r.chin,r.cheek,r.angle,r.ramus,r.side};
+        Vec3 p=band[std::abs(k)];
+        p.x*=k<0?-1:1;
+        return p;
+    }
+    return {r.side.x*s,r.side.y-(r.back-r.side.y)*c,r.side.z+(r.occiput-r.side.z)*c*c};
+}
+Vec3 cubic(const Vec3* p,double t){
+    double a=1-t;
+    return (p[0]*(a*a*a)+p[1]*(4-6*t*t+3*t*t*t)+p[2]*(4-6*a*a+3*a*a*a)+p[3]*(t*t*t))/6;
+}
+double bell(double x){return exp(-x*x);}
+Vec3 point(double u, double row) {
+    double phi=tau*(u-.5);
+    double ring=12+(phi-.28*sin(phi))*12/pi;
+    int i=std::min(int(row),last-1),j=int(ring);
+    Vec3 rows[4];
+    for(int a=0;a<4;++a){
+        Vec3 cols[4];
+        for(int b=0;b<4;++b)cols[b]=guide(i+a-1,j+b-1);
+        rows[a]=cubic(cols,ring-j);
+    }
+    return cubic(rows,row-i);
+}
+} // namespace cranial
+
+namespace blank {
+// Shared shape controls are evaluated on the continuous surface before
+// sampling. Each chart retains its own row spacing and pole positions.
+struct Controls {
+    double cheek, jaw, fullness, length, depth, support, plane, chinArc, taper;
+    double breadth, temple, roundness, crown, nape;
+    double widthScale, heightScale, upper, middle, lower, skullWidth, depthOffset, slope, transition;
+
+    Controls(Model& m, bool active) {
+        auto value = [&](const char* key, double lo, double hi, double neutral=0.) {
+            if (active) return m.param(key, neutral, lo, hi);
+            m.inactive(key, "头坯比例需 model_blockout=1, portrait=1");
+            return neutral;
+        };
+        cheek=value("颧颊",-6,6);
+        jaw=value("下颌",-5,5);
+        fullness=value("颏宽",-4,4);
+        length=value("颏长",-4,4);
+        depth=value("颏前",-4,4);
+        support=value("面中",-5,5);
+        plane=value("颊面转向",-5,5);
+        chinArc=value("颏弧",0,4.5);
+        taper=value("下颊收束",-3,3);
+        breadth=value("面宽支撑",-3,9);
+        temple=value("颞弧",0,1);
+        roundness=value("颅弧",0,1);
+        crown=value("颅顶",-10,10);
+        nape=value("颈宽",-4,4);
+        widthScale=value("face_width_scale",.88,1.12,1);
+        heightScale=value("face_height_scale",.90,1.10,1);
+        upper=value("forehead_height",-10,12);
+        middle=value("midface_height",-7,7);
+        lower=value("lower_face_height",-10,10);
+        skullWidth=value("skull_width",-10,12);
+        depthOffset=value("head_depth",-12,12);
+        slope=value("forehead_slope",-6,6);
+        transition=value("contour_blend",0,1);
+        // Do not collapse or stretch the full lower face by stacking controls.
+        if (std::abs(102*(heightScale-1)+middle+lower+length)>15)
+            throw std::runtime_error("face_height_scale + midface_height + lower_face_height + chin_length_offset 使颏底累计高差超过 15 mm");
+    }
+
+    Vec3 apply(Vec3 p, double row, bool cranial, double drift) const {
+        using cranial::bell;
+        double h=p.z,face=smooth((12-p.y)/47)*smooth((row-6)/4);
+        double chin=face*bell((h-62)/20);
+        p.x*=1+smooth((row-6)/4)*(cheek*bell((h-132)/28)/64+jaw*bell((h-103)/(cranial ? 16 : 23))/51)
+            +taper*bell((h-80)/15)*smooth((row-6)/3)/36+fullness*chin/24+nape*smooth((10-row)/5)/32;
+        p.z+=crown*smooth((h-174)/88)-length*chin;
+        p.y-=depth*chin+support*face*bell((h-128)/31);
+        p.y+=plane*face*bell((h-73)/25)*bell((std::abs(p.x)-25)/17)*smooth(std::abs(p.x)/19);
+        // Lift the shoulders of the chin, with a finite radius at the midline.
+        double span=sqrt(p.x*p.x+2.8*2.8)-2.8;
+        p.z+=chinArc*face*(1-exp(-span/5.5))*exp(-pow(p.x/34,4))*bell((h-65)/24);
+        if (cranial) p.x+=drift*smooth((row-5)/4)*bell((h-64)/23);
+        // Widen the facial frame from mandible to temple without changing the profile or neck.
+        double lateral=smooth((row-7)/4)*smooth((229-h)/77);
+        p.x*=1+breadth*lateral*(.82+.18*bell((h-106)/40))/59;
+        // Reduce the square corner at the parietal turn; retain a soft temple hollow.
+        p.x*=1-temple*(.045*bell((h-205)/29)+.018*bell((h-159)/18))*smooth((h-94)/56);
+
+        // The cranial chart uses the original ellipsoid fit. The portrait
+        // already has an ellipsoid. Vary its lateral and occipital arcs
+        // instead of fitting twice or changing the position of its pole.
+        if (!cranial) {
+            double w=roundness*smooth((h-151)/55);
+            p.x*=1+.038*w*bell((h-205)/46);
+            p.y+=w*(p.y-3)*.032;
+        } else if (roundness>0 && h>152) {
+            double w=roundness*smooth((h-152)/57);
+            double top=262.-1./3, rz=82.5, cy=7.4;
+            double d=(top-h)/rz, rho=sqrt(std::max(0.,d*(2-d)));
+            double rx=71.8+.72*(breadth-7.2);
+            double r=hypot(p.x/rx,(p.y-6)/93.);
+            double factor=r>1e-9?rho/r:0;
+            p.x+=w*p.x*(factor-1);
+            p.y+=w*(cy+(p.y-6)*factor-p.y);
+        }
+
+        if (transition>0 && p.y < -40 && h<126) {
+            // Even transverse profiles across the chin. Each row follows a
+            // pair of meridians, each column a height from chin to lip.
+            constexpr double lateralMM[] = {0,11,20,29};
+            constexpr double heightMM[] = {64,77,88,99};
+            constexpr double control[4][4] = {
+                { 0.50, -0.14, -1.34,  0.28},
+                {-2.32,  1.17,  3.46, -0.58},
+                { 1.20, -0.05, -2.20,  0.18},
+                {-0.40,  0.39,  0.59, -1.53}
+            };
+            double relief=0;
+            for (int i=0; i<4; ++i) {
+                const double side = .5*(bell((p.x-lateralMM[i])/12)+bell((p.x+lateralMM[i])/12));
+                for (int j=0; j<4; ++j)
+                    relief += side*control[i][j]*bell((h-heightMM[j])/12);
+            }
+            p.y-=transition*smooth((-p.y-40)/29)*smooth((126-h)/12)*relief;
+        }
+        // Roll the mandibular plane into the cheek over the full side arc.
+        // Change both coordinates to avoid leaving a shelf at the lower edge.
+        if (transition>0 && !cranial) {
+            const double lateral=std::abs(p.x);
+            const double turn=transition*smooth((lateral-17)/19)*smooth((row-7)/3)
+                *bell((h-85-.5*(lateral-45))/15)*bell((p.y+45)/22);
+            p.x-=std::copysign(.45*turn,p.x);
+            p.z+=.15*turn;
+        }
+        // Hold the ear roots and the back of the neck while the face moves.
+        // Extend the linear scale through the brow so the tangent is continuous.
+        // Ease the vertical change farther back than the width change.
+        // A short falloff on the underside hides the jaw behind the neck.
+        double front=smooth(-p.y/52)*smooth((row-5)/4);
+        double mask=smooth((14-p.y)/64)*smooth((row-4)/4)*smooth((235-h)/65);
+        // A short vault ramp produces a hinge just above the outer orbit.
+        p.x*=1+(widthScale-1)*front*smooth((235-h)/65) + skullWidth/144*smooth((h-143)/84);
+        p.y+=depthOffset*smooth((p.y-16)/69)*smooth((row-5)/6)
+             +slope*front*smooth((h-164)/48);
+        p.z+=mask*((h-164)*(heightScale-1)-middle*smooth((164-h)/48)
+                  -lower*smooth((116-h)/56)) + upper*smooth((h-164)/82);
+        return p;
+    }
+};
+} // namespace blank
+
+#ifndef MORPHEION_CRANIAL_DEFAULT
+#define MORPHEION_CRANIAL_DEFAULT 0
+#endif
+
 void build(Model& m) {
     using namespace head;
     // Production study: leave the entire facial relief and both ears to the
     // station. Keep the analytic portrait as an independent regression control.
-    const double block = m.param("粗模", 0, 0, 1);
+    const double basis = m.param("head_basis", MORPHEION_CRANIAL_DEFAULT, 0, 1);
+    if (basis!=0 && basis!=1) throw std::runtime_error("head_basis 取 0 (肖像) 或 1 (颅面)");
+    const double block = m.param("粗模", basis, basis, 1);
     if (block != 0 && block != 1) throw std::runtime_error("粗模取 0 或 1");
     const double jaw = m.param("下颌宽度系数", 1, .90, 1.09);
-    const double drift = m.param("偏侧", .95, -1.5, 1.5);
-    const double role = m.param("肖像", block, 0, 1);
+    const double drift = m.param("偏侧", basis ? 0 : .95, -1.5, 1.5);
+    const double role = m.param("肖像", block, basis, 1);
     const char* coarse = "与 model_blockout=1 互斥。粗模请删去该键，改用 sculpt head 的 --mouth-corner、--nose-height 或耳廓控制。生成浮雕用 model_blockout=0, portrait=1";
     const char* portraitOnly = "在 portrait=0 时无效，请设 portrait=1 或删去该键";
     const double lower = role ? m.param("下颊增宽", 7.8, 0, 16) : m.inactive("下颊增宽", portraitOnly);
@@ -179,7 +383,18 @@ void build(Model& m) {
     const double nose = block ? m.inactive("鼻尖", coarse) : m.param("鼻尖", 13, 6, 17);
     const double smile = block || !role ? m.inactive("微笑", block ? coarse : portraitOnly) : m.param("微笑", .95, 0, 1.3);
     const double ear = block || !role ? m.inactive("耳廓", block ? coarse : portraitOnly) : m.param("耳廓", 1, 0, 1);
+    const blank::Controls controls(m, block && role==1);
     auto shape = [&](double u, double v) {
+        if (basis==1) {
+            const double row=cranial::last*(v-.041*sin(tau*(v-.5)));
+            Vec3 p=cranial::point(u,row);
+            // The neutral widths correspond to the portrait defaults.
+            const double jawBand=smooth((row-6)/4);
+            p.x*=1+jawBand*((jaw-1)*bell((p.z-94)/27,0)
+                        +(lower-7.8)*bell((p.z-92)/30,0)/58
+                        +(arch-3)*bell((p.z-139)/31,0)/68);
+            return controls.apply(p,row,true,drift);
+        }
         // Redistribute samples over the face without adding points at either pole.
         // A shallow curved band follows both orbits. It only changes the
         // parameterization, leaving feature depths and outlines to the brush.
@@ -220,7 +435,11 @@ void build(Model& m) {
             shift *= taper;
             // Hold the chin and orbital landmarks. Change the lower facial mask
             // independently of both the neck radius and the cranial vault.
-            double face = smooth((z-56)/39)*smooth((.77-v)/.115)*smooth((c+.56)/.72);
+            // Spread the widening over the jaw-neck turn as the row reaches
+            // the back of the jaw. Keep the free anterior chin independent.
+            double shoulder = smooth((z-56)/39);
+            shoulder += controls.transition*smooth((y+8)/24)*(smooth((z-34)/73)-shoulder);
+            double face = shoulder*smooth((.77-v)/.115)*smooth((c+.56)/.72);
             x += role*face*s*(lower*bell((z-92)/30,0)+(1-block)*arch*bell((z-142)/35,0));
             z -= role*mask*front*(3.8*bell((v-.36)/.068,0) + 4.3*bell((v-.305)/.045,0));
             z += role*mask*(2.8*bell((v-.34)/.092,(c-.29)/.5) - 3.4*bell((z-126)/24, (c-.32)/.42));
@@ -248,7 +467,10 @@ void build(Model& m) {
         // the upper half of a wide cheek and digs a trough into the temple.
         double archBand = smooth((z-70)/65)*smooth((226-z)/95);
         double support = .22*std::max(0.,lower-7.8) + 10*std::max(0.,jaw-1);
-        x += block*role*s*smooth(std::abs(s)/.72)*(arch*archBand + support*mask*bell((z-139)/23,0))*(.72+.23*c);
+        // Bridge the two shoulders of the arch into the vault and ramus.
+        double bridge = bell((z-139)/23,0) + controls.transition*(
+            .19*bell((z-159)/11,0) + .72*bell((z-130)/11,(c-.2)/.45));
+        x += block*role*s*smooth(std::abs(s)/.72)*(arch*archBand + support*mask*bridge)*(.72+.23*c);
         // The jaw rotates and recedes below the mouth. On the forward
         // cheek the short central ramp cuts a diagonal hollow, amplified
         // when the lower face is shortened. Extend just this part of the
@@ -308,7 +530,9 @@ void build(Model& m) {
         }
         double tendon = bell((c-.49-.37*(.19-v)/.15)/.24, (v-.18)/.1);
         x += 1.7*s*tendon*mask;
-        return Vec3{x,y,z};
+        Vec3 p{x,y,z};
+        if (block && role==1) return controls.apply(p,v*(std::size(guide)-3),false,drift);
+        return p;
     };
     // Optional fixtures on the SAME analytic surface. Only the scorer sees
     // these parameters. Width and length below are physical half-spans.

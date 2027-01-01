@@ -2,6 +2,10 @@
 
 看几何用 `surface-scan`，读测量报告用 `report-diagnose`。旧 CLI `diagnose` 保留曲面扫描功能。旧 DSH `morpheion_agentkit_diagnose` 仍用于报告复诊。DSH 中可直接给 `morpheion_agentkit_execute` 传下列命令的参数数组，省略 `./cli`。查目录用 `search` 搜“曲面”“光顺”“curvature”“zebra”“inspect_surface.scan”，或查 `help surface-scan`。
 
+## 先查裸坯
+
+[参数化头坯](head_blank.md) 用 `inspect FILE head-blank --validate` 检查定长斜截线、颏底、颏侧斜向内凹和双侧下颌跳变。添加五官后再用 `inspect D_ID head`。灰模快览对主光明暗分界使用平滑过渡，折角和曲率仍直接从网格采样。
+
 ## 复查雕刻后的 Blender 工程
 
 以下命令从 studio 目录运行。名字、工程路径和选框按实际输入替换。先用 `--list` 确认对象名，输出目录须为新目录。

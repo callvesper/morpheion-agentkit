@@ -7,6 +7,7 @@ import numpy as np
 
 from morpheion_core.core import check
 from morpheion_core.function_mesh import load
+from morpheion_core.head_profile import blank_lift
 from morpheion_core.projection import intersections, bounds
 from morpheion_core.routes import number
 
@@ -14,6 +15,60 @@ EYE = {"眼窝", "眼球面", "眉弓", "上睑", "下睑"}
 LIP = {"上唇", "下唇", "口周", "唇缝"}
 NOSE = {"鼻翼", "鼻尖", "鼻梁"}
 LIMITS = {"眼距": 6, "眼宽": 6, "眼尾": 3, "口宽": 8, "嘴角": 2, "鼻宽": 4}
+
+
+def blank_offsets(shape):
+    """Translate facial groups as a whole to preserve local lip and eyelid profiles."""
+    source = shape.get("函数面", {})
+    check(isinstance(source, dict) and isinstance(source.get("参数", {}), dict), "头面需要有效的函数参数")
+    params = source.get("参数", {})
+    if "head_basis" not in params or params.get("粗模") != 1 or params.get("肖像") != 1:
+        return {}
+    # A passive recipe can come from another generator. Validate the
+    # displacement inputs before they can size the chin inspection grid.
+    scale = number(params.get("face_height_scale", 1), .9, 1.1, "face_height_scale")
+    middle = number(params.get("midface_height", 0), -7, 7, "midface_height")
+    lower = number(params.get("lower_face_height", 0), -10, 10, "lower_face_height")
+    if (scale, middle, lower) == (1, 0, 0):
+        return {}
+
+    def dz(z):
+        return round(float(blank_lift(z, params)), 7)
+
+    return {
+        **dict.fromkeys(EYE - {"眉弓"}, dz(151)),
+        **dict.fromkeys(LIP, dz(94)),
+        "鼻尖": dz(116), "鼻翼": dz(116), "鼻梁": dz(131),
+        "下巴": dz(69), "颧颊": dz(126), "下颊两侧": dz(96),
+    }
+
+
+def place_head(shape, pen):
+    """Locate a fresh built-in portrait layer once. Stored strokes already use world mm."""
+    offset = blank_offsets(shape)
+    if not offset:
+        return
+    for name, _, point, _ in contacts(pen):
+        if offset.get(name):
+            point[1] = round(point[1] + offset[name], 7)
+    for layer in pen["雕刻"]:
+        if "纵窗" in layer and offset.get(layer["名称"]):
+            layer["纵窗"] = [round(z + offset[layer["名称"]], 7) for z in layer["纵窗"]]
+
+
+def inspection_offsets(shape, profile):
+    """Combine the blank's fixed datum with subsequent sculpt deltas, without moving the mesh."""
+    from morpheion_core.head_profile import lift, shifts
+
+    offset = shifts(profile)
+    offset["下颊两侧"] = float(lift(96, profile))
+    for name, dz in blank_offsets(shape).items():
+        offset[name] = offset.get(name, 0.) + dz
+    offset["上睑沟"] = offset.get("上睑", 0.)
+    offset["下睑沟"] = offset.get("下睑", 0.)
+    offset["颏尖体量"] = offset["下巴"]
+    offset["颏唇交界"] = (offset["下巴"] + offset["下唇"]) / 2
+    return offset
 
 
 def contacts(pen, split=False):
@@ -177,6 +232,8 @@ def transfer(shape, new, verbose=False):
     old = shape["函数面"]
     check(set(new) == {"函数面"}, "换坯目标要用未雕刻的独立函数粗模")
     target = new["函数面"]
+    check(old["参数"].get("head_basis") == target["参数"].get("head_basis"),
+          "换坯不能跨 head_basis，材料坐标不同，请在新头坯上重新落笔")
     check(old["源摘要"] == target["源摘要"], "换坯限定同源码，坐标系变化须重设落点")
     for form in (old, target):
         params = form["参数"]

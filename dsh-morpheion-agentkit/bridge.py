@@ -127,6 +127,7 @@ def command(argv, stdin=None, *, worker=False):
 
 
 SURFACE_TERMS = frozenset("曲面 光顺 曲面折痕 曲率 折痕 曲率图 斑马纹 curvature zebra crease heatmap smoothness inspect_surface.scan".split())
+HEAD_TERMS = frozenset("头坯 底坯 脸型 头模 颅面 参数化头坯 参数化 脸型预设 head parametric".split())
 
 
 def search(args):
@@ -140,6 +141,10 @@ def search(args):
                 argv.extend(["--" + k, str(args[k])])
     elif args.get("help") and word and all(term in SURFACE_TERMS for term in word.casefold().split()):
         argv = ["help", "--index", word] if len(word.split()) > 1 else ["help", "surface-scan"]
+    elif args.get("help") and word and word.casefold() != "head" and all(
+        term in HEAD_TERMS for term in word.casefold().split()
+    ):
+        argv = ["help", "generate head"]
     elif args.get("help"):
         check(word == "版本" or re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*(?: +(?:--)?[a-zA-Z][a-zA-Z0-9_-]*)*", word),
               "请给命令或已登记的专项名称，例如 inspect --delivery。关键词查询请去掉 help。")
@@ -719,7 +724,7 @@ def execute(folder, args, diagnose=False):
     auxiliary = (
         argv[0] in ("start", "stop", "refresh", "plugins", "help", "init", "status", "plan", "audit", "report")
         or any(flag in argv for flag in ("--help", "--report", "--status", "--stop", "--quick"))
-        or (argv[:2] == ["inspect", "--delivery"] and "--list" in argv)
+        or (argv[:2] in (["inspect", "--delivery"], ["generate", "head"]) and "--list" in argv)
         or argv[:3] == ["detail", "--surface", "--check"]
     )
     kind = "诊断" if diagnose or argv[0] == "report-diagnose" else "工具试片" if example else "辅助" if auxiliary else "执行"

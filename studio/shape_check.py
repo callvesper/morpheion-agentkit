@@ -69,18 +69,14 @@ def gauges(arg, *, style=None):
 
 def head_gauges(shape, tests, points=None, tri=None):
     """Move only built-in sampling windows with their landmarks. Never change the tolerances."""
-    from morpheion_core.head_profile import lift, shifts
+    from head_controls import inspection_offsets
 
     edits = shape.get("修形", [])
     edits = edits if isinstance(edits, list) else [edits]
     profile = next((pen.get("head_proportions") for pen in reversed(edits) if "雕刻" in pen), None)
-    if not profile and "立耳" not in shape:
+    offset = inspection_offsets(shape, profile or {})
+    if not profile and "立耳" not in shape and not any(offset.values()):
         return tests
-    profile = profile or {}
-    offset = shifts(profile)
-    offset["颏尖体量"] = offset["下巴"]
-    offset["颏唇交界"] = (offset["下巴"] + offset["下唇"]) / 2
-    offset["下颊两侧"] = float(lift(96, profile))
     moved = []
     for spec in tests:
         dz = offset.get(spec["名称"], 0)
@@ -106,7 +102,17 @@ def head_gauges(shape, tests, points=None, tri=None):
     return moved
 
 
-def check_shape(path, tests, live, quiet, verbose=False, previous=None, *, head=False):
+def blank_parameters(shape):
+    form = shape.get("函数面")
+    check(isinstance(form, dict) and isinstance(form.get("参数"), dict), "head-blank 需要头坯函数面")
+    params = form["参数"]
+    check(form.get("类型") == "球面" and params.get("粗模") == params.get("肖像") == 1
+          and not params.get("试验") and not shape.get("修形") and "立耳" not in shape,
+          "head-blank 只测未雕刻的肖像头坯。加五官后请用 inspect D_ID head")
+    return params
+
+
+def check_shape(path, tests, live, quiet, verbose=False, previous=None, *, head=False, blank=False):
     from region_cli import evaluate, independent
     from station import read_recipe
     from morpheion_core.atelier import component
@@ -114,6 +120,8 @@ def check_shape(path, tests, live, quiet, verbose=False, previous=None, *, head=
 
     raw = independent(read_recipe(path))
     shape = component(raw)["形体"]
+    if blank:
+        params = blank_parameters(shape)
     if not live or tests is None:
         mesh, _ = build(shape)
     if live:
@@ -131,6 +139,9 @@ def check_shape(path, tests, live, quiet, verbose=False, previous=None, *, head=
     else:
         points, tri = mesh["v"], mesh["f"]
         meta = dict(启动次数=0)
+    if blank:
+        from head_surface import inspect_blank
+        return inspect_blank(points, tri, params), meta, raw
     if tests is None:
         from pathlib import Path
 
@@ -170,6 +181,15 @@ def command(args, verbose, quiet):
             raise ValueError("未知、缺值或重复的形检选项 " + flag)
     check([path, task, old].count("-") <= 1, "只能从管道读取一份数据")
     check(style is None or task == "头面", "--style stylized 仅用于 inspect D_ID head")
+    if task == "head-blank":
+        check(key is None, "head-blank 检查两侧完整区域，不支持 --query")
+        data, info, _ = check_shape(path, [], live, quiet, verbose, blank=True)
+        out = dict(范围="实际求值三角面" if live else "离线三角面", **info,
+                   未过=data["failed"], head_blank=data)
+        if old is not None:
+            prior, _, _ = check_shape(old, [], live, quiet, verbose, blank=True)
+            out["reference_blank"] = prior
+        return out, 2 if data["failed"] else 0
     tests = None if task == "脸缘" else gauges(task, style=style)
     check(tests is not None or key is None, "脸缘用 --明细 查看各行，不支持 --查")
     if key is not None:

@@ -9,6 +9,39 @@ from morpheion_core.atelier import components, samples
 from morpheion_core.core import check
 
 
+SAMPLES = Path(__file__).resolve().parent / "samples"
+
+
+def head_presets():
+    return json.loads((SAMPLES / "head-presets.json").read_bytes())
+
+
+def head_catalog():
+    """Describe the built-in blank without compiling code or writing a recipe."""
+    return dict(
+        default_preset="oval",
+        head_presets=head_presets(),
+        head_controls=dict(
+            basis=["head_basis", "asymmetry", "contour_blend"],
+            proportions=["face_height_scale", "face_width_scale", "forehead_height",
+                         "midface_height", "lower_face_height"],
+            vault=["head_depth", "skull_width", "forehead_slope", "model_crown", "skull_arc", "temple_arc"],
+            cheeks=["cheekbone_widening", "lower_cheek_widening", "face_width_support",
+                    "midface_support", "cheek_offset", "cheek_turn", "lower_cheek_taper"],
+            mandible=["jaw_width_factor", "jaw_offset", "chin_length_offset", "chin_width_offset",
+                      "chin_forward", "chin_arc", "neck_width_offset"],
+        ),
+        basis_help="head_basis=0 肖像，1 颅面。显式 --preset 先给初值，--params 覆盖同名项。",
+        usage="""generate head --preset round --params '{"chin_width_offset":0.8}' --verbose""",
+        下一步="生成时加 --verbose 查当前值、函数默认值和范围。取 recipe_file，先用 inspect FILE head-blank --validate 测裸坯。",
+    )
+
+
+def check_blank(params):
+    check(params.get("粗模") == params.get("肖像") == 1 and not params.get("试验"),
+          "generate head 只生成 model_blockout=1、portrait=1 的头坯。浮雕或试验请显式给 samples/head.cpp")
+
+
 def parameters(arg):
     def unique(pairs):
         result = dict(pairs)
@@ -67,6 +100,9 @@ def replay(raw, parts):
         shape = parts[name]["形体"]
         x, y = shape["函数面"], item["形体"]["函数面"]
         check((x["类型"], x["封口"]) == (y["类型"], y["封口"]), name + " 的拓扑类型已变")
+        if "立耳" in shape or shape.get("修形"):
+            check(x["参数"].get("head_basis") == y["参数"].get("head_basis"),
+                  "不同 head_basis 的材料坐标不同，不能沿用旧雕刻或 UV 落点")
         if "立耳" in shape:
             check(x["参数"] == y["参数"], "立耳改大形参数需用结构换坯")
             item["形体"]["立耳"] = shape["立耳"]
@@ -167,16 +203,30 @@ def fit(build_case, name, goal, verbose):
     )
 
 
-def screen_parameters(code, params, density, tolerance, previous, flags, force, verbose, quiet):
+def screen_parameters(code, params, density, tolerance, previous, flags, force, verbose, quiet, *, head=False):
     """Test low-cost alternatives in order, keep the first passing cage, evaluate it once on request."""
     from time import perf_counter
     from jaw_check import advisory
     from region_cli import evaluate
-    from shape_check import diagnose, failures as failed_readings, gauges
+    from shape_check import diagnose, failures as failed_readings, gauges, head_gauges
     from station import read_recipe
 
     checks = flags.pop(0)
-    tests = gauges(checks)
+    blank = checks == "head-blank"
+    tests = None if blank else gauges(checks)
+
+    def inspect(p, tri, shape):
+        if blank:
+            from head_surface import inspect_blank
+            from shape_check import blank_parameters
+            readings = inspect_blank(p, tri, blank_parameters(shape))
+            return readings, readings["failed"]
+        if checks == "头面":
+            readings = diagnose(p, tri, head_gauges(shape, tests, p, tri), shape)
+        else:
+            readings = diagnose(p, tri, tests)
+        return readings, [k for k, v in readings.items() if not v["通过"]]
+
     choices = []
     if "--试参" in flags:
         i = flags.index("--试参")
@@ -193,15 +243,15 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
     attempts = []
     started = perf_counter()
     for overrides in [{}, *choices]:
-        raw, meta, _ = generate(
-            code, {**params, **overrides}, density, tolerance, force and not attempts
-        )
+        candidate = {**params, **overrides}
+        if head:
+            check_blank(candidate)
+        raw, meta, _ = generate(code, candidate, density, tolerance, force and not attempts)
         if previous:
             replay(raw, previous)
         check(len(raw["部件"]) == 1, "形检请用单件函数面")
         spec, mesh, report = next(samples(raw))
-        readings = diagnose(mesh["v"], mesh["f"], tests)
-        failures = [k for k, v in readings.items() if not v["通过"]]
+        readings, failures = inspect(mesh["v"], mesh["f"], spec["形体"])
         row = dict(
             改动=overrides,
             未过=failures,
@@ -209,25 +259,35 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
             求值秒=meta["求值秒"],
             编译或查验秒=meta["编译或查验秒"],
         )
-        if verbose:
-            row.update(截线=readings)
-        elif failures:
-            row.update(超差或缺测=failed_readings(readings))
-        row.update(advisory(readings))
+        if blank:
+            if verbose or failures:
+                row.update(head_blank=readings)
+        else:
+            if verbose:
+                row.update(截线=readings)
+            elif failures:
+                row.update(超差或缺测=failed_readings(readings))
+            row.update(advisory(readings))
         if report["提示"]:
             row["提示"] = report["提示"]
         attempts.append(row)
         if not failures and not report["提示"]:
             break
-    result = dict(试算=attempts, 组数=len(tests), 离线秒=round(perf_counter() - started, 3), 启动次数=0)
+    result = dict(试算=attempts, 离线秒=round(perf_counter() - started, 3), 启动次数=0)
+    if blank:
+        result.update(head_blank=readings, 范围="离线三角面")
+    else:
+        result.update(组数=len(tests))
     if failures or report["提示"]:
         return dict(**result, 保留原稿="给定参数都未通过，检查未过项、保护区和密度"), 2
     if flags:
         p, tri, actual = evaluate(raw, quiet)
         detail = actual["部件"][spec["名称"]]
-        actual_result = diagnose(p, tri, tests)
-        result.update(advisory(actual_result))
-        failed = [k for k, v in actual_result.items() if not v["通过"]]
+        actual_result, failed = inspect(p, tri, spec["形体"])
+        if blank:
+            result.update(head_blank=actual_result, 范围="实际求值三角面")
+        else:
+            result.update(advisory(actual_result))
         result.update(
             回装未过=failed,
             进程=actual["进程"],
@@ -237,7 +297,7 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
             自交对=detail["自交对"],
             回装提示=actual["提示"],
         )
-        if failed or actual["提示"]:
+        if failed or actual["提示"] or detail["自交对"]:
             return dict(**result, 保留原稿="离线通过，回装复检未过"), 2
     result.update(函数生成=dict(配方文件=str(publish(raw)), 参数=meta["参数"], 倍率=density))
     return result, 0
@@ -249,7 +309,11 @@ def command(args, source, force, verbose, quiet):
     check(
         len(args) > 1 and not args[1].startswith("--"), "函数 part.cpp 或 函数 -。用 帮助 函数 查看参数"
     )
+    head = args[1] == "head"
     flags = args[2:]
+    if head and "--列" in flags:
+        check(flags == ["--列"] and not force, "generate head --list 单独使用，不生成模型")
+        return head_catalog(), 0
 
     def take(key, default, parse):
         if key not in flags:
@@ -266,11 +330,27 @@ def command(args, source, force, verbose, quiet):
     density = take("--倍率", None, int)
     tolerance = take("--误差", None, float)
     check(args[1] != "-" or "-" not in flags, "源码已从管道读取，请把其余输入改为文件或 JSON")
-    code = load_source(args[1])
+    preset = take("--预制", None, str) if head else None
+    check(not (prior is not None and preset is not None), "generate head 的 --preset 与 --reuse 不能同时使用")
+    code = load_source(SAMPLES / "head.cpp" if head else args[1])
     options = [1, 0.0]
-    if prior:
+    if prior is not None:
+        check(prior.strip(), "--reuse 需要同源配方路径或雕刻码")
         previous, parts, options = resume(prior, code)
+        if head:
+            check_blank(previous)
         params = {**previous, **params}
+    elif head:
+        # With an explicit cranium basis preserve its own neutral dimensions.
+        defaults = {"粗模": 1, "肖像": 1}
+        if preset is not None or params.get("head_basis", 0) != 1:
+            presets = head_presets()
+            preset = "oval" if preset is None else preset
+            check(preset in presets, "未知 --preset " + preset + "，可选 " + "、".join(presets))
+            defaults = presets[preset]
+        params = {**defaults, **params}
+    if head:
+        check_blank(params)
     if "--形检" in flags:
         tests = take("--形检", None, str)
         return screen_parameters(
@@ -283,12 +363,16 @@ def command(args, source, force, verbose, quiet):
             force,
             verbose,
             quiet,
+            head=head,
         )
     goal = None
     if "--定尺寸" in flags:
         start = flags.index("--定尺寸")
         check(flags.count("--定尺寸") == 1 and start + 3 < len(flags), "--定尺寸 参数名 X/Y/Z 目标mm")
         goal = flags[start + 1 : start + 4]
+        if head:
+            goal[0] = json.FIELDS.get(goal[0], goal[0])
+            check(goal[0] not in ("粗模", "肖像", "试验", "head_basis"), "--size 需要连续形体参数")
         del flags[start : start + 4]
 
     meta = {}
@@ -308,6 +392,8 @@ def command(args, source, force, verbose, quiet):
 
         raw, info, names = fit(candidate, name, goal, verbose) if goal else candidate({})
         meta.update(info)
+        if preset is not None:
+            meta["head_preset"] = preset
         if verbose:
             meta.update(参数列="当前 默认 下限 上限", 参数表=names)
         else:

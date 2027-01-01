@@ -31,6 +31,24 @@ GENERATORS = {
 }
 
 
+HEAD_CHECK = "inspect FILE head-blank [--validate] 在添加五官前测裸坯曲面。FILE 取自 function_generation.recipe_file。"
+
+
+def head_help():
+    return dict(
+        usage=["generate head --list", "generate head [--preset NAME] [--params JSON或文件] [--multiplier 2] [--verbose]",
+               "generate head --preset chibi --inspect head-blank --validate",
+               "generate head --reuse FILE或D_ID --multiplier 2"],
+        example_argv=["generate", "head", "--preset", "round", "--params", '{"chin_width_offset":1}'],
+        head_presets="oval 椭圆（默认）、round 圆脸、long 长脸、square 方脸、heart 心形、chibi Q 版。",
+        head_params="--list 查预设和参数名。--params 覆盖预设，--verbose 查实际值与范围。head_basis 为 0 肖像或 1 颅面。"
+                    "直接指定 1 且省略 --preset 时用颅面默认值。--reuse 沿用同源头坯，不与 --preset 混用。",
+        blank_check=HEAD_CHECK,
+        next_argv=["inspect", "FILE", "head-blank", "--validate"],
+        下一步="通过后用 sculpt FILE head --inspect head 加五官并复核。",
+    )
+
+
 def native_example(name, details=False, source=False):
     from pathlib import Path
 
@@ -43,13 +61,16 @@ def native_example(name, details=False, source=False):
         管道="./cli 示例 " + name + " --源码 | ./cli 函数 -",
     )
     if name=="可调颅面":
-        data.update(命令="./cli 函数 samples/cranium.cpp --倍率 2 --回装",参数="面宽支撑、颅弧、颏弧、颧颊、颏宽、下颊收束等可独立调节")
+        data.update(
+            命令="""./cli 函数 head --参数 '{"head_basis":1}' --倍率 2 --回装""",
+            参数="兼容 samples/cranium.cpp。用 generate head --list 查统一参数",
+        )
     if name=="局部折痕":
         data.update(命令="./cli 函数 samples/crease.cpp | ./cli 试修 - --唯一 --保持体量 --保持轮廓")
     if name == "有机头坯":
         options = " --参数 samples/head-base.json --倍率 2 | ./cli 雕刻 - 头面 --形检 头面"
         data.update(
-            命令="./cli 函数 " + str(path) + options,
+            命令="./cli 函数 head --预制 oval --倍率 2 | ./cli 雕刻 - 头面 --形检 头面",
             管道="./cli 示例 有机头坯 --源码 | ./cli 函数 -" + options,
             续雕="雕刻 D码 --推 鼻尖 .4 --护片 鼻翼 3 --护片 鼻梁 3 --回装",
             自测="头坯自测 --雕刻，头坯复验 --雕刻 [--样件] [--出图]",
@@ -57,7 +78,10 @@ def native_example(name, details=False, source=False):
     if details:
         data.update(
             输入="函数 file.cpp/- [--参数 JSON或文件] [--倍率 N] [--误差 mm] [--沿用 同源配方文件] [--定尺寸 参数名 X/Y/Z mm] [--重算]",
-            head_params="head.cpp 粗模用 model_blockout=1, portrait=1，后接 sculpt head。cheek_volume / nose_tip 需 model_blockout=0，smile / model_auricle 还需 portrait>0。cranium.cpp 使用独立参数，当前可用键见 --verbose。",
+            head_blank="generate head --list 查脸型和参数。generate head --preset round --verbose 生成参数化头坯。详见 help generate head。",
+            blank_check=HEAD_CHECK,
+            head_params="head.cpp 粗模用 model_blockout=1, portrait=1。head_basis=0 肖像，1 颅面。cranium.cpp 默认颅面。"
+                        "cheek_volume / nose_tip 需显式 head.cpp 且 model_blockout=0，smile / model_auricle 还需 portrait>0。",
             函数="void build(Model& m)。m.patch 开片，tube 周向闭合，torus 双向闭合，polar 双极闭合，mesh 显式三角和四边面。坐标 mm。",
             输出="默认不启动 Blender。--配方 输出纯数据。--明细 展开参数范围与接缝。--回装 查求值面与穿插。--样件 写独立 blend 并回读。",
             材料点="函数面用 U V，取值 0 到 1。直建用点号和 0。支持放样的 --取点、--加笔、--连续、--曲率、--总览、--合件。",
@@ -119,6 +143,7 @@ def region_help(key):
         )
     return dict(
         输入="形检 D码/独立配方/函数结果/- profiles.json [--对照 原稿] [--查 名称] [--回装] [--明细]",
+        blank_check=HEAD_CHECK,
         侧颌="形检 D码 侧颌 --回装。肖像头坯下颊到耳前的接续、切向和曲率跳变。--查 下颊跳变 或 --查 负X下颊跳变。--明细 含单线峰值",
         脸缘="形检 D码 脸缘。按肖像参照分开量脸缘、颏尖和可见耳垂，另报正面颏底宽度和转角。约定姿态，只供比较。",
         inspection_style="inspect D_ID head --style stylized --validate 复核风格化鼻和颏唇，其余检查不变。",

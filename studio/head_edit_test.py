@@ -28,8 +28,11 @@ class Syntax(unittest.TestCase):
                 generate(src, {"粗模": 1, json.FIELDS[key]: 1})
         with self.assertRaisesRegex(ValueError, "smile.*portrait"):
             generate(src, {"微笑": 1})
-        with self.assertRaisesRegex(ValueError, "lower_cheek_taper.*可用参数.*lower_cheek_widening"):
-            generate(src, {"粗模": 1, "下颊收束": 1})
+        with self.assertRaisesRegex(ValueError, "cheek_typo.*可用参数.*lower_cheek_widening"):
+            generate(src, {"粗模": 1, "cheek_typo": 1})
+        _, details, _ = generate(src, {"粗模": 1, "下颊收束": 1, "下颊增宽": 8})
+        self.assertEqual(details["参数"]["下颊收束"], 1)
+        self.assertEqual(details["参数"]["下颊增宽"], 8)
         def mesh(smile):
             raw = generate(src, {"肖像": 1, "微笑": smile})[0]
             return build(component(raw)["形体"])[0]["v"]

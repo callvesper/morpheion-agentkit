@@ -299,12 +299,14 @@ Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://githu
 
 ### 头面连续精修
 
-`generate samples/head.cpp --params samples/head-base.json --multiplier 2` 生成可编辑粗模。粗模要求 `model_blockout=1, portrait=1` 才能接耳，五官后画。该模式不读 `smile`、`model_auricle`、`cheek_volume`、`nose_tip`。单独使用函数浮雕设 `model_blockout=0`，其中微笑和耳廓还要求 `portrait>0`。不要把 `cranium.cpp` 的 `lower_cheek_taper` 当作 `head.cpp` 的 `lower_cheek_widening`。用 `generate … --verbose` 看当前有效键、默认值和边界。
+[参数化头坯](head_blank.md) 共用 `generate head` 入口。用 `generate head --list` 查六种预设和 27 项形体控制，`generate head --preset heart --inspect head-blank --validate` 可在添加五官前复验曲面。用 `--params` 覆盖预设，`--verbose` 看实际值、默认值和边界。两种基底都支持 `lower_cheek_taper` 和 `lower_cheek_widening`。
+
+直接传 `samples/head.cpp` 仍支持旧的 `samples/head-base.json`，`samples/cranium.cpp` 默认选颅面基底。兼容入口默认 `contour_blend=0`，新预设启用轮廓过渡。可编辑粗模使用 `model_blockout=1, portrait=1`，五官后画。该模式不读 `smile`、`model_auricle`、`cheek_volume`、`nose_tip`。单独使用函数浮雕设 `model_blockout=0`，其中微笑和耳廓还要求 `portrait>0`。
 
 下列命令在 studio 目录使用。每步取成功回执中的 `sculpt_id` 替换下一行的 D 码占位符。两个底坯都可用，先检查初始形体，再加局部笔刷。
 
 ```bash
-./cli generate samples/head.cpp --params samples/head-base.json --multiplier 2 | ./cli sculpt - head --inspect head
+./cli generate head --preset oval --multiplier 2 | ./cli sculpt - head --inspect head
 ./cli sculpt D_BASE --lower-face-height -6 --chin-length -1 --chin-width 3 --chin-roundness 1 --jaw-width 2 --nose-height -1 --mouth-height .5 --inspect head --validate
 ./cli sculpt D_SHAPED --smooth cheek+x 5 .1 --inspect head
 ./cli sculpt D_BRUSH --mouth-corner .6 --inspect head --validate

@@ -118,7 +118,7 @@ def inspect(p, tri, reference, ears, verbose=False):
 
 def chin_transition(p, tri, shape):
     """Measure depth reversals and 12 mm chord sag on the exposed chin, below the lower lip."""
-    from morpheion_core.head_profile import shifts
+    from head_controls import inspection_offsets
     from morpheion_core.projection import rays
 
     layers = shape.get("修形", [])
@@ -126,7 +126,7 @@ def chin_transition(p, tri, shape):
     pen = next((row for row in reversed(layers) if "雕刻" in row), None)
     if not pen or "立耳" not in shape:
         return {}
-    offset = shifts(pen.get("head_proportions", {}))
+    offset = inspection_offsets(shape, pen.get("head_proportions", {}))
     z = np.arange(66 + offset["下巴"], 90 + offset["下唇"], .5)
     x = np.arange(-20, 21, 4)
     if len(z) < 25:

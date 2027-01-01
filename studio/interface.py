@@ -140,12 +140,18 @@ def help_topic(words, verbose):
     if key in ("version", "版本"):
         from runtime_paths import VERSION
         return dict(topic="version", toolkit_version=VERSION, usage=["--version", "help status"])
+    if key == "inspect head-blank":
+        from recipes import HEAD_CHECK
+        return dict(topic=key, usage=HEAD_CHECK, example_argv=["inspect", "FILE", "head-blank", "--validate"])
     if key not in MODES:
         return None
     from intent_plan import capability
     row = capability(key)
     op = key.split()[0]
     row["parent_help"] = "help " + op
+    if key == "generate head":
+        from recipes import head_help
+        row.update(head_help())
     if key == "inspect --delivery":
         from delivery_check import USAGE
         row["usage"] = USAGE

@@ -36,6 +36,21 @@ MAX_SOURCE = 256 * 1024
 MAX_STREAM = 12 * 1024 * 1024
 
 
+def bundled_source(code):
+    """Resolve the fixed cranial adapter before hashing, including raw SDK calls.
+
+    No user include path is resolved. Only the built-in portrait source is
+    provided to the isolated compiler and its contents enter the replay key.
+    """
+    marker = b'#include "head.cpp"'
+    if code.rstrip().rsplit(b"\n", 1)[-1] == marker:
+        source = HERE / "samples" / "head.cpp"
+        check(source.is_file() and not source.is_symlink(), "缺少内置头坯源码")
+        code = code.rstrip().removesuffix(marker) + source.read_bytes()
+        check(len(code) <= MAX_SOURCE, "展开后的头坯源码超过 256 KiB")
+    return code
+
+
 def load_source(arg):
     if arg == "-":
         code = sys.stdin.read(MAX_SOURCE + 1).encode()
@@ -48,7 +63,7 @@ def load_source(arg):
         with path.open("rb") as f:
             code = f.read(MAX_SOURCE + 1)
     check(0 < len(code) <= MAX_SOURCE and b"\0" not in code, "需要 1–256 KiB 以内的非空 UTF-8 源码")
-    return code.decode("utf-8-sig").encode()
+    return bundled_source(code.decode("utf-8-sig").encode())
 
 
 def required(name):
@@ -320,6 +335,7 @@ def generate(code, params, density=1, tolerance=0.0, rebuild=False):
             "参数名无效",
         )
         argv.extend([name, str(float(number(v, -1e9, 1e9, "参数 " + name)))])
+    code = bundled_source(code)
     root = local_cache()
     with (root / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)

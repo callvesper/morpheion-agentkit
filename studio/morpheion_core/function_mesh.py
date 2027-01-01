@@ -263,6 +263,9 @@ def load(spec):
         volume = np.einsum("ij,ij->", a, np.cross(b, c)) / 6
         check(volume > 1e-9, "封闭件体积非正，请反转一个方向或核对自交")
     mesh.update(函数网格=info, 四边形=quads)
+    params = meta["参数"]
+    if params.get("粗模") == params.get("肖像") == 1 and "head_basis" in params:
+        mesh["head_parameters"] = params
     out = dict(
         **mesh["topo"],
         函数网格=info,

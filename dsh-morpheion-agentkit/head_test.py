@@ -26,6 +26,21 @@ class HeadRoundTrip(unittest.TestCase):
         self.assertEqual(output["exit_code"], 0, output)
         return output
 
+    def test_parametric_blank(self):
+        catalog = self.execute("generate", "head", "--list")["model_results"]
+        self.assertIn("chibi", catalog["head_presets"])
+        generated = self.execute("generate", "head", "--preset", "heart", "--multiplier", "2",
+                                 "--inspect", "head-blank", "--validate", output="tested.json")
+        report = generated["model_results"]["head_blank"]
+        self.assertEqual(report["failed"], [])
+        self.assertEqual(report["line_count"], 48)
+        self.assertEqual(report["missing_lines"], 0)
+        checked = self.execute("inspect", "tested.json", "head-blank")["model_results"]
+        self.assertEqual(checked["model_failed"], [])
+        sculpted = self.execute("sculpt", "tested.json", "head", "--inspect", "head", "--validate")
+        self.assertEqual(sculpted["model_results"]["inspection_count"], 31)
+        self.assertEqual(sculpted["model_results"]["model_failed"], [])
+
     def test_workflow(self):
         samples = bundle / "runtime/studio/samples"
         generated = self.execute("generate", str(samples / "head.cpp"), "--params", str(samples / "head-base.json"),

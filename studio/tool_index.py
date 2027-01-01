@@ -109,7 +109,8 @@ TOOLS = {
         "曲面折痕扫描（兼容名）", "recipe.json --validate", "同 surface-scan，报告诊断用 report-diagnose", "曲面", "异常点"
     ),
     "report-diagnose": Tool("读取测量报告并诊断", "--report report.json", "检查缺测、阻塞和后续检查项目", words="报告复诊 量测诊断"),
-    "inspect": Tool("按截线模板形检", "recipe.json profiles.json --validate", "对照原稿，分开缺测与超限"),
+    "inspect": Tool("按截线模板形检", "recipe.json profiles.json --validate", "对照原稿，分开缺测与超限",
+                    words="head-blank 裸坯 头坯形检"),
     "station": Tool(
         "固定点多尺度测站",
         "recipe.json --area area.json",
@@ -256,6 +257,12 @@ TOOLS = {
 
 # Specialized inputs that cannot be substituted for the default template.
 MODES = {
+    "generate head": Tool(
+        "参数化头坯生成与脸型预设", "--preset oval", "用 --list 查参数，先测 inspect FILE head-blank，再接 sculpt FILE head",
+        "起稿", "头模 底坯 颅面 头型 头部 三庭 颏弧 颅顶 圆脸 方脸 长脸 心形脸 Q版 "
+               "head.cpp cranium.cpp cranium head_basis parametric presets oval round long square heart chibi "
+               "face_height_scale face_width_scale midface_height lower_face_height forehead_height lower_cheek_taper"
+    ),
     "views --quick": Tool("工程 CPU 多角度快览", "model.blend --output output-dir", "查看轮廓与遮挡，材质和透明另验", words="快渲 无显卡"),
     "loft --quick": Tool("放样 CPU 多角度快览", "recipe.json --output output-dir", "核对形体，正式光影用 --render", words="快渲 无显卡"),
     "inspect --delivery": Tool(
@@ -357,6 +364,10 @@ def card(key):
     op = key.split()[0]
     spec = spec_for(key)
     result = dict(用途=spec.use, 输入模板=template(key), 实件复查=spec.review, 相关侧栏=location(spec.page))
+    if key == "generate head":
+        result.update(example_argv=["generate", "head", "--list"], help_argv=["help", "generate", "head"])
+    if key == "inspect":
+        result["blank_argv"] = ["inspect", "FILE", "head-blank", "--validate"]
     if key == "loft":
         result["zebra_render"] = "loft D_ID --render --zebra"
     if key == "inspect --delivery":
@@ -403,7 +414,11 @@ def _keyword_hits(keys, terms):
                 hits.append(1)
         if hits:
             # Preserve the scan shortcut for shared keywords like zebra and 光顺.
-            scores[key] = (len(hits), sum(hits), key == "surface-scan" and max(hits) >= 3)
+            # Head blanks take precedence over editing when the query only names the blank.
+            shortcut = key == "surface-scan" and max(hits) >= 3 or (
+                key == "generate head" and any(t in {"头坯", "脸型", "底坯", "head"} for t in terms)
+            )
+            scores[key] = (len(hits), sum(hits), shortcut)
     return sorted(scores, key=scores.get, reverse=True), scores
 
 
@@ -442,8 +457,8 @@ def lookup(words, verbose=False):
                 featured["search_ranking"] = keys
                 if keys and (len(keys) == 1 or scores[keys[0]] > scores[keys[1]]):
                     featured["首选工具"] = keys[0]
-        if keys and keys[0] == "surface-scan":
-            featured.update(首选工具="surface-scan", example_argv=card("surface-scan")["example_argv"])
+        if keys and keys[0] in ("surface-scan", "generate head"):
+            featured.update(首选工具=keys[0], example_argv=card(keys[0])["example_argv"])
     if term in ("diagnose", "surface-scan", "report-diagnose", "诊断"):
         featured.update(geometry_command="surface-scan", report_command="report-diagnose",
                         bridge_hint="DSH diagnose 只读测量报告。网格用 execute 的 argv 调 surface-scan。")

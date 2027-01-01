@@ -187,7 +187,7 @@ def window(p, q, tri, pen, ops, initial, radius, verbose, mesh):
 
 
 def command(args, verbose, quiet):
-    from head_controls import LIMITS, PROPORTIONS, change_features, change_proportions, transfer
+    from head_controls import LIMITS, PROPORTIONS, change_features, change_proportions, place_head, transfer
     from jaw_check import advisory
     from shape_check import diagnose, failures, gauges, head_gauges, style_report
     from station import read_recipe
@@ -304,6 +304,8 @@ def command(args, verbose, quiet):
     original = raw
     if new is not None:
         check(type(new) is dict and "雕刻" in new, "需给命名雕刻层配方")
+        if head:
+            place_head(component(raw)["形体"], new)
         raw = change(raw, None, [("加笔", new)])
         if head:
             # Fitted to the exposed lobule in the portrait. Other head

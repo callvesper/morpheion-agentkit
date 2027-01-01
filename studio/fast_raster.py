@@ -47,7 +47,13 @@ def _shade(buffer, ids, colors, gray, scale):
     depth = buffer[:, :, 0]
     hit = np.isfinite(depth)
     x, y, z = buffer[hit, 1:].T
-    key = np.clip(-.56*x + .59*y + .58*z, 0, 1)
+    key = -.56*x + .59*y + .58*z
+    if gray:
+        # Average the diffuse terminator over a finite light source. The
+        # hard max(0, dot) kink otherwise looks like a crease on round jaws.
+        radius = .18
+        key = np.where(np.abs(key) < radius, (key + radius)**2 / (4*radius), key)
+    key = np.clip(key, 0, 1)
     reflection = np.clip(-.315*x + .332*y + .89*z, 0, 1) ** 28
     light = .24 + .1*y + .1*z + .69*key
     glint = .105*reflection + .08*(1-z)**3

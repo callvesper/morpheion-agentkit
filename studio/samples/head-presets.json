@@ -1,0 +1,37 @@
+{
+  "oval": {
+    "model_blockout": 1, "portrait": 1, "contour_blend": 1, "asymmetry": 0.55,
+    "lower_cheek_widening": 7.8, "cheekbone_widening": 1.8
+  },
+  "round": {
+    "model_blockout": 1, "portrait": 1, "contour_blend": 1, "asymmetry": 0,
+    "lower_cheek_widening": 10, "cheekbone_widening": 2,
+    "face_width_scale": 1.045, "lower_face_height": -3,
+    "chin_width_offset": 1, "forehead_height": 2, "skull_width": 3
+  },
+  "long": {
+    "model_blockout": 1, "portrait": 1, "contour_blend": 1, "asymmetry": 0,
+    "lower_cheek_widening": 7.8, "cheekbone_widening": 1.8,
+    "face_height_scale": 1.035, "face_width_scale": 0.975,
+    "midface_height": 3, "forehead_height": 3, "head_depth": 3
+  },
+  "square": {
+    "model_blockout": 1, "portrait": 1, "contour_blend": 1, "asymmetry": 0,
+    "lower_cheek_widening": 11, "cheekbone_widening": 2,
+    "jaw_width_factor": 1.065, "jaw_offset": 1.25, "chin_width_offset": 1.7,
+    "face_width_scale": 1.015, "neck_width_offset": 1.5
+  },
+  "heart": {
+    "model_blockout": 1, "portrait": 1, "contour_blend": 1, "asymmetry": 0,
+    "lower_cheek_widening": 6.8, "cheekbone_widening": 5,
+    "jaw_width_factor": 0.99, "chin_width_offset": -0.25,
+    "skull_width": 4, "forehead_height": 3
+  },
+  "chibi": {
+    "model_blockout": 1, "portrait": 1, "contour_blend": 1, "asymmetry": 0,
+    "lower_cheek_widening": 9.5, "cheekbone_widening": 3.5,
+    "face_width_scale": 1.055, "midface_height": -3, "lower_face_height": -4,
+    "chin_width_offset": 1, "skull_width": 6, "forehead_height": 6,
+    "head_depth": 4, "neck_width_offset": -2
+  }
+}
