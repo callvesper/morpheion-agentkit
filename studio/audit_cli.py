@@ -197,6 +197,8 @@ def _union_ms(spans):
 def _host(stream, bottlenecks):
     calls, results, spans = {}, {}, []
     stats, usage = Counter(), Counter()
+    images = Counter()
+    after_offload = False
     start = end = None
     valid = False
     for row in _lines(stream, stats, json.loads):
@@ -205,12 +207,32 @@ def _host(stream, bottlenecks):
             check(not valid and row.get("version") == 4, "Expected one DSH v4 session")
             valid = True
             continue
-        if kind not in ("turn/start", "turn/end", "step/start", "assistant/message", "tool/call", "tool/result"):
+        if kind not in ("turn/start", "turn/end", "step/start", "assistant/message", "tool/call", "tool/result",
+                        "image/offload", "assistant/attempt"):
             continue
         if type(data) is not dict or not _count(when):
             stats["malformed"] += 1
             continue
-        if kind == "turn/start":
+        if kind == "image/offload":
+            targets = data.get("targets")
+            if isinstance(targets, list):
+                images["events"] += 1
+                images["offloaded"] += sum(len(t["imageIndexes"]) for t in targets
+                                            if isinstance(t,dict) and isinstance(t.get("imageIndexes"),list))
+                after_offload = True
+        elif kind == "assistant/attempt":
+            # Inspect only typed failure codes, never record free-form messages or model text.
+            chunks = data.get("stream")
+            if isinstance(chunks,list):
+                for section in chunks:
+                    block = section.get("chunk") if isinstance(section,dict) else None
+                    reason = block.get("reason") if isinstance(block,dict) else None
+                    failure = reason.get("failure") if isinstance(reason,dict) else None
+                    if isinstance(failure,dict) and failure.get("code") == "IMAGE_OFFLOAD_REQUIRED":
+                        images["budget_failures"] += 1
+                        break
+        elif kind == "turn/start":
+            after_offload = False
             start = min(start, when) if start is not None else when
         elif kind == "turn/end":
             end = max(end, when) if end is not None else when
@@ -223,6 +245,9 @@ def _host(stream, bottlenecks):
                 for field in ("inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens", "totalTokens"):
                     if _count(counts.get(field)):
                         usage[field] += counts[field]
+                if after_offload and _count(counts.get("inputTokens")):
+                    images["next_input_tokens"] += counts["inputTokens"]
+            after_offload = False
         else:
             is_call = kind == "tool/call"
             source = data if is_call else data.get("message")
@@ -270,6 +295,8 @@ def _host(stream, bottlenecks):
                elapsed_ms=(end-start if start is not None and end is not None and end >= start else None),
                unfinished=len(calls.keys()-results.keys()), missing_starts=len(results.keys()-calls.keys()),
                usage=dict(usage))
+    if images:
+        out["image_context"] = dict(images)
     return out
 
 

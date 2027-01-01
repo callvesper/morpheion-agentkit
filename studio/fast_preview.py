@@ -41,11 +41,53 @@ def destination(raw=None):
 
 
 def receipt(dest, info, report_sha):
-    return dict(renderer=info["renderer"], preview_only=True, output_dir=str(dest),
+    result = dict(renderer=info["renderer"], preview_only=True, output_dir=str(dest),
                 images=[str(dest / f["file"]) for f in info["frames"]],
                 preview_report=str(dest / "result.json"), preview_report_sha256=report_sha,
                 clipped=info["clipped"],
                 preview_seconds=info["preview_seconds"], limitations=info["limitations"], 验收=0)
+    if "sheet" in info:
+        result.update(preview_sheet=str(dest / info["sheet"]["file"]),
+                      sheet_columns=info["sheet"]["columns"],
+                      sheet_usage="按 images 顺序逐行排列。先看总览，再按需查看原图。逐张复核仍用原图。")
+    return result
+
+
+def overview_sheet(sets, folder):
+    """Tile the existing raster buffers. Keep paired directions together and never re-render."""
+    from quickview import png
+
+    count = len(sets[0])
+    h, w, _ = sets[0][0].shape
+    gap = 4
+    def extent(cols):
+        rows = (count + cols - 1) // cols
+        return (max(cols * w * len(sets), rows * h), cols * rows, cols)
+    _, _, cols = min(extent(i) for i in range(1, count + 1))
+    rows = (count + cols - 1) // cols
+    factor = 1
+    while True:
+        tw, th = (w + factor - 1) // factor, (h + factor - 1) // factor
+        width = cols * len(sets) * tw + (cols - 1) * gap
+        height = rows * th + (rows - 1) * gap
+        if max(width, height) <= 1536 and width * height <= 1536 * 1024:
+            break
+        factor += 1
+    canvas = np.full((height, width, 3), 24, dtype=np.uint8)
+    for i in range(count):
+        y = (i // cols) * (th + gap)
+        x = (i % cols) * (tw * len(sets) + gap)
+        for frames in sets:
+            tile = frames[i]
+            if factor > 1:
+                tile = np.pad(tile, ((0, th*factor-h), (0, tw*factor-w), (0,0)), mode="edge")
+                tile = tile.reshape(th, factor, tw, factor, 3).mean((1,3), dtype=np.float32).round()
+            canvas[y:y+th, x:x+tw] = tile
+            x += tw
+    path = folder / "overview.png"
+    png(path, canvas)
+    return dict(file=path.name, sha256=sha(path), columns=cols, rows=rows, size=[width,height],
+                order="row_major", downsample=factor, preview_only=True, pixel_provenance="FITTED")
 
 
 def publish(current, prior, opts, dest=None):
@@ -78,6 +120,8 @@ def publish(current, prior, opts, dest=None):
             png(path, pixels)
             report["frames"].append(dict(file=path.name, sha256=sha(path), angles=angle,
                                          measurements=[stats[idx] for stats in observations]))
+        if len(report["frames"]) > 1:
+            report["sheet"] = overview_sheet(sets, folder)
         report["preview_seconds"] = round(perf_counter() - start, 4)
         raw = (json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode("utf-8")
         (folder / "result.json").write_bytes(raw)
@@ -99,6 +143,11 @@ def export_preview(result, dest):
             check(row["file"] == file.name and file.is_file() and not file.is_symlink()
                   and sha(file) == row["sha256"], "预览文件有变动")
             shutil.copyfile(file, folder / file.name)
+        if "sheet" in info:
+            sheet = path / "overview.png"
+            check(info["sheet"]["file"] == sheet.name and sheet.is_file() and not sheet.is_symlink()
+                  and sha(sheet) == info["sheet"]["sha256"], "快览总览图有变动")
+            shutil.copyfile(sheet, folder / sheet.name)
         (folder / sidecar.name).write_bytes(raw)
     result.update(receipt(dest, info, result["preview_report_sha256"]))
 

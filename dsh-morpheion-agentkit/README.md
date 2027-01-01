@@ -10,8 +10,8 @@
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.1.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.1.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.2.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.2.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。
@@ -42,7 +42,7 @@ realpath dsh-morpheion-agentkit-0.0.1.tgz
 | 工具 | 用法 |
 |---|---|
 | `morpheion_agentkit_plan` | 给 `query` 或结构化 `checks`，可给 `task`、`baseline`。多个症状用逗号分开。重复同一句时按入口和子句去重，换说法会追加。仅讨论用 `preview: true` |
-| `morpheion_agentkit_search` | 留空取索引，`query` 查关键词或专项。单个命令可加 `help: true`，大配方加 `verbose: true` |
+| `morpheion_agentkit_search` | 留空取索引，`query` 查关键词。命令、已登记专项、`blender` 和 `version` 可加 `help: true`，例如 `{"query":"inspect --delivery","help":true}` |
 | `morpheion_agentkit_execute` | `argv` 逐项给座舱命令和参数，路径相对于会话当前目录。可用 `stdin` 配合 `-`，`output` 保存原始标准输出到新文件。关联复测带 `item` 或结构化清单的 `items`，命名任务同时给 `task` |
 | `morpheion_agentkit_diagnose` | `reports` 给工作区内的一份或多份报告文件，或 `measurements` 给通用量测 JSON 字符串。选样用 `sample` |
 | `morpheion_agentkit_review` | 给 `item`、`note`、`state`。状态可选待查、已复测、未通过、未覆盖、不适用。已复测还需关联执行成功和 `evidence` 文件列表。记录仍需人工判断是否足够 |
@@ -56,7 +56,15 @@ realpath dsh-morpheion-agentkit-0.0.1.tgz
 
 ### 组合工程与两稿对照
 
-已有验收规格时给 `morpheion_agentkit_plan` 传 `{"task":"assembly","from_spec":"checks.json"}`。用返回的编号一次关联冷开检查。漏传编号时可给 `morpheion_agentkit_execute` 传同一 `task`、`items` 和 `reuse_report`，填写原 `full_result`，无需重复求值。按对象和限值建项用 `checks[].target`，零件间距用 `assembly_relation`。同机位两稿观察用 `visual_comparison`，复核时同时引用回执与全部对照图片。
+给 `morpheion_agentkit_plan` 传 `{"task":"assembly","from_spec":"checks.json"}` 登记完整规格，超过 32 项自动分批。执行时传 `{"task":"assembly","bind_spec":true,"argv":["inspect","--delivery","model.blend","--spec","checks.json"]}`。有已登记的成功回执时，用 `reuse_report` 替换 `argv`，填写原 `full_result`。核对 `binding_summary.eligible_count` 和 `incomplete_count`。保留原文件路径与摘要，无需拆分规格。只选部分项目时用 `items` 替代 `bind_spec`。
+
+按对象和限值建项用 `checks[].target`，零件间距用 `assembly_relation`。同机位两稿观察用 `visual_comparison`，复核时同时引用回执与全部对照图片。
+
+### 图片上下文
+
+多机位快览先读 `preview_sheet`，需要细节时打开原图。逐张复核仍应查看并引用全部 `review_images`。每阶段记录图名、观察与未解决项，旧图在上下文里变成占位后，可按原路径重新读取。实际附件保留。状态工具的 `image_context` 显示当前图片次数、按附件估算的 Base64 字节和预设预算。
+
+仅此预设启用 `imageBudget`。默认超过 50 张或估计超过 20 MiB 时，下一步请求前尝试一次降至超限维度预算的 60%。只选择本会话已经过助手回合的旧 `read_image` 结果，跳过用户图片、继承记录、最新一批读图和已移出项。使用宿主的 `image/offload` 投影，不删文件。缺少投影或保护后仍无法满足预算时交由宿主处理。不同路由实际重编码和限额可能不同。可在源码预设里调整 `maxImages`、`maxBytes` 或设 `imageBudget: false`，不改全局路由。离线验证用 `node --test dsh-morpheion-agentkit/image-budget.test.mjs`，依赖本机 DSH 的投影与预算模块，不启动 Web 或请求模型。
 
 ### 一次测量，分别复核
 

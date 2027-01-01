@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import sys
 
+VERSION = "morpheion-agentkit 0.0.1"
+
 
 def executable(name, *, follow=True):
     value = Path(name).expanduser()
@@ -69,7 +71,7 @@ def resolve():
 if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["--version"]:
-            print("morpheion-agentkit 0.0.1")
+            print(VERSION)
             sys.exit(0)
         binary, python = resolve()
         if sys.argv[1:] == ["--blender-path"]:

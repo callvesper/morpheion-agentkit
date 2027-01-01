@@ -66,6 +66,31 @@ class TaskEvidence(unittest.TestCase):
     def approve(self, task, item, *files, code=0):
         return self.call("review", task, code, item=item, state="已复测", note="核对数值", evidence=files)
 
+    def test_search_modes(self):
+        from tool_index import MODES
+        for name in MODES:
+            with self.subTest(mode=name):
+                data = self.call("search","lookup",query=name,help=True)
+                self.assertEqual(data["tool"],name)
+                self.assertTrue(data["command_template"].startswith(name+" "))
+        data = self.call("search","lookup",query="inspect   --delivery",help=True,verbose=True)
+        self.assertEqual(data["required_inputs"],["input.blend","spec.json"])
+        self.assertTrue(data["supports_next"])
+        self.assertIn("--list",data["usage"])
+        blender = self.call("search","lookup",query="blender",help=True)
+        for example in blender["search_examples"]:
+            result = self.call("search","lookup",**example)
+            self.assertTrue(result.get("count") or result.get("model_usage"))
+        self.assertEqual(blender["topic"],self.call("search","lookup",query="blender")["topic"])
+        self.assertIn("delivery",self.call("search","lookup",query="inspect",help=True))
+        self.assertIn("inspect --delivery",self.call("search","lookup",query="inspect --delivery")["model_tools"])
+        self.assertEqual(len(self.call("search","lookup",query="版本")["build_id"]),64)
+        for term in ("--index","inspect --delivery --list","views bad","stop; exit","inspect\n--delivery",
+                     "unknown-tool","inspect --delivery model.blend",""):
+            self.call("search","lookup",1,query=term,help=True)
+        self.call("search","lookup",1,query="inspect --delivery",help=True,capabilities=True)
+        self.assertFalse(self.call("status","lookup")["task_exists"])
+
     def test_plan_identity(self):
         intent = dict(checks=CHECKS, goal="复核成品", region="主体")
         self.assertEqual(len(self.call("plan", "plan", intent=intent, preview=True)["entries"]), 5)
@@ -180,6 +205,51 @@ class TaskEvidence(unittest.TestCase):
             for item in ("F2", "F3", "F5"):
                 self.approve(task, item, result["full_result"], code=int(item not in allowed))
 
+    def test_whole_spec_one_cold_read(self):
+        task = "whole"
+        names = [f"P{i:02d}" for i in range(10)]
+        parts = [dict(display_name=n, model_shape=dict(capped=True, segments=2, ring_points=16,
+                      cross_sections=[[z, 8, 8] for z in (i*8, i*8+5)])) for i, n in enumerate(names)]
+        checks = [dict(object="试样 · "+n, geometry=dict(boundary_edges=0),
+                       dimensions=dict(height=dict(target=5, tolerance=.1))) for n in names]
+        (self.work/"many.json").write_text(json.dumps(dict(model_parts=parts)))
+        spec = self.work/"assembly.json"
+        pairs = [dict(a=a["object"], b=b["object"], min_gap_mm=2, max_intersections=0)
+                 for i,a in enumerate(checks) for b in checks[i+1:]][:14]
+        spec.write_text(json.dumps(dict(unit="mm", objects=checks, relations=pairs, require_standalone=True)))
+        argv = ["inspect", "--delivery", "many.blend", "--spec", spec.name]
+        call = self.call
+        call("execute",task,argv=["export","many.json","many.blend"])
+        preview = call("plan",task,from_spec=spec.name,preview=True)
+        self.assertEqual(preview["check_count"],35)
+        planned = call("plan",task,from_spec=spec.name)
+        ids = planned["item_batches"]
+        self.assertEqual([len(x) for x in ids], [32,3])
+        self.assertEqual(sum(ids,[]),[f"F{n}" for n in range(1,36)])
+        self.assertEqual(call("plan",task,from_spec=spec.name)["item_batches"],ids)
+        # Identical bytes at a different path cannot select this plan.
+        shutil.copyfile(spec,self.work/"other.json")
+        other = argv[:-1]+["other.json"]
+        self.assertEqual(call("execute",task,1,bind_spec=True,argv=other)["error_code"],"SPEC_PLAN_REQUIRED")
+        call("execute",task,1,bind_spec=True,items=ids[0],argv=argv)
+        call("execute",task,1,bind_spec=True,argv=["status"])
+        call("execute",task,1,items=sum(ids,[]),argv=argv)
+        checked = call("execute",task,bind_spec=True,argv=argv,output="whole-proof.json")
+        self.assertEqual(checked["binding_summary"]["eligible_count"],35,checked)
+        self.assertTrue(checked["binding_summary"]["all_eligible"])
+        for batch in ids:
+            reply = call("execute",task,items=batch,reuse_report=checked["full_result"])
+            self.assertEqual(reply["binding_summary"]["linked_count"],len(batch))
+        self.approve(task,"F35",checked["full_result"])
+        linked = call("execute",task,bind_spec=True,reuse_report="whole-proof.json")
+        self.assertEqual(linked["binding_summary"], checked["binding_summary"])
+        self.assertEqual(linked["full_result"],checked["full_result"])
+        self.assertEqual(len(call("status",task)["recent_reports"]),1)
+        self.assertEqual(call("status",task,page=6)["item_name"][-1]["model_status"],"已复测")
+        spec.write_bytes(spec.read_bytes()+b" ")
+        call("execute",task,1,bind_spec=True,argv=argv)
+        call("execute",task,1,bind_spec=True,reuse_report=checked["full_result"])
+
     def test_pair_scope_and_reuse(self):
         task = "pair"
         call = self.call
@@ -217,7 +287,10 @@ class TaskEvidence(unittest.TestCase):
         self.approve(task,"F1",full)
         wrong = [dict(pair,target=dict(relation,b="other")),dict(pair,target=dict(relation,max_gap_mm=1.4))]
         extra = call("plan",task,checks=wrong)["current_items"]
-        missed = call("execute",task,items=[r["id"] for r in extra],reuse_report="receipt.json")["bindings"]
+        reply = call("execute",task,items=[r["id"] for r in extra],reuse_report="receipt.json")
+        self.assertFalse(reply["reused"])
+        self.assertEqual(reply["binding_summary"]["incomplete_count"], 2)
+        missed = reply["bindings"]
         self.assertEqual([row["eligible"] for row in missed],[False,False])
         self.assertTrue(all(not row["linked"] for row in missed))
         call("plan","other-task",checks=[pair])
@@ -272,6 +345,10 @@ class TaskEvidence(unittest.TestCase):
                 "--gray","--size","160","180","--output","paired"]
         shot = self.call("execute",task,items=["F1","F2"],argv=argv)
         visual, numeric = shot["bindings"]
+        sheet = self.work / shot["preview_sheet"]
+        self.assertTrue(sheet.is_file())
+        self.assertNotIn(shot["preview_sheet"], visual["review_images"])
+        self.assertIn("review_images", self.approve(task,"F1",shot["full_result"],str(sheet),code=1)["missing_evidence"])
         self.assertTrue(visual["eligible"] and visual["visual_review_required"],shot)
         self.assertFalse(numeric["linked"] or numeric["eligible"])
         images = visual["review_images"]

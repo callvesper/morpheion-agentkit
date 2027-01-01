@@ -160,6 +160,11 @@ try {
   const task='knob'
   const query='袖口穿手，黑线'
   assert.ok((await call('morpheion_agentkit_search',{query:'减面'})).model_tools['mesh --lod'])
+  const guide=await call('morpheion_agentkit_search',{query:'blender',help:true})
+  assert.equal(guide.topic,'blender')
+  assert.equal((await call('morpheion_agentkit_search',{query:'inspect --delivery',help:true})).tool,'inspect --delivery')
+  await assert.rejects(call('morpheion_agentkit_search',{query:'inspect --delivery --list',help:true}))
+  assert.equal((await call('morpheion_agentkit_status')).image_context.max_images,50)
   assert.equal((await call('morpheion_agentkit_plan',{query,task})).current_items.length,2)
   assert.equal((await call('morpheion_agentkit_plan',{query,task})).total_count,2)
   assert.equal((await call('morpheion_agentkit_plan',{query:"旋钮放样 '$(touch INJECTED)'",preview:true})).acceptance,0)
@@ -238,6 +243,9 @@ try {
   const fromSpec=await resume('morpheion_agentkit_plan',{...qa,from_spec:'spec.json'})
   const replayed=await resume('morpheion_agentkit_execute',{...qa,items:fromSpec.current_items.map(r=>r.id),reuse_report:full.full_result})
   assert.ok(replayed.reused && replayed.bindings.length===3 && replayed.bindings.every(b=>b.eligible))
+  const whole=await resume('morpheion_agentkit_execute',{...qa,bind_spec:true,reuse_report:full.full_result})
+  assert.equal(whole.binding_summary.eligible_count,3)
+  await assert.rejects(resume('morpheion_agentkit_execute',{...qa,bind_spec:true,items,reuse_report:full.full_result}))
   const point=await resume('morpheion_agentkit_execute',{argv:['report',full.full_result,'--level','raw',
     '--pointer','/dimensions/height/target_mm']})
   assert.equal(point.model_results.data,14)

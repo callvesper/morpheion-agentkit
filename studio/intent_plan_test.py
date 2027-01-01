@@ -1,5 +1,7 @@
 """Exercise intent contracts without starting a worker or touching user assets."""
 import json
+from pathlib import Path
+import tempfile
 import unittest
 
 from cli import main
@@ -20,6 +22,23 @@ def plan(doc, *extra):
 
 
 class IntentPlan(unittest.TestCase):
+    def test_large_spec(self):
+        from itertools import combinations, islice
+        objects = [dict(object=f"part{i}", geometry=dict(loose_edges=0),
+                        dimensions=dict(height=dict(target=5,tolerance=.1))) for i in range(256)]
+        relations = [dict(a=a["object"], b=b["object"], max_intersections=0)
+                     for a,b in islice(combinations(objects,2),512)]
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root)/"spec.json"
+            path.write_text(json.dumps(dict(unit="mm",objects=objects,relations=relations,require_standalone=True)))
+            result = query("plan","--from-spec",str(path))
+            self.assertEqual(result["check_count"],1025)
+            self.assertEqual(result["batch_count"],33)
+            self.assertEqual(result["entries"][-1]["category"],"delivery")
+            self.assertEqual(len(result["entries"]),1025)
+        with self.assertRaises(ValueError):
+            plan({"checks":[{"category":"delivery"}]*33})
+
     def test_catalog_and_paging(self):
         page = lambda *args: query("help", "--capabilities", *args, "--verbose")
         rows = []

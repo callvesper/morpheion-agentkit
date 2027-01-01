@@ -48,4 +48,5 @@ export MORPHEION_AGENTKIT_SESSION=candidate
 - 按 `tool/call` 和 `tool/result` 的调用 ID 配对。每次 Bash 批处理计一次，内部子命令不另计。`errors` 仅按回执的 `isError` 统计，不能判定子命令是否成功。
 - `tool_wait_ms` 是调用至回执的时间区间并集，排除并行等待的重复部分。`elapsed_ms` 是首次回合开始至最后一次回合结束的跨度，多轮会话包含用户等待。没有时间边界时为 null。
 - `usage` 只累加消息顶层提供的用量字段。缓存读取可能在多轮反复计入，不能直接当成独立上下文或实际账单。
+- 有图片移出或预算失败时，`image_context` 统计 `events`（移出批次）、`offloaded`（移出图片次数）、`budget_failures`（宿主报告超限的尝试）及 `next_input_tokens`（移出后下一条助手回包记录的输入量之和）。同一步多次移出只统计一次回包。缺少的计数未观察到，不能从相邻请求直接推算节省的费用。
 - `unfinished`、`missing_starts`、`scan` 分别提示未配对调用、孤立回执、重复项或损坏行。重复 ID 保留第一条。相同工具、相同序列化参数的请求摘要仅在内存中用于统计重复。

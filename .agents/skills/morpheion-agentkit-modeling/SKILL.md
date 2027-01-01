@@ -16,6 +16,7 @@ description: 在本仓库用造型台 morpheion-agentkit 和 Blender 从参考�
 ## 实模修形与复盘
 
 - 发束、饰件、材质起稿先用 `example locks|ornaments|material --pretty` 任选一项写到新文件。已有配方用 `plan --recipe FILE --stage refine`，完整参数看 `help TOOL --verbose`。静态工程可直接 `export FILE model.blend --iterate`，按回执路径复查。
+- 用完整专项名查帮助，如 `help inspect --delivery`。运行环境入口见 `help blender`。多机位 CPU 快览先读 `preview_sheet`，逐张复核仍用全部原图。整份验收规格用 `from_spec` 建项后，执行时用 `bind_spec: true` 一次关联全部检查，核对 `binding_summary`。超过 32 项保留同一份规格和摘要。
 
 - 首次启用 Blender 后按 `runtime_environment` 选路，必要时用 `status` 查看。若容器禁止隔离，改用 JSON 分件放样和组装，保留原隔离要求。验收组合工程可先用 `inspect --delivery model.blend --list`，再按[多对象规格](../../../studio/delivery_check.md)查部件、间隙和接触。
 

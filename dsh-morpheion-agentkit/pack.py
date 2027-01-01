@@ -108,7 +108,7 @@ def prepare():
 
 
 def verify(path, *, root=HERE):
-    expected = {"package.json", "README.md", "LICENSE", "index.js", "bridge.py", "cordis.patch.yml",
+    expected = {"package.json", "README.md", "LICENSE", "index.js", "image-budget.js", "bridge.py", "cordis.patch.yml",
                 "test.mjs", "pack.py", "locale/en.json", "locale/zh.json", "runtime/manifest.json",
                 "runtime/skills/morpheion-agentkit-modeling/SKILL.md", "runtime/skills/morpheion-agentkit-modeling/references/character.md"}
     manifest = json.loads((root / "runtime/manifest.json").read_bytes())

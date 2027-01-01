@@ -153,6 +153,18 @@ class Audit(unittest.TestCase):
         for args in (["--days","0"], ["--session","missing","--sessions"], ["--bottlenecks","--bottlenecks"]):
             self.cli("audit", *args, code=1)
 
+    def test_image_budget(self):
+        log = self.work/"images.jsonl"
+        rows = [dict(type="session",version=4),
+                dict(type="assistant/attempt",time=1,data=dict(stream=[dict(chunk=dict(reason=dict(
+                     failure=dict(code="IMAGE_OFFLOAD_REQUIRED",message=self.secret))))])),
+                dict(type="image/offload",time=2,data=dict(targets=[dict(seq=0,imageIndexes=[0,1])])),
+                dict(type="assistant/message",time=3,data=dict(usage=dict(inputTokens=200))),
+                dict(type="assistant/message",time=4,data=dict(usage=dict(inputTokens=7)))]
+        log.write_text("\n".join(map(json.dumps,rows)))
+        self.assertEqual(self.cli("audit","--dsh",str(log))["image_context"],
+                         dict(events=1,offloaded=2,budget_failures=1,next_input_tokens=200))
+
 
 if __name__ == "__main__":
     unittest.main()

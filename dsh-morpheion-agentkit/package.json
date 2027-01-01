@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-morpheion-agentkit",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "type": "module",
   "description": "Portable morpheion-agentkit studio preset for DSH Web",
@@ -13,7 +13,7 @@
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json"
   },
-  "files": ["index.js", "bridge.py", "cordis.patch.yml", "locale", "runtime", "test.mjs", "pack.py", "LICENSE", "README.md"],
+  "files": ["index.js", "image-budget.js", "bridge.py", "cordis.patch.yml", "locale", "runtime", "test.mjs", "pack.py", "LICENSE", "README.md"],
   "scripts": {
     "prepack": "python3 -B pack.py --prepare",
     "bundle": "python3 -B pack.py",

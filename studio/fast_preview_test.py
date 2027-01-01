@@ -20,6 +20,27 @@ KNOB = str(ROOT / "samples/knob.json")
 
 
 class PreviewOptions(unittest.TestCase):
+    def test_overview_order_and_budget(self):
+        import numpy as np
+        from fast_preview import overview_sheet
+        for count, shape in [(3,(100,80)),(8,(762,1121))]:
+            sets = [[np.full((*shape,3),i*10+j,dtype=np.uint8) for i in range(count)] for j in range(2)]
+            def capture(path,pixels):
+                out.append(pixels)
+                path.write_bytes(b"sample")
+            out = []
+            with tempfile.TemporaryDirectory() as root, patch("quickview.png",capture):
+                meta = overview_sheet(sets,Path(root))
+            image, = out
+            h,w,_ = image.shape
+            self.assertLessEqual(max(h,w),1536)
+            self.assertLessEqual(h*w,1536*1024)
+            th,tw = [(s+meta["downsample"]-1)//meta["downsample"] for s in shape]
+            for i in range(count):
+                r,c = divmod(i,meta["columns"])
+                x,y = c*(tw*2+4),r*(th+4)
+                self.assertEqual((image[y,x,0],image[y,x+tw,0]),(10*i,10*i+1))
+
     def test_options(self):
         bad = [["--render","--quick","--device","cpu"], ["--quick","--zebra"],
                ["--quick","--fill","1"], ["--quick","--size","200","7"],
@@ -75,6 +96,15 @@ class Headless(unittest.TestCase):
         info = json.loads(Path(doc["preview_report"]).read_bytes())
         self.assertEqual(info["pixel_provenance"], "FITTED")
         self.assertEqual(len(info["frames"]), count)
+        if count > 1:
+            sheet = Path(doc["preview_sheet"])
+            self.assertNotIn(str(sheet),doc["images"])
+            self.assertEqual(info["sheet"]["pixel_provenance"],"FITTED")
+            self.assertEqual(info["sheet"]["sha256"],hashlib.sha256(sheet.read_bytes()).hexdigest())
+            self.assertEqual(info["sheet"]["columns"],doc["sheet_columns"])
+            self.assertLessEqual(max(info["sheet"]["size"]),1536)
+        else:
+            self.assertNotIn("preview_sheet",doc)
         for path, meta in zip(doc["images"], info["frames"], strict=True):
             image = Path(path).read_bytes()
             self.assertEqual(hashlib.sha256(image).hexdigest(), meta["sha256"])

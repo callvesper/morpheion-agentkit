@@ -22,7 +22,9 @@ MCP 进程使用本机用户权限，工作目录参数不提供文件隔离。�
 
 ### 组合工程与两稿对照
 
-已有验收规格时给 `morpheion_agentkit_plan` 传 `{"task":"assembly","from_spec":"checks.json"}`。用返回的编号一次关联冷开检查。漏传编号时可给 `morpheion_agentkit_execute` 传同一 `task`、`items` 和 `reuse_report`，填写原 `full_result`，无需重复求值。按对象和限值建项用 `checks[].target`，零件间距用 `assembly_relation`。同机位两稿观察用 `visual_comparison`，复核时同时引用回执与全部对照图片。
+已有验收规格时给 `morpheion_agentkit_plan` 传 `{"task":"assembly","from_spec":"checks.json"}`。执行时给同一任务传 `bind_spec: true` 和完整的 `inspect --delivery` 命令，超过 32 项自动分批。已测过时用 `reuse_report` 替换 `argv`，填原 `full_result`，核对 `binding_summary`。选择部分项目时用 `items` 替代 `bind_spec`。每次调用都要附上 `workspace`。
+
+用 `morpheion_agentkit_search` 的 `query` 与 `help: true` 查完整专项，例如 `inspect --delivery`。环境和构建信息分别查 `blender`、`version`。多机位快览可先读 `preview_sheet`，同机位两稿观察用 `visual_comparison`，逐张复核并引用回执与全部对照原图。
 
 ### 一次测量，分别复核
 

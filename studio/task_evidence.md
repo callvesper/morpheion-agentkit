@@ -12,7 +12,21 @@
 {"task":"assembly","from_spec":"checks.json"}
 ```
 
-规格里的尺寸、拓扑、对象对和独立交付要求会拆成检查项。用 `current_items` 中的编号组成 `items` 数组，一次执行下方的冷开检查。`from_spec` 记录规格路径及摘要，改规格后需要重新规划并复测。单次最多 32 项，超出时可按下述方法分批建项，共用一份完整规格的回执。手工建项可直接指定要测的对象或对象对。
+规格里的尺寸、拓扑、对象对和独立交付要求会拆成检查项。`from_spec` 保留整份规格的路径及摘要，按每批最多 32 项自动登记。35 项会得到 32 和 3 两批编号，独立交付只登记一次。核对 `check_count`、`batch_count` 和 `planned_spec_sha256`。无需另存子规格。对原文件执行一次冷开，使用以下参数关联本任务中该规格的所有检查项。
+
+```json
+{"task":"assembly","bind_spec":true,"argv":["inspect","--delivery","model.blend","--spec","checks.json","--next"]}
+```
+
+已经有本任务登记的完整通过回执时，可以改用以下参数。用实际的 `full_result` 或首次另存的回执路径替换示例。
+
+```json
+{"task":"assembly","bind_spec":true,"reuse_report":"inspection.json"}
+```
+
+`binding_summary` 返回请求数、已关联数、符合复测条件数和缺项数。检查 `all_eligible` 和 `incomplete_ids`（最多列前八项），明细看 `bindings` 或 `envelope_file`。复用时没有一项可关联会返回 `reused: false`。符合复测条件仍须逐项复核。更换规格路径或内容后重新规划并测量。原始规格已改变、旧稿回执、已重置或已被后续失败覆盖时均不可用原回执放行。
+
+只关联一部分时，改用 `item` 或 `items`，每次最多传 32 个不同编号，不能与 `bind_spec: true` 混用。`item_batches` 按顺序给出编号，过长时仅展示 `first_batch`，全部编号在完整规划回执中。手工建项仍可直接指定要测的对象或对象对。
 
 ```json
 {

@@ -18,6 +18,7 @@ class Goal:
 
 
 DELIVERY = "inspect --delivery"
+CHECK_BATCH = 32
 GOALS = {
     "surface_quality": Goal(("detail --surface", "detail --chord", "diagnose", "protect"),
                             ("baseline", "candidate", "surface_metrics", "coverage"),
@@ -165,7 +166,7 @@ def intent(doc):
         value = doc.get(name, [])
         check(type(value) is list and len(value) <= 64 and all(map(_label, value)), name + " 需要短字符串数组")
     checks = doc.get("checks", [])
-    check(type(checks) is list and len(checks) <= 32, "checks 需要至多 32 条检查")
+    check(type(checks) is list and len(checks) <= CHECK_BATCH, f"checks 需要至多 {CHECK_BATCH} 条检查")
     if not checks and doc.get("goal") in GOALS:
         checks = [{"category": doc["goal"]}]
     if not checks and doc.get("goal") == "improve_joint_deformation":
@@ -268,9 +269,14 @@ def from_spec(path):
     if spec.get("require_standalone"):
         checks.append({"category": "delivery"})
     check(checks, "清点清单不含验收指标")
-    check(len(checks) <= 32, "规格展开超过 32 项。请分批指定 checks 和 target，仍可共用完整的冷开回执。")
-    result = intent(dict(checks=checks, inputs=["spec.json"]))
-    result["planned_spec_sha256"] = hashlib.sha256(raw).hexdigest()
+    # Split only the requests to the intent validator. The physical specification
+    # and the identity of the cold-read receipt remain indivisible.
+    result = intent(dict(checks=checks[:CHECK_BATCH], inputs=["spec.json"]))
+    for i in range(CHECK_BATCH, len(checks), CHECK_BATCH):
+        batch = intent(dict(checks=checks[i:i + CHECK_BATCH], inputs=["spec.json"]))
+        result["entries"].extend(batch["entries"])
+    result.update(planned_spec_sha256=hashlib.sha256(raw).hexdigest(), check_count=len(checks),
+                  batch_size=CHECK_BATCH, batch_count=(len(checks) + CHECK_BATCH - 1) // CHECK_BATCH)
     return result
 
 

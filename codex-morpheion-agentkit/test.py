@@ -116,6 +116,9 @@ def check_tools(argv,home,work,root,env):
                 return json.loads(text)
         call("status",workspace=".",fail=True)
         assert "mesh --lod" in call("search",query="减面")["model_tools"]
+        assert call("search",query="blender",help=True)["topic"]=="blender"
+        assert call("search",query="inspect --delivery",help=True)["tool"]=="inspect --delivery"
+        call("search",query="inspect --delivery --list",help=True,fail=True)
         item=call("plan",query="旋钮放样")["current_items"][0]["id"]
         try:
             call("execute",argv=["example","knob"],output="knob.json")
@@ -166,6 +169,9 @@ def check_tools(argv,home,work,root,env):
             tasks = call("plan", task="qa", from_spec="checks.json")["current_items"]
             reused = call("execute", task="qa", items=[i["id"] for i in tasks], reuse_report="proof.json")
             assert reused["reused"] and len(reused["bindings"]) == 3 and all(i["eligible"] for i in reused["bindings"])
+            whole = call("execute",task="qa",bind_spec=True,reuse_report="proof.json")
+            assert whole["binding_summary"]["eligible_count"]==3
+            call("execute",task="qa",bind_spec=True,items=selection,reuse_report="proof.json",fail=True)
             point = call("execute", argv=["report",receipt["full_result"],"--level","raw",
                                          "--pointer","/dimensions/height/target_mm"])
             assert point["model_results"]["data"] == 34

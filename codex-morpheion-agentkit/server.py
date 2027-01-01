@@ -55,6 +55,8 @@ def validate(value, spec, path):
 
 
 def validate_mode(action, args, schema):
+    if action == "execute" and args.get("bind_spec") and ("item" in args or "items" in args):
+        raise ValueError("bind_spec 与 item、items 互斥")
     if action == "execute" and "items" in args and "item" in args:
         raise ValueError("item 与 items 二选一")
     if action == "execute" and ("argv" in args) == ("reuse_report" in args):

@@ -127,13 +127,21 @@ def search(args):
             if k in args:
                 argv.extend(["--" + k, str(args[k])])
     elif args.get("help"):
-        check(re.fullmatch("[a-zA-Z][a-zA-Z0-9_-]*", word), "请给单个命令名")
+        check(word == "版本" or re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*(?: +(?:--)?[a-zA-Z][a-zA-Z0-9_-]*)*", word),
+              "请给命令或已登记的专项名称，例如 inspect --delivery。关键词查询请去掉 help。")
+        # One inert help argument. The CLI owns the registry and its NumPy environment.
         argv = ["help", word]
     else:
         argv = ["help", "--index", *([word] if word else [])]
     if args.get("verbose"):
         argv.append("--verbose")
-    return command(argv)[1]
+    result = command(argv)[1]
+    if isinstance(result, dict) and result.get("topic") == "blender":
+        result["search_examples"] = [{"query": "status", "help": True}, {"query": "plugins", "help": True},
+                                     {"capabilities": True, "input": "blend"}]
+    if isinstance(result, dict) and result.get("topic") == "version":
+        result["build_id"] = build_identity()
+    return result
 
 
 def local(raw):
@@ -359,8 +367,17 @@ def plan(args, folder):
                 summary.update(measurement_state(item, cache))
                 if summary not in found:
                     found.append(summary)
-        return {"任务": folder.name, "本次": found, "累计": len(doc["项目"]),
-                "model_plan" if structured else "规划": data}
+        out = {"任务": folder.name, "本次": found, "累计": len(doc["项目"]),
+               "model_plan" if structured else "规划": data}
+        if planned_spec:
+            check(not changed(planned_spec), "登记期间验收规格发生变化")
+            ids = [row["id"] for row in found]
+            size = data["batch_size"]
+            batches = [ids[i:i + size] for i in range(0, len(ids), size)]
+            out.update(planned_spec_sha256=planned_spec["sha256"], check_count=len(ids),
+                       batch_size=size, batch_count=len(batches), item_batches=batches,
+                       next_action="用原规格 inspect --delivery 加 bind_spec:true 一次关联全部项。已有同任务回执用 reuse_report 加 bind_spec:true。")
+        return out
 
 
 def status(folder, args):
@@ -579,11 +596,25 @@ def remember(doc, record, argv, sources, data):
                       task_baseline=doc["基线"]))
 
 
+def spec_items(doc, source):
+    rows = [i for i in doc["项目"] if i.get("planned_spec") == source and i.get("category") in DELIVERY_CATEGORIES]
+    if not rows:
+        raise CommandFailure({"错误": "本任务未登记该路径和摘要的完整规格，请先用 from_spec 规划。",
+                              "error_code": "SPEC_PLAN_REQUIRED"})
+    return rows
+
+
+def binding_summary(bindings):
+    count = len(bindings)
+    eligible = sum(bool(b.get("eligible") and b.get("linked")) for b in bindings)
+    return dict(requested_count=count, linked_count=sum(bool(b.get("linked")) for b in bindings),
+                eligible_count=eligible, incomplete_count=count - eligible, all_eligible=eligible == count,
+                incomplete_ids=[b["id"] for b in bindings if not b.get("linked") or not b.get("eligible")][:8])
+
+
 def reuse(doc, items, path):
     """Reassess one known receipt, never execute user-supplied report content."""
     fresh(doc)
-    check(all(i.get("category") in DELIVERY_CATEGORIES for i in items),
-          "仅可复用独立冷开的尺寸、拓扑、零件关系或交付回执")
     ref = proof(path)
     receipt = next((r for r in reversed(doc.get("receipts", []))
                     if ref in (r["报告"], r.get("output_file"))), None)
@@ -598,6 +629,10 @@ def reuse(doc, items, path):
           and task_evidence.inputs(argv, proof) == sources
           and not changed(report) and ("output_file" not in receipt or not changed(receipt["output_file"])),
           "工具、基线、输入、另存结果或回执已变，请重新测量")
+    if items is None:
+        items = spec_items(doc, sources[1])
+    check(all(i.get("category") in DELIVERY_CATEGORIES for i in items),
+          "仅可复用独立冷开的尺寸、拓扑、零件关系或交付回执")
     raw = local(report["文件"]).read_bytes()
     check(hashlib.sha256(raw).hexdigest() == report["sha256"], "读取期间回执改变")
     data = json.loads(raw)
@@ -611,17 +646,19 @@ def reuse(doc, items, path):
     # Validate all requested targets on this receipt before updating any task item.
     trials = [i.copy() for i in items]
     bindings = bind_checks(trials, argv, data, receipt.copy(), sources)
+    cache = {}
     for row, trial, binding in zip(items, trials, bindings):
         if binding["eligible"]:
             if row.get("实测", {}).get("报告") != report:
                 row.clear()
                 row.update(trial)
             else:
-                binding.update(measurement_state(row, {}))
+                binding.update(measurement_state(row, cache))
         else:
             binding["linked"] = False
+    counts = binding_summary(bindings)
     return {"任务": doc["任务"], "完整结果": report["文件"], "退出码": 0, "验收": 0,
-            "reused": True, "bindings": bindings}
+            "reused": bool(counts["linked_count"]), "binding_summary": counts, "bindings": bindings}
 
 
 def requested_items(args):
@@ -635,11 +672,13 @@ def requested_items(args):
 
 def execute(folder, args, diagnose=False):
     ids = requested_items(args)
+    whole = args.get("bind_spec", False)
+    check(type(whole) is bool and not (whole and (ids or diagnose)), "bind_spec 不可与 item、items 或诊断混用")
     if not diagnose and "reuse_report" in args:
-        check(ids and args.keys() <= {"task", "item", "items", "reuse_report"},
-              "reuse_report 需要 item 或 items，不能同时指定命令、输入或另存路径")
+        check((ids or whole) and args.keys() <= {"task", "item", "items", "bind_spec", "reuse_report"},
+              "reuse_report 需要 item、items 或 bind_spec，不能同时指定命令、输入或另存路径")
         with edit(folder) as doc:
-            return reuse(doc, [find_item(doc, i) for i in ids], args["reuse_report"])
+            return reuse(doc, None if whole else [find_item(doc, i) for i in ids], args["reuse_report"])
     if diagnose:
         files = args.get("reports", [])
         text = args.get("measurements")
@@ -670,17 +709,23 @@ def execute(folder, args, diagnose=False):
         or argv[:3] == ["detail", "--surface", "--check"]
     )
     kind = "诊断" if diagnose else "工具试片" if example else "辅助" if auxiliary else "执行"
-    linked = bool(ids)
+    linked = bool(ids) or whole
     measured = [v for v in argv if v not in ("--next", "--verbose", "--pretty")]
     delivery = (kind == "执行" and measured[:2] == ["inspect", "--delivery"] and len(measured) == 5
                 and measured[3] == "--spec")
+    check(not whole or delivery, "bind_spec 仅用于 inspect --delivery MODEL.blend --spec FILE 或 reuse_report")
     context = edit(folder, new=not linked) if linked or delivery else contextlib.nullcontext()
     with context as doc:
         if doc is not None:
             fresh(doc)
         typed = False
+        if whole:
+            sources = task_evidence.inputs(measured, proof)
+            items = spec_items(doc, sources[1])
+            ids = [row["id"] for row in items]
         if linked:
-            items = [find_item(doc, i) for i in ids]
+            if not whole:
+                items = [find_item(doc, i) for i in ids]
             typed = "category" in items[0]
             check("items" not in args or all("category" in i for i in items), "批量关联仅支持结构化检查项")
             mixed = len({i.get("region") for i in items}) > 1
@@ -690,7 +735,7 @@ def execute(folder, args, diagnose=False):
                                       "error_code": "MIXED_MEASUREMENT_REGIONS"})
         if typed and any(i["category"] == VISUAL for i in items) and measured[:2] == ["views", "--quick"]:
             sources = visual_evidence.inputs(measured, proof)
-        else:
+        elif not whole:
             sources = task_evidence.inputs(measured, proof) if delivery or (typed and kind == "执行") else []
         if "output" in args:
             check(not (ROOT / args["output"]).is_symlink(), "输出不可为链接")
@@ -705,6 +750,9 @@ def execute(folder, args, diagnose=False):
             )
         code, data, raw = command(argv, args.get("stdin"), worker=not diagnose)
         out = {"退出码": code, "类别": kind, "拦截": code == 2, "结果": data, "验收": 0}
+        if argv[0] in ("loft", "views") and "--quick" in argv and isinstance(data, dict) and data.get("preview_sheet"):
+            out.update(preview_sheet=data["preview_sheet"], sheet_columns=data["sheet_columns"],
+                       sheet_usage=data["sheet_usage"])
         if output:
             with output.open("x", encoding="utf-8", newline="") as f:
                 f.write(raw)
@@ -721,9 +769,11 @@ def execute(folder, args, diagnose=False):
                     out.update(任务=folder.name, reuse_report=out["完整结果"])
         if linked:
             item = items[0]
-            out.update(任务=folder.name, 项目=ids if "items" in args else item["id"])
+            out.update(任务=folder.name, 项目=ids if whole or "items" in args else item["id"])
             if typed:
                 out["bindings"] = bind_checks(items, measured, data, record, sources)
+                if delivery:
+                    out["binding_summary"] = binding_summary(out["bindings"])
             elif kind == "执行":
                 prefix = item["入口"].split()
                 # A command family alone does not identify the measurement.
@@ -771,7 +821,9 @@ def bounded(result, folder, preview=False):
         return result
     # Keep the original measurement address distinct from a large task envelope.
     keep = ("任务", "累计", "退出码", "类别", "拦截", "验收", "完整结果", "输出", "首选工具",
-            "已建清单", "基线已变", "总项数", "页码", "count", "next_offset", "reused", "recent_reports", "reuse_report")
+            "已建清单", "基线已变", "总项数", "页码", "count", "next_offset", "reused", "recent_reports", "reuse_report",
+            "binding_summary", "planned_spec_sha256", "check_count", "batch_size", "batch_count", "next_action",
+            "preview_sheet", "sheet_columns", "sheet_usage")
     out = {k: result[k] for k in keep if k in result}
     out["已截断"] = True
     if preview:
@@ -780,10 +832,15 @@ def bounded(result, folder, preview=False):
         path = save_result(folder, raw)
         out["envelope_file" if "完整结果" in out else "完整结果"] = path
         out["report_argv"] = ["report", path, "--level", "detail"]
-    # Status pages have six rows. A plan may hold up to 32. Keep IDs and
-    # blockers before verbose descriptions, without ever slicing JSON text.
+    # Keep IDs and blockers before descriptions, including for multi-batch plans.
     if "未结" in result and len(dump(result["未结"])) < 1200:
         out["未结"] = result["未结"]
+    if "item_batches" in result:
+        batches = result["item_batches"]
+        if len(dump(batches)) <= 1800:
+            out["item_batches"] = batches
+        else:
+            out["first_batch"] = batches[0]
     for field in ("本次", "项目", "bindings", "entries"):
         rows = result.get(field)
         if not isinstance(rows, list):

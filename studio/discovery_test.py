@@ -48,6 +48,27 @@ class Discovery(unittest.TestCase):
         self.assertIn("工具试片", query("plan", "contact"))
         self.assertNotIn("--example", query("plan", "contact")["实模入口"])
 
+    def test_exact_specialist_help(self):
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                def no_execution(_):
+                    raise AssertionError("mode help must be metadata only")
+                data, code = dispatch(["help", *mode.split()], no_execution)
+                self.assertEqual(code,0)
+                self.assertEqual(data, query("help",mode))
+                self.assertEqual(data["tool"],mode)
+                self.assertEqual(data["命令模板"],template(mode))
+                self.assertIn("mode_details",query("help",mode,"--verbose"))
+        self.assertIn("--list", query("help","inspect","--delivery")["usage"])
+        self.assertEqual(query("help","blender")["topic"],"blender")
+        self.assertIn("plugins", query("help","--index","blender")["session_help"])
+        self.assertIn("toolkit_version",query("help","version"))
+        for args in [["inspect","--unknown"],["inspect","--delivery","test.blend"],["stop","now"]]:
+            with self.assertRaises(ValueError):
+                dispatch(["help",*args],lambda _:self.fail("unexpected execution"))
+        with self.assertRaisesRegex(ValueError,"help --index"):
+            query("help","not-a-command")
+
     def test_multiple(self):
         cases = [
             ("抬臂袖子穿模", "contact --scan", "颏部有一条黑线", "protect"),

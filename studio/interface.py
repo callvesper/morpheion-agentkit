@@ -125,6 +125,34 @@ def describe(data, topic=None):
     return result
 
 
+def help_topic(words, verbose):
+    """Resolve whole registered mode IDs, never user-supplied executable arguments."""
+    from tool_index import MODES, SESSIONS
+    key = " ".join(" ".join(words).split()).casefold()
+    if key == "blender":
+        return dict(topic=key, session_help={k: SESSIONS[k] for k in ("status", "plugins", "start")},
+                    usage=["help status", "help plugins", "help --capabilities --input blend"],
+                    note="Blender 是运行环境。帮助只介绍入口，不启动后台或打开工程。")
+    if key in ("version", "版本"):
+        from runtime_paths import VERSION
+        return dict(topic="version", toolkit_version=VERSION, usage=["--version", "help status"])
+    if key not in MODES:
+        return None
+    from intent_plan import capability
+    row = capability(key)
+    op = key.split()[0]
+    row["parent_help"] = "help " + op
+    if key == "inspect --delivery":
+        from delivery_check import USAGE
+        row["usage"] = USAGE
+        row["example_argv"] = ["inspect", "--delivery", "--example", "multi"]
+    if verbose:
+        from tool_index import card
+        row["mode_details"] = card(key)
+        row["related_modes"] = [name for name in MODES if name != key and name.startswith(op + " ")]
+    return row
+
+
 def dispatch(argv, run):
     args = list(argv)
     name = args.pop(0) if args else "help"
@@ -144,7 +172,10 @@ def dispatch(argv, run):
         return catalog(args[1:], verbose_help), 0
     if name == "help" and args[:1] == ["--index"]:
         from tool_index import lookup
-        return lookup(args[1:], verbose_help), 0
+        out = lookup(args[1:], verbose_help)
+        if len(args) == 2 and args[1].strip().casefold() in ("blender", "version", "版本"):
+            out.update(help_topic(args[1:], verbose_help), 匹配=True)
+        return out, 0
     if name == "plan":
         if not args:
             return dispatch(["help", "plan"], run)
@@ -174,7 +205,10 @@ def dispatch(argv, run):
             check(len(args) == 1, "example locks | ornaments | material")
             return recipe(args[0]), 0
     if name == "help":
-        check(len(args) == 1, "help [command]")
+        topic = help_topic(args, verbose_help)
+        if topic is not None:
+            return topic, 0
+        check(len(args) == 1, "未登记的专项。用 help --index 查完整名称，查询时不带输入文件或执行参数。")
         key = args[0]
         if key in SESSION:
             from tool_index import SESSIONS
@@ -189,7 +223,8 @@ def dispatch(argv, run):
             from diagnosis_cli import guide as diagnosis_guide
 
             return dict(topics=list(TOPICS), workbenches=list(GROUPS), **diagnosis_guide()), 0
-        check(key in COMMANDS or key in examples(), "Unknown command")
+        check(key in COMMANDS or key in examples(),
+              "Unknown command. 请用 help --index 查入口，help blender 查环境，help version 查版本。")
         result, status = run(["帮助", COMMANDS.get(key) or examples()[key]])
         result = describe(result, key)
         if key in ("rig", "weights"):

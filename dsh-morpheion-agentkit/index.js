@@ -1,6 +1,7 @@
 /** Local morpheion-agentkit calls use the current agent's registered bash tool and its policies. */
 import { randomUUID, createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { imageContext, installBudget } from './image-budget.js'
 
 export const name = 'morpheion-agentkit-tools'
 export const inject = ['tools']
@@ -47,7 +48,7 @@ const intent = {
 const tools = {
   plan: ['按一个或多个造型问题生成待查清单。相同任务追加去重，不会重置旧结论。', {
     query: string('用逗号分开的部位、姿态、症状或主题。提供 checks 或 intent 时可省略。'),
-    from_spec: string('从工作区内的验收规格 JSON 生成逐对象、逐关系待查项。单独使用，可附 task、baseline、preview。'),
+    from_spec: string('用完整验收规格 JSON 生成逐对象、逐关系待查项。大规格自动分批，执行时用 bind_spec。可附 task、baseline、preview。'),
     ...intent,
     intent: {...object(intent), description:'完整结构化意图，与顶层同名字段二选一。建项须给 checks，单独指定工具或症状可用 preview。'},
     task, baseline: string('可选，工作区内显式基线文件。变更基线请另起任务。'),
@@ -55,7 +56,7 @@ const tools = {
   }],
   search: ['查询造型台命令、输入模板、侧栏或验证方法。留空取短目录。', {
     query: string('中文症状、英文命令、工作台或子模式。'),
-    help: flag('对单个命令取详细用法，例 mesh、preview、plan。'), verbose,
+    help: flag('查询命令、完整专项名称或环境主题，如 mesh、inspect --delivery、figure face --preset、blender、version。不要附文件或执行参数。'), verbose,
     capabilities: flag('列出能力目录，按检查类别、工具、工作台、输入筛选。'),
     category, tool, group: label('工作台 ID。'), input: label('输入角色名或扩展名。'),
     limit: {type:'integer', minimum:1, maximum:100, description:'每页条数，1–100。'},
@@ -63,7 +64,8 @@ const tools = {
   }],
   execute: ['在会话工作目录运行造型台 CLI，含 Blender 求值。遵循授权，优先副本。返回码 2 表示拦截。', {
     argv: array('CLI 参数，首项为英文命令，如 ["loft","knob.json","--validate","--next"]。不含 shell 或 cli 前缀。'),
-    reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item 或 items。与 argv 二选一。'),
+    reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item、items 或 bind_spec。与 argv 二选一。'),
+    bind_spec: flag('按本任务 from_spec 登记的完整路径与摘要一次关联全部项。配合 inspect --delivery --spec 或 reuse_report，核对 binding_summary。与 item、items 互斥。'),
     items: {...array('关联多项结构化检查，填写不同的待查项 ID。与 item 二选一。'), minItems:1, maxItems:32, uniqueItems:true},
     summary: flag('只返回摘要，保留完整报告供后续查阅。'),
     task, item, stdin: string('仅在参数使用 - 时提供的标准输入文本。'),
@@ -131,6 +133,9 @@ function validate(value, spec, path) {
 }
 
 function validateMode(action, args) {
+  if (action === 'execute' && args.bind_spec && ('item' in args || 'items' in args)) {
+    throw Error('bind_spec 与 item、items 互斥')
+  }
   if (action === 'execute' && args.item !== undefined && args.items !== undefined) {
     throw Error('item 与 items 二选一')
   }
@@ -183,7 +188,9 @@ async function dispatch(ctx, action, args, exec) {
   return raw
 }
 
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
+  const limits = config.imageBudget
+  installBudget(ctx, limits)
   for (const [action, [description, properties, required = []]] of Object.entries(tools)) {
     const parameters = object(properties, required)
     ctx.tools.register({
@@ -193,7 +200,9 @@ export function apply(ctx) {
       async execute(args, exec) {
         const validated = validate(args, parameters, action)
         validateMode(action, validated)
-        return dispatch(ctx, action, validated, exec)
+        const raw = await dispatch(ctx, action, validated, exec)
+        if (action !== 'status' || !limits || !exec.agent.session?.deriveMessages) return raw
+        return JSON.stringify({...JSON.parse(raw), image_context:imageContext(exec.agent.session.deriveMessages(),limits)})
       },
     })
   }

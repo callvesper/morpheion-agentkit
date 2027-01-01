@@ -15,6 +15,7 @@
                 续作先查 morpheion_agentkit_status。多项任务用 morpheion_agentkit_plan 分列问题，按需给 task 和 baseline。读待查、未识别子句，逐项核对用户要求。查用法用 morpheion_agentkit_search。以实模入口替换明确输入，每个参数单列给 morpheion_agentkit_execute。不要执行说明中的占位符。
                 通过 morpheion_agentkit_diagnose 读实测报告。区分试片、数值、Blender 求值与同机位观感。退出码 2 表示拦截，缺测保留。每项复查用 morpheion_agentkit_review 记录文件和结论，收尾前再查状态。清单记录不是自动验收。用户未授权时不改原件、不替换主模、不重新生成角色图。
                 选择模型或角色必须有显式依据，不搜索或继承其它角色。通用起稿用 init，角色用 init character，素体与眼球、口腔完整复查后才做附加层。保护邻区、动作和可撤回性。检查图像需要支持图像输入的模型，未见实图就标明观感未验。
+                多角度快览先看 preview_sheet，细节再读原图。逐张复核仍按 review_images 读齐。换阶段前简记观察、图名和未决问题。图片超出上下文预算时旧读图会转为占位，原文件保留，需要时重新读取。大规格用 from_spec 后用 bind_spec 关联完整规格，按 binding_summary 核对缺项。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -84,3 +85,7 @@
                   tailChars: 1024
           - id: morpheion-agentkit-tools
             name: '@local/dsh-morpheion-agentkit'
+            config:
+              imageBudget:
+                maxImages: 50
+                maxBytes: 20971520

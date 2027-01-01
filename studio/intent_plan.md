@@ -27,7 +27,7 @@
 
 ## 已有验收规格时
 
-先用 `inspect --delivery model.blend --list` 确认实际网格名，填好[多对象规格](delivery_check.md)。再运行 `./studio/cli plan --from-spec checks.json`。规划器只读规格，不启动 Blender。每个对象的尺寸、几何限值分别建项，每对关系各一项，要求独立交付时再加一项。返回 `planned_spec_sha256` 和检查项列表。DSH 与 Codex 可直接用 `from_spec` 建项并关联一次冷开结果，见[实测证据](task_evidence.md)。
+先用 `inspect --delivery model.blend --list` 确认实际网格名，填好[多对象规格](delivery_check.md)。再运行 `./studio/cli plan --from-spec checks.json`。规划器只读规格，不启动 Blender。每个对象的尺寸、几何限值分别建项，每对关系各一项，要求独立交付时再加一项。返回完整规格的 `planned_spec_sha256`、检查项列表和批次数。超过 32 项自动分批，DSH 与 Codex 用 `bind_spec: true` 关联一次冷开结果，见[实测证据](task_evidence.md)。
 
 若已有单项任务，在 `checks` 中加 `target`，字段沿用验收规格。关系用 `assembly_relation`。例如以下命令要求两件在当前姿势下满足指定间距且没有相交。
 

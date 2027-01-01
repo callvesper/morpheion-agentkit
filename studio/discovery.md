@@ -13,6 +13,9 @@
 ./cli help --index topology
 ./cli help cloth
 ./cli help cloth --verbose
+./cli help blender
+./cli help inspect --delivery
+./cli help figure face --preset
 ```
 
 - 文字规划先看「实模入口」和「待查」。每项包含命令模板及复查要点。可直接诊断的模板另有 `诊断` 字段。按需补充对象、姿势和材料分区。已知命令可以直接使用。
@@ -21,6 +24,7 @@
 - 「工具组合」含关联选项。旧字段「建议」「复查入口」可能指向试片。标入「工具试片」的命令只演练工具。静态提示不写入进度、不替用户验收。实际工作逐项记录已查、未查或不适用的原因。
 - `help --index` 看短目录。加中文短名、症状关键词、工作台名、英文命令或子命令可看用途、显式输入、实件复查、相关侧栏与自测。完整目录用 `help --index --verbose`。单条帮助的「展开配方」列明省略的完整字段，加 `--verbose` 取回原配方。座舱会话命令也可以查 `help status` 等。
 - 需要区分减面和重新布线。已有多姿网格用 `mesh --lod` 的输入和 `--check`，已有迁移 T 码才用 `compare` 追峰。两种结果不能相互代替。
+- 已知专项时直接查询完整名称。CLI 支持分词或整体引号，DSH 和 Codex 的 search 用 `{"query":"inspect --delivery","help":true}`。返回模板、必需输入、复查提示与上一级帮助。只接受已登记的专项，不传工程路径或执行参数。查 Blender 环境和插件入口用 `help blender`，查版本用 `help version`。适配器附带的 `build_id` 标识运行清单与适配器代码，单独更改预设配置可能不改变它。
 
 ## 有读数后
 
