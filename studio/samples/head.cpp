@@ -242,6 +242,7 @@ namespace blank {
 struct Controls {
     double cheek, jaw, fullness, length, depth, support, plane, chinArc, taper;
     double breadth, temple, roundness, crown, follow, nape;
+    bool legacyVault;
     double widthScale, heightScale, upper, middle, lower, skullWidth, depthOffset, slope, transition;
 
     Controls(Model& m, bool active) {
@@ -263,7 +264,13 @@ struct Controls {
         temple=value("颞弧",0,1);
         roundness=value("颅弧",0,1);
         crown=value("颅顶",-10,10);
-        follow=value("crown_follow",0,1,.6);
+        const double profile=value("crown_profile",0,1,1);
+        if (profile!=0 && profile!=1)
+            throw std::runtime_error("crown_profile 取 0 (legacy) 或 1 (current)");
+        legacyVault=profile==0;
+        follow=value("crown_follow",0,1,legacyVault ? 0. : .6);
+        if (legacyVault && follow!=0)
+            throw std::runtime_error("crown_profile=legacy 不支持径向联动，请删去 crown_follow 或设为 0");
         nape=value("颈宽",-4,4);
         widthScale=value("face_width_scale",.88,1.12,1);
         heightScale=value("face_height_scale",.68,1.10,1);
@@ -316,7 +323,10 @@ struct Controls {
         double chin=face*bell((h-62)/20);
         p.x*=1+smooth((row-6)/4)*(cheek*bell((h-132)/28)/64+jaw*bell((h-103)/(cranial ? 16 : 23))/51)
             +taper*bell((h-80)/15)*smooth((row-6)/3)/36+fullness*chin/24+nape*smooth((10-row)/5)/32;
-        p.z-=length*chin;
+        // Legacy applies the two offsets at their original stages. Replaying
+        // them together at the end changes the intervening profile terms.
+        if (legacyVault) p.z+=crown*smooth((h-174)/88)-length*chin;
+        else p.z-=length*chin;
         p.y-=depth*chin+support*face*bell((h-128)/31);
         p.y+=plane*face*bell((h-73)/25)*bell((std::abs(p.x)-25)/17)*smooth(std::abs(p.x)/19);
         // Lift the shoulders of the chin, with a finite radius at the midline.
@@ -398,14 +408,14 @@ struct Controls {
         if (!cranial && compact>0)
             p.y-=2.4*compact*face*bell((h-80)/11)*bell((std::abs(p.x)-16)/14)*smooth(std::abs(p.x)/12);
         p.z+=mask*((h-164)*(heightScale-1)-60*compact-middle*smooth((164-h)/48)
-                  -lower*smooth((116-h)/56));
+                  -lower*smooth((116-h)/56)) + (legacyVault ? upper*smooth((h-164)/82) : 0.);
         // Preserve a round sagittal turn on the shorter cranial chart.
         // Broaden the underside about the tip rather than flattening it.
         if (cranial && compact>0) {
             const double bottom=60+104*(1-heightScale)-60*compact-middle-lower;
             p.y+=1.5*compact*(p.y+80)*bell((p.y+80)/13)*bell(p.x/24)*bell((p.z-bottom)/16);
         }
-        return vault(p,cranial);
+        return legacyVault ? p : vault(p,cranial);
     }
 };
 } // namespace blank

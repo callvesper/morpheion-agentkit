@@ -35,7 +35,7 @@ HEAD_CONTROLS = dict(
     basis=["head_basis", "asymmetry", "contour_blend"],
     proportions=["face_height_scale", "face_width_scale", "forehead_height",
                  "midface_height", "lower_face_height"],
-    vault=["head_depth", "skull_width", "forehead_slope", "model_crown", "crown_follow", "skull_arc", "temple_arc"],
+    vault=["head_depth", "skull_width", "forehead_slope", "model_crown", "crown_follow", "crown_profile", "skull_arc", "temple_arc"],
     cheeks=["cheekbone_widening", "lower_cheek_widening", "face_width_support",
             "midface_support", "cheek_offset", "cheek_turn", "lower_cheek_taper"],
     mandible=["jaw_width_factor", "jaw_offset", "chin_length_offset", "chin_width_offset",
@@ -49,11 +49,20 @@ DETAIL_HELP = (
     "--features on/off 控制眼眉鼻嘴，--eyes、--brows、--nose、--mouth、--ears 单独 on/off。"
     "--eye-width 2 --eye-gap 1 --eye-tip .5 --eye-height 1 --nose-width -1 --nose-position .5 "
     "--nose-height -.5 --mouth-width 2 --mouth-height .5 --mouth-corner .4 均为 mm。"
+    "位置用 --eye-position、--nose-position、--mouth-position，前突用 --nose-projection。"
+
 )
 EAR_HELP = (
     "generate head --list-ears 查数值、范围和 20 点轮廓。--ear-preset normal/elf/horizontal/airplane 提供初值。"
     "可直接改 --ear-length 36 --ear-elevation 22 --ear-bend 1。--ear-outline 接轮廓数组，"
     "--ear-left (+X)、--ear-right (-X)、--ear-params 接对象，均可给 JSON 文件。用 --inspect ear --validate 查耳根与邻面。"
+)
+
+
+HEAD_ACTION = (
+    "生成或雕刻可同时 --inspect head --validate --quick --gray --export head.blend，需要缓存样件加 --sample。"
+    "用 model_id 续雕、撤回或直接 export D_ID out.blend。也接受成功回执和配方文件。"
+    "失败看 head_guidance、generation_retry_argv、resume_sculpt_id。"
 )
 
 
@@ -66,6 +75,7 @@ def head_help():
                "generate head --reuse FILE或D_ID --multiplier 2",
                "generate head --ear-preset elf --features on --eye-height 1 --nose-width -.5 --inspect head --validate"],
         details="默认裸坯。单给耳型只加耳，给五官参数或开关自动接头面层和耳。--params 也接受对应下划线键，开关用布尔值。",
+        combined_actions=HEAD_ACTION,
         feature_controls=DETAIL_HELP,
         ear_controls=EAR_HELP,
         head_options=list(HEAD_OPTIONS),
@@ -78,7 +88,8 @@ def head_help():
                     "--reuse 沿用同源参数，不与 --preset 混用。",
         blank_check=HEAD_CHECK,
         next_argv=["inspect", "FILE", "head-blank", "--validate"],
-        下一步="通过后用 sculpt FILE head --inspect head 加五官并复核。",
+        下一步="裸坯用 sculpt FILE head --inspect head 加五官。已有五官请省略 head，直接 sculpt FILE --list。",
+        profiles="--crown-profile legacy 复现 854aca1 纵向曲线。默认 current，--crown-follow 0 仅关闭横向联动。",
     )
 
 
@@ -152,7 +163,9 @@ def region_help(key):
             mouth_example="sculpt D_ID --smooth below-lip 6 .35 --passes 4 --inspect head。左右嘴角用 mouth-corner+x 或 mouth-corner-x，chin 只定位下巴。",
             inspection_style="--style stylized 启用头面检查，只调鼻尖、鼻梁、颏唇交界的形态下限。每次检查显式给出，省略用标准档。首次失败可用 sculpt RESUME_ID head 重试。",
             stroke_replay="先调比例再光顺。已有平滑或重塑笔，调比例时可加 --reanchor 逐笔跟随原材料点并重新回装。失败查 replay_failure 与 resume_sculpt_id。",
-            continue_edit="取 sculpt_id 续雕，联动五官时复测后续约束笔。失败保留原件并查 resume_sculpt_id。loft D_ID --quick --gray --reference OLD_ID 同机位对照。loft D_ID --sample 取 sample_id 路径，再 export SAMPLE.blend OUTPUT.blend --verify。",
+            continue_edit=HEAD_ACTION,
+            adjust_help='sculpt D_ID --adjust \'{"eyes":{"position":1},"mouth":{"width":2}}\'。五官位置和比例为累计增量，耳型数值与强度为设定值。',
+            smooth_safety="平滑逐档复验。看 smooth_status、smooth_effect 和 smooth_attempts，降档从原件重试，全部未过则保留原件。",
             feature_controls=DETAIL_HELP,
             ear_controls=EAR_HELP,
             耳廓="自定义层加 --立耳 接入耳廓。--耳根高 -4 单独降低上附着点 4 mm，保留下附着点与耳轮、耳垂。--耳展 -2 --耳高 2 --耳倾 3。相对中性耳形的 mm、mm、度，肖像耳高预设 -3.5。--推 耳轮 .25 --护 耳垂 按双侧材料点复测",

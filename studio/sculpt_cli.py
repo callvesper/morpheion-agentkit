@@ -281,7 +281,7 @@ def command(args, verbose, quiet, *, input_recipe=None):
             ops[label] = (flag, value)
         else:
             if flag == "--样件":
-                raise ValueError("sculpt 不支持 --sample。先取 sculpt_id，再用 loft D_ID --sample 和 export SAMPLE.blend OUTPUT.blend --verify")
+                raise ValueError("请在英文 sculpt 命令中指定一次 --sample 或 --export FILE.blend")
             from interface import FLAGS
             option = next(("--" + k for k, v in FLAGS.items() if "--" + v == flag), flag)
             raise ValueError("雕刻选项缺值、未知或重复 " + option)
@@ -292,19 +292,13 @@ def command(args, verbose, quiet, *, input_recipe=None):
         "同窗与 --推 一起使用，不与 --配方 同用",
     )
     check(not export or not (live or listing or query or checks is not None), "配方不与求值或查询同时使用")
-    if input_recipe is not None:
-        data, key = input_recipe, None
-    elif re.fullmatch("D[0-9a-f]{20}", src):
-        key = src
+    if input_recipe is None:
+        from model_input import read_sculpt
+        raw, key, parent = read_sculpt(src)
     else:
-        data = read_recipe(src)
-        key = data.get("雕刻码") if type(data) is dict else None
-    if key:
-        raw, parent = recall(key)
-    else:
-        raw = independent(data)
+        raw, key, parent = independent(input_recipe), None, None
+    if not key:
         current(raw)
-        key = parent = None
     if undo:
         check(parent, "没有上一步可撤回")
         key = parent
@@ -313,6 +307,8 @@ def command(args, verbose, quiet, *, input_recipe=None):
     if new is not None:
         check(type(new) is dict and "雕刻" in new, "需给命名雕刻层配方")
         if head:
+            check(not current(raw) or "眼窝" not in {l["名称"] for l in current(raw)["雕刻"]},
+                  "已带头面层，请省略 head，直接给微调项或 --features on")
             place_head(component(raw)["形体"], new)
         raw = change(raw, None, [("加笔", new)])
         if head and "disabled_ears" not in component(raw)["形体"]:
@@ -456,6 +452,9 @@ def command(args, verbose, quiet, *, input_recipe=None):
         out.update(形检=len(lines), 未过=[k for k, val in lines.items() if not val["通过"]])
         out.update(advisory(lines))
         out.update(style_report(lines, style))
+        if inspect_name == "头面":
+            from head_guidance import guidance
+            out.update(guidance(shape, lines, style=style, live=live))
         if out["未过"]:
             out["超差或缺测"] = failures(lines)
     if listing:
@@ -493,6 +492,7 @@ def command(args, verbose, quiet, *, input_recipe=None):
         out["目标深度"] = goals
         out["累计"] = report["累计"]
     if warnings or out.get("未过"):
+        warnings.extend(item["reason"] for item in out.get("head_guidance", ()))
         check(not export, "雕刻待复核，请去掉 --配方 查看原因")
         if key or editing:
             out["resume_sculpt_id"] = key or record(original)
@@ -511,6 +511,5 @@ def command(args, verbose, quiet, *, input_recipe=None):
     out["雕刻码"] = key or record(raw, parent)
     if parent:
         out["上一步"] = parent
-    if verbose:
-        out.update(配方文件=str(publish(raw)))
+    out.update(配方文件=str(publish(raw)))
     return out, 0

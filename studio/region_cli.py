@@ -115,16 +115,11 @@ def recall(key):
 def independent(raw):
     """Follow only content addresses verified by the station, never a path in a report."""
     check(type(raw) is dict and "求值头模" not in raw, "只接收独立试样配方或座舱结果")
-    if "雕刻码" in raw:
-        from sculpt_cli import recall as sculpt_recall
+    from model_input import resolve
 
-        return sculpt_recall(raw["雕刻码"])[0]
+    raw = resolve(raw)[0]
     if "复测码" in raw or "复查码" in raw:
         return recall(raw.get("复测码", raw.get("复查码")))[0]
-    if "函数生成" in raw:
-        meta = raw["函数生成"]
-        check(type(meta) is dict and type(meta.get("配方文件")) is str, "函数结果缺少配方")
-        return read(Path(meta["配方文件"]).stem)
     check("部件" in raw or "函数面" in raw, "请给独立函数面配方、generate 结果或雕刻码。普通截面请用 loft recipe.json --validate")
     return raw
 

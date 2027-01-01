@@ -127,3 +127,10 @@ class Smooth(TestCase):
                 brush.apply(self.mesh, dict(self.pen, smooth_passes=n))
         with self.assertRaisesRegex(ValueError, "--passes"):
             brush.apply(self.mesh, dict(self.pen, 约束笔="重塑", smooth_passes=3))
+
+    def test_bounded_smooth_steps_respect_the_minimum_strength(self):
+        from repair_cli import smooth_steps
+
+        self.assertEqual(list(smooth_steps(1, .001)), [(1, .001)])
+        self.assertEqual(list(smooth_steps(3, .003)), [(3, .003), (1, .003), (1, .0015)])
+        self.assertEqual([n for n, _ in smooth_steps(24, 1.)], [24, 12, 6, 3, 1, 1, 1])

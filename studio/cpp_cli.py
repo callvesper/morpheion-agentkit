@@ -26,6 +26,7 @@ def head_catalog():
         head_options=list(HEAD_OPTIONS),
         feature_controls=DETAIL_HELP,
         ear_controls=EAR_HELP,
+        crown_profiles="current 默认。legacy 复现 854aca1 旧颅弧。round、long、heart、chibi 重新生成有变化，--crown-follow 0 仅关横向联动。",
         basis_help="--head-basis 0 肖像，1 颅面。--preset 提供初值。数值选项和 --params 可混用，同名键只给一次。",
         usage="""generate head --preset round --lower-face-height -2 --params '{"chin_width_offset":0.8}' --verbose""",
         下一步="生成时加 --verbose 查当前值、函数默认值和范围。取 recipe_file，先用 inspect FILE head-blank --validate 测裸坯。",
@@ -47,6 +48,8 @@ def head_overrides(flags, params):
         check(key not in params, f"{flag} 与 {name} 指向同一参数，请只指定一次")
         value = next(tokens, None)
         check(value is not None and not value.startswith("--"), f"{flag} 需要数值")
+        if name == "crown_profile":
+            value = {"current": "1", "legacy": "0"}.get(value, value)
         try:
             amount = float(value)
         except ValueError:
@@ -82,22 +85,21 @@ def parameters(arg):
 def resume(path, code):
     """Re-use parameter values and portable strokes only. Never run anything from a recipe."""
     from hashlib import sha256
-    from loft_payload import MAX_BYTES
+    from model_input import read_model
+    from head_guidance import profile_parameters
 
-    if len(path) == 21 and path.startswith("D") and all(c in "0123456789abcdef" for c in path[1:]):
-        from sculpt_cli import recall
-
-        old = recall(path)[0]
-    else:
-        path = Path(path)
-        check(path.is_file() and path.stat().st_size <= MAX_BYTES, "沿用请给已生成的组合配方文件")
-        old = json.loads(path.read_bytes())
+    old = read_model(path)
     check("部件" in old, "沿用需要带名称的完整函数组合")
     parts = {}
     params = sampling = None
     key = sha256(code).hexdigest()
     for spec, mesh, report in samples(old):
         form = spec["形体"].get("函数面")
+        if form and form["源摘要"] != key:
+            migrated = profile_parameters(form, key)
+            if migrated is not None:
+                spec = dict(spec, 形体=dict(spec["形体"], 函数面=dict(form, 参数=migrated, 源摘要=key)))
+                form = spec["形体"]["函数面"]
         check(
             form and form["源摘要"] == key,
             "沿用仅支持同一份源码直接生成的组合。改码或合件后请另行确认材料位置",
@@ -224,6 +226,16 @@ def fit(build_case, name, goal, verbose):
     )
 
 
+def head_identity(raw, params):
+    """Stable D handle for a validated independent head, including an unsculpted blank."""
+    from sculpt_cli import current, record
+    from morpheion_core.atelier import component
+
+    shape = component(raw)["形体"]
+    return dict(标识=record(raw), crown_profile="current" if params.get("crown_profile", 1) else "legacy",
+                has_face_layers=bool(current(raw)), ears_enabled="立耳" in shape)
+
+
 def screen_parameters(code, params, density, tolerance, previous, flags, force, verbose, quiet, *, head=False, decorate=None, style=None):
     """Test low-cost alternatives in order, keep the first passing cage, evaluate it once on request."""
     from time import perf_counter
@@ -236,6 +248,12 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
     blank = checks == "head-blank"
     check(not (blank and decorate), "请先用 --inspect head-blank 测裸坯，加耳或五官后用 --inspect head 或 ear")
     tests = None if blank else gauges(checks, style=style)
+
+    def advice(shape, readings):
+        if not head or checks not in ("头面", "head-blank"):
+            return {}
+        from head_guidance import guidance
+        return guidance(shape, readings, blank=blank, style=style, live=bool(flags))
 
     def inspect(p, tri, shape):
         if blank:
@@ -304,13 +322,17 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
         result.update(head_blank=readings, 范围="离线三角面")
     else:
         result.update(组数=len(readings), **extra)
+    result.update(advice(spec["形体"], readings))
     if failures or report["提示"]:
+        if result.get("head_guidance"):
+            result["提示"] = [item["reason"] for item in result["head_guidance"]]
         return dict(**result, 保留原稿="给定参数都未通过，检查未过项、保护区和密度"), 2
     if flags:
         p, tri, actual = evaluate(raw, quiet)
         detail = actual["部件"][spec["名称"]]
         actual_result, failed, extra = inspect(p, tri, spec["形体"])
         result.update(extra)
+        result.update(advice(spec["形体"], actual_result))
         if blank:
             result.update(head_blank=actual_result, 范围="实际求值三角面")
         else:
@@ -327,6 +349,8 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
         if failed or actual["提示"] or detail["自交对"]:
             return dict(**result, 保留原稿="离线通过，回装复检未过"), 2
     result.update(函数生成=dict(配方文件=str(publish(raw)), 参数=meta["参数"], 倍率=density))
+    if head:
+        result.update(head_identity(raw, meta["参数"]))
     return result, 0
 
 
@@ -360,6 +384,14 @@ def command(args, source, force, verbose, quiet):
     decorate = style = None
     if head:
         from head_options import generation_details
+        from head_workflow import flatten
+        if params:
+            flat, ops = flatten(json.external(params))
+            params = {json.FIELDS.get(k, k): v for k, v in flat.items()}
+            flags.extend(ops)
+        if isinstance(params.get("crown_profile"), str):
+            check(params["crown_profile"] in ("legacy", "current"), "crown_profile 需要 legacy 或 current")
+            params["crown_profile"] = int(params["crown_profile"] == "current")
         flags = head_overrides(flags, params)
         decorate = generation_details(flags, params)
         style = take("--风格", None, str)
@@ -381,6 +413,8 @@ def command(args, source, force, verbose, quiet):
         previous, parts, options = resume(prior, code)
         if head:
             check_blank(previous)
+        if head and "crown_profile" in params and previous.get("crown_profile") != params["crown_profile"]:
+            previous = {k: v for k, v in previous.items() if k != "crown_follow"}
         params = {**previous, **params}
     elif head:
         # With an explicit cranium basis preserve its own neutral dimensions.
@@ -444,6 +478,7 @@ def command(args, source, force, verbose, quiet):
         return raw
 
     notes = []
+    identity = {}
 
     def inspect(recipe, mode):
         if mode not in (None, "网格", "配方"):
@@ -451,6 +486,8 @@ def command(args, source, force, verbose, quiet):
                 notes.extend(spec["名称"] + " " + x for x in report.get("提示", []))
         if mode != "配方":
             meta["配方文件"] = str(publish(recipe))
+            if head and mode != "网格" and len(recipe.get("部件", [])) == 1:
+                identity.update(head_identity(recipe, meta["参数"]))
 
     out, rc = loft_cli.command(
         ["放样", args[1], *flags], source, verbose, quiet, generated=generate_recipe, inspect=inspect
@@ -494,4 +531,7 @@ def command(args, source, force, verbose, quiet):
                 out["组装"]["交叉示例"] = collisions[:3]
             if "回读" in out:
                 out["回读"] = True
-    return dict(函数生成=meta, **out), rc or (2 if notes else 0)
+    rc = rc or (2 if notes else 0)
+    if not rc:
+        out.update(identity)
+    return dict(函数生成=meta, **out), rc

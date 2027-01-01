@@ -279,12 +279,18 @@ def dispatch(argv, run):
     direct = set()
     if name == 'sculpt' or (name == 'generate' and args[:1] == ['head']):
         from head_options import DETAIL_FLAGS
-        direct.update((*DETAIL_FLAGS, '--list-ears'))
+        direct.update((*DETAIL_FLAGS, "--list-ears", "--export", "--preview-size"))
+        if name == "sculpt":
+            direct.add("--adjust")
     if name == "generate" and args[:1] == ["head"]:
         from recipes import HEAD_OPTIONS
         direct.update(HEAD_OPTIONS)
     for i, arg in enumerate(args):
         if arg.startswith("--"):
+            if direct and arg in ("--nose-projection", "--eye-position", "--mouth-position"):
+                args[i] = {"--nose-projection": "--鼻突高度", "--eye-position": "--眼位高度",
+                           "--mouth-position": "--口位高度"}[arg]
+                continue
             if arg in direct or arg in ("--report", "--baseline"):
                 continue
             check(arg[2:] in FLAGS, "Unknown option " + arg)
@@ -317,6 +323,13 @@ def dispatch(argv, run):
             args[i] = CASES[arg]
         elif name == "sculpt" and i == 1 and arg == "head":
             args[i] = "头面"
+    if name == "sculpt" or (name == "generate" and args[:1] == ["head"]):
+        from head_workflow import finish, keep_generation_options, outputs
+        options, tasks = outputs(args, sculpt=name == "sculpt")
+        result, status = run([op, *options])
+        if name == "generate" and isinstance(result, dict):
+            keep_generation_options(result, argv)
+        return finish(result, status, tasks, run)
     result, status = run([op, *args])
     if name == "example" and isinstance(result, dict) and "命令" in result:
         result = describe(result)

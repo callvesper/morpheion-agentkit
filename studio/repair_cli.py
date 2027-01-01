@@ -3,9 +3,9 @@ import copy
 import numpy as np
 
 from morpheion_core.core import check
-from region_cli import independent,evaluate
+from region_cli import evaluate
 from sculpt_cli import current, depths, recall, record
-from station import read_recipe
+from model_input import read_sculpt
 from morpheion_core.atelier import component,change
 from morpheion_core.loft import build
 from morpheion_core import surface_brush as brush
@@ -15,13 +15,10 @@ from morpheion_core.routes import number
 
 
 def read(path):
-    data=read_recipe(path)
-    raw=independent(data)
-    spec=component(raw)
-    check(not spec["厚度"] and "函数面" in spec["形体"],"限单件未加厚独立函数面")
-    previous=data.get("雕刻码") if type(data) is dict else None
-    if path.startswith('D') and len(path)==21: previous=path
-    return raw,previous
+    raw, key, _ = read_sculpt(path)
+    spec = component(raw)
+    check(not spec["厚度"] and "函数面" in spec["形体"], "限单件未加厚独立函数面")
+    return raw, key
 
 
 def live(raw,quiet):
@@ -65,7 +62,7 @@ def check_sculpt_locks(raw, mesh, p, f, q, g):
         check(np.max(np.linalg.norm(q[locked] - p[locked], axis=1), initial=0) <= 5.e-5, "笔刷移动了护片")
 
 
-def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=None,style=None):
+def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=None,style=None,smoothing=False):
     if state is None:
         p,f,pid=live(raw,quiet)
         base=scan(p,f,fields=True)
@@ -83,7 +80,8 @@ def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=No
         protected |= brush.guard_weight(p, pen["face_guard"]) == 0
         protected |= brush.guard_weight(p, updated) == 0
     row = recheck.evaluate(p,q,f,g,k,pen["半径"],protected,base=base,repair=auto,
-                            outline=pen.get('保持轮廓'),volume=pen.get('保持体量'),limit=pen.get('限移',1.))
+                            outline=pen.get('保持轮廓'),volume=pen.get('保持体量'),limit=pen.get('限移',1.),
+                            smoothing=smoothing)
 
     if "face_guard" in pen:
         row["guarded_vertices"] = int(protected.sum())
@@ -111,6 +109,47 @@ def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=No
             row["通过"] = False
             row["需复核"].append("形检未过 " + "、".join(row["未过"]))
     return row
+
+
+def smooth_steps(passes, strength):
+    """Prefer the requested stroke. Keep its radius, placement and locks at every step."""
+    while passes > 1:
+        yield passes, strength
+        passes //= 2
+    for factor in (1., .5, .25):
+        if strength * factor >= .001:
+            yield 1, strength * factor
+
+
+def smooth_options(mesh, p, f, k, radius, strength, opts, base, locked, info, rejected):
+    """Lazy trials: never evaluate a weaker alternative after a validated stroke."""
+    recheck.check_cage(mesh, p)
+    settings = opts.copy()
+    requested = settings.pop("smooth_passes", 1)
+    attempts = []
+    info.update(候选=0, 初筛合格=0, requested_passes=requested, requested_strength=strength,
+                smooth_attempts=attempts, smooth_status="rejected")
+    for passes, power in smooth_steps(requested, strength):
+        attempt = dict(passes=passes, strength=power, phase="screen")
+        attempts.append(attempt)
+        info["候选"] += 1
+        # Absence of the field is the canonical one-pass stroke. Always
+        # bind to the original mesh, never stack attempts on a rejected one.
+        params = dict(settings, smooth_passes=passes) if passes > 1 else settings
+        try:
+            pen, row = recheck.preview(mesh, p, f, k, "平滑", radius, power, params, base, locked, smoothing=True)
+        except ValueError as exc:
+            attempt["reasons"] = [str(exc)]
+        else:
+            attempt.update(row["smooth_measurement"], measured="screen")
+            attempt.pop("effect", None)  # Only the accepted live surface can claim a gain.
+            if row["通过"]:
+                info["初筛合格"] += 1
+                attempt["phase"] = "validate"
+                yield attempt, pen
+                continue
+            attempt["reasons"] = row["需复核"]
+        rejected.append(["平滑", radius, "、".join(attempt["reasons"])])
 
 
 def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None, style=None):
@@ -190,19 +229,29 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None,
             choices += [(mode, radius, value * t) for t in (.5, .25) if value * t >= .001]
     else:
         choices=[(mode,radius,value)]
-    options,rejected=recheck.rank(m,p,f,k,choices,opts,base,auto)
-    info=dict(候选=len(choices),初筛合格=len(options))
-    if "smooth_passes" in opts:
-        info.update(smooth_passes=opts["smooth_passes"])
+    smoothing = face and not peak and mode == "平滑"
+    if smoothing:
+        info, rejected = {}, []
+        options = smooth_options(m, p, f, k, radius, value, opts, base, locked, info, rejected)
+    else:
+        options,rejected=recheck.rank(m,p,f,k,choices,opts,base,auto)
+        info=dict(候选=len(choices),初筛合格=len(options))
+        if "smooth_passes" in opts:
+            info.update(smooth_passes=opts["smooth_passes"])
     if face:
         info.update(face_region=location, vertex_index=k, center_mm=p[k].round(6).tolist())
     if auto and token=="--唯一":
         info.update(覆盖=marked["覆盖"],拓扑={k:v for k,v in marked["拓扑"].items() if v},峰位mm=hit["位置mm"])
     last_check = {}
-    for _,pen in options:
+    for attempt, pen in options:
         try:
             trial=change(raw,None,[("加笔",pen)])
-            row=review(raw,trial,pen,quiet,state=(p,f,pid,base),auto=auto,inspect_name=inspect_name,mesh=m,style=style)
+            row=review(raw,trial,pen,quiet,state=(p,f,pid,base),auto=auto,inspect_name=inspect_name,
+                       mesh=m,style=style,smoothing=smoothing)
+            if smoothing:
+                attempt.clear()  # Drop any preview-only witnesses before reporting the live result.
+                attempt.update(passes=pen.get("smooth_passes", 1), strength=pen["幅度"], phase="validate",
+                               measured="validate", reasons=row["需复核"], **row["smooth_measurement"])
             if inspect_name:
                 info.update(形检=row["形检"], 未过=row["未过"])
                 last_check = face_details(row)
@@ -212,8 +261,15 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None,
                     info["chin_transition"] = row["chin_transition"]
             if not row["通过"]:raise ValueError('、'.join(row["需复核"]))
         except ValueError as exc:
+            if smoothing:
+                attempt.pop("effect", None)
+                attempt.setdefault("reasons", [str(exc)])
             rejected.append([pen["约束笔"],pen["半径"],"回装 "+str(exc)])
             continue
+        if smoothing:
+            info.update(smooth_status="requested" if info["候选"] == 1 else "reduced",
+                        smooth_passes=attempt["passes"], applied_passes=attempt["passes"],
+                        smooth_effect=attempt["effect"])
         prior = parent or record(raw)
         key=record(trial,prior)
         info.update(上一步=prior, 回装=True)

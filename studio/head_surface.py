@@ -7,6 +7,7 @@ from morpheion_core import jaw_check
 from morpheion_core.projection import bounds, rays
 from morpheion_core.shape_check import measure
 from portrait_gauge import border_edges, chin_profile
+from head_guidance import crown_arch
 
 SAG_LIMIT = .10
 OBLIQUE_LIMIT = .45
@@ -322,6 +323,9 @@ def inspect_blank(p, tri, params):
         # reversal at two scales before refusing the otherwise valid blank.
         if all(cut["exceeded"] for cut in cuts):
             failed.append("silhouette_" + axis)
+    arch = crown_arch(p, tri, boxes)
+    if arch["missing"]:
+        failed.append("crown_arch")
     vault = vault_outline(p, tri)
     if vault["missing_views_deg"]:
         failed.append("vault_outline")
@@ -338,7 +342,7 @@ def inspect_blank(p, tri, params):
         missing_lines=sum(row["missing"] for row in groups.values()),
         sag_limit_mm=SAG_LIMIT, bulge_ratio_limit=1, lines=groups,
         oblique_chin=oblique, oblique_limit_mm=OBLIQUE_LIMIT,
-        chin_silhouette=silhouette, vault_outline=vault,
+        chin_silhouette=silhouette, vault_outline=vault, crown_arch=arch,
         jaw_metrics=["position_mm", "tangent_deg", "curvature_per_mm"],
         jaw_limits=jaw_check.LIMITS.tolist(), jaw_shift_mm=jaw[0].get("jaw_shift_mm", 0),
         jaw_peak=np.max(peaks, axis=0).tolist() if peaks else None,

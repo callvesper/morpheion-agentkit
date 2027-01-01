@@ -56,13 +56,14 @@ def measurement_options(flags):
 
 def command(args, source, verbose, quiet, *, generated=None, inspect=None):
     from station import read_recipe
+    from model_input import read_model
     from session_client import study
 
     check(len(args) >= 2, "放样 JSON/文件/-，用 帮助 放样 查看编辑和出图选项")
     if args[1] == "--快览" and generated is None:
         check(len(args) >= 3 and not args[2].startswith("--"), "loft --quick recipe.json")
         args = [args[0], args[2], args[1], *args[3:]]
-    raw = read_recipe(args[1]) if generated is None else None
+    raw = read_model(args[1]) if generated is None else None
     previous = name = focus = mode = None
     shade = None
     naked = False
@@ -103,11 +104,11 @@ def command(args, source, verbose, quiet, *, generated=None, inspect=None):
         elif flag == "--对照":
             (path,) = take(1)
             check(previous is None and path != "-", "对照只选一份配方文件或 JSON")
-            previous = read_recipe(path)
+            previous = read_model(path)
         elif flag == "--合件":
             (path,) = take(1)
             check(path != "-", "合件指定另一份文件或 JSON")
-            extras.append(read_recipe(path))
+            extras.append(read_model(path))
         elif flag == "--裸形":
             check(not naked, "裸形参数重复")
             naked = True

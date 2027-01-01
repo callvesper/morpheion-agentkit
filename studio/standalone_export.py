@@ -9,7 +9,7 @@ from morpheion_core import json_io as json
 from morpheion_core.core import check
 from storage import ROOT, sha
 
-USAGE = "export INPUT.json|INPUT.blend OUTPUT.blend [--verify] [--iterate]"
+USAGE = "export D_ID|INPUT.json|INPUT.blend OUTPUT.blend [--verify] [--iterate]"
 
 
 def _native(work, src, phase):
@@ -45,7 +45,15 @@ def command(args):
     flags = args[2:]
     check(len(args) >= 2 and set(flags) <= {"--verify", "--iterate"} and len(set(flags)) == len(flags), USAGE)
     iterate = "--iterate" in flags
-    src, target = map(Path, args[:2])
+    from model_input import is_id, read_model
+
+    source = str(args[0])
+    target = Path(args[1])
+    if is_id(source) or source == "-" or source.lstrip().startswith("{"):
+        from loft_payload import publish
+        src = publish(read_model(source))
+    else:
+        src = Path(source)
     for path in (src, target, target.parent):
         check_path(path)
     check(src.is_file() and src.suffix.lower() in (".json", ".blend"), USAGE)
@@ -60,10 +68,8 @@ def command(args):
     environment = {}
     if src.suffix.lower() == ".json":
         from session_client import study
-        from station import read_recipe
-
         from starters import STARTERS, identify
-        recipe = read_recipe(str(src))
+        recipe = read_model(str(src))
         kind = identify(recipe)
         if kind in STARTERS:
             check("allowed_intersections" not in recipe, "allowed_intersections 只用于有名称的组合放样")

@@ -691,7 +691,23 @@ def requested_items(args):
     return ids
 
 
+def _head_request(args):
+    from head_workflow import request_argv
+
+    public = json.external(args)
+    outer = {k: public.pop(k) for k in ("task", "item", "items", "output", "summary") if k in public}
+    argv = request_argv(public)
+    if "export" in public:
+        path = local(public["export"])
+        check(not path.is_relative_to(HOME), "请将模型导出到工作区，不能写入工具缓存")
+    if "summary" not in outer:
+        outer["summary"] = not public.get("verbose", False)
+    return dict(json.loads(wire.dumps(outer)), argv=argv)
+
+
 def execute(folder, args, diagnose=False):
+    if not diagnose and any(k in args for k in ("action", "标识", "adjust", "params", "type", "export")):
+        args = _head_request(args)
     ids = requested_items(args)
     whole = args.get("bind_spec", False)
     check(type(whole) is bool and not (whole and (ids or diagnose)), "bind_spec 不可与 item、items 或诊断混用")
@@ -725,7 +741,8 @@ def execute(folder, args, diagnose=False):
     )
     auxiliary = (
         argv[0] in ("start", "stop", "refresh", "plugins", "help", "init", "status", "plan", "audit", "report")
-        or any(flag in argv for flag in ("--help", "--report", "--status", "--stop", "--quick"))
+        or any(flag in argv for flag in ("--help", "--report", "--status", "--stop"))
+        or ("--quick" in argv and argv[0] not in ("generate", "sculpt"))
         or (argv[:2] in (["inspect", "--delivery"], ["generate", "head"]) and "--list" in argv)
         or argv in (["generate", "head", "--list-ears"], ["sculpt", "--list-ears"])
         or argv[:3] == ["detail", "--surface", "--check"]
@@ -770,20 +787,26 @@ def execute(folder, args, diagnose=False):
                 and output.parent.is_dir(),
                 "输出必须是现有目录中的新文件",
             )
+        if output and "--export" in argv and argv.index("--export") + 1 < len(argv):
+            check(output != (ROOT / argv[argv.index("--export")+1]).resolve(), "模型与回执请指定不同的输出文件")
         code, data, raw = command(argv, args.get("stdin"), worker=not diagnose)
         out = {"退出码": code, "类别": kind, "拦截": code == 2, "结果": data, "验收": 0}
-        if argv[0] in ("sculpt", "brush", "preview", "layers") and type(data) is dict:
+        if argv[0] in ("generate", "sculpt", "brush", "preview", "layers") and type(data) is dict:
+            model = data.get("标识") or data.get("雕刻码")
+            if not code and re.fullmatch(r"D[0-9a-f]{20}", str(model)):
+                out["标识"] = model
             for key in ("雕刻码", "上一步", "resume_sculpt_id"):
                 if (not code or key == "resume_sculpt_id") and re.fullmatch(r"D[0-9a-f]{20}", str(data.get(key))):
                     out[key] = data[key]
         if (isinstance(data, dict) and data.get("preview_sheet")
-                and ((argv[0] in ("loft", "views") and "--quick" in argv) or argv[0] in ("surface-scan", "diagnose"))):
+                and ((argv[0] in ("loft", "views", "sculpt", "generate") and "--quick" in argv) or argv[0] in ("surface-scan", "diagnose"))):
             out.update(preview_sheet=data["preview_sheet"], sheet_columns=data["sheet_columns"],
                        sheet_usage=data["sheet_usage"])
         if output:
             with output.open("x", encoding="utf-8", newline="") as f:
                 f.write(raw)
             out["输出"] = str(output.relative_to(ROOT))
+        portrait = (argv[0] == "sculpt" or argv[:2] == ["generate", "head"]) and isinstance(data, dict)
         compact = args.get("摘要") or len(raw) > LIMIT or len(dump(out)) > LIMIT
         if linked or compact or delivery:
             out["完整结果"] = save_result(folder, raw)
@@ -834,12 +857,42 @@ def execute(folder, args, diagnose=False):
                 out["结果"] = inventory_summary(data)
                 out["report_argv"] = ["report", out["完整结果"], "--level", "raw", "--pointer",
                                       "/mesh_inventory/0" if data["mesh_inventory"] else "/mesh_inventory"]
+            elif portrait and any(k in data for k in ("标识", "雕刻码", "resume_sculpt_id", "head_guidance", "保留原稿")):
+                out["结果"] = head_summary(data)
+                out["report_argv"] = ["report", out["完整结果"], "--level", "detail"]
             else:
                 out["结果"] = {**continuation(data), **overview(data)}
                 out["report_argv"] = ["report", out["完整结果"], "--level", "detail"]
             if type(data) is dict and "实测诊断" in data:
                 out["首选工具"] = data["实测诊断"].get("首选工具")
         return out
+
+
+def head_summary(data):
+    """Keep actionable evidence in a fixed budget and store full detail separately."""
+    kept = {"已截断": True}
+    for key in ("标识", "雕刻码", "上一步", "resume_sculpt_id", "保留原件", "保留原稿", "output_failure",
+                "错误", "error_code", "edit_committed", "completed_outputs", "verified", "project", "sha256",
+                "样件", "形检", "组数", "未过", "超差或缺测", "提示", "head_guidance", "generation_retry_argv",
+                "generation_retry_scope", "style_hint", "retry_argv", "recovery", "replay_failure",
+                "smooth_status", "smooth_effect", "requested_passes", "applied_passes", "requested_strength",
+                "applied_strength", "smooth_passes", "排除", "face_region", "邻区新增", "原峰度", "全窗峰度",
+                "回装", "开口边", "自交", "自交对", "回装未过", "回装提示", "has_face_layers", "crown_profile",
+                "feature_groups", "ears_enabled", "disabled_features", "head_proportions", "inspection_style",
+                "chin_transition", "配方文件", "ear_surface", "smooth_attempts", "replayed_strokes"):
+        if key in data and len(dump({**kept, key:data[key]})) < 3400:
+            kept[key] = data[key]
+    if isinstance(data.get("函数生成"), dict) and "配方文件" in data["函数生成"]:
+        kept["函数生成"] = {"配方文件":data["函数生成"]["配方文件"]}
+    if data.get("试算") and isinstance(data["试算"], list) and isinstance(data["试算"][-1], dict):
+        last = data["试算"][-1]
+        for key in ("未过", "超差或缺测", "提示"):
+            if key in last and len(dump(last[key])) < 550:
+                kept[key] = last[key]
+    if isinstance(data.get("head_blank"), dict):
+        blank = data["head_blank"]
+        kept["head_blank"] = {k:blank[k] for k in ("failed", "missing_lines", "crown_arch") if k in blank}
+    return kept
 
 
 def inventory_summary(data):
@@ -888,7 +941,7 @@ def continuation(data):
                 reduced = {k: section[k] for k in keys if k in section}
                 if len(dump(reduced)) <= 800 and len(dump(kept)) + len(dump(reduced)) < 1680:
                     kept[group] = reduced
-    for key in ("雕刻码", "上一步", "resume_sculpt_id", "保留原件", "形检", "disabled_features", "feature_groups", "ears_enabled", "replay_failure", "error_code", "recovery", "style_hint", "retry_argv", "inspection_style", "style_readings", "replayed_strokes", "样件编号", "配方文件", "样件",
+    for key in ("标识", "雕刻码", "上一步", "resume_sculpt_id", "保留原件", "形检", "smooth_status", "smooth_effect", "requested_passes", "applied_passes", "requested_strength", "head_guidance", "generation_retry_argv", "disabled_features", "feature_groups", "ears_enabled", "replay_failure", "error_code", "recovery", "style_hint", "retry_argv", "inspection_style", "style_readings", "replayed_strokes", "样件编号", "配方文件", "样件",
                 "工程", "project", "输出", "verified", "sha256", "复查码", "复测码", "未过", "提示", "原因", "排除",
                 "face_region", "smooth_passes", "center_mm", "guarded_vertices", "chin_transition", "curvature_comparison", "轮廓差mm", "邻区新增", "全窗峰度", "原峰度", "移量mm", "applied_strength", "vertex_index"):
         if key in data and len(dump(data[key])) <= 800 and len(dump({**kept, key: data[key]})) <= 1700:
@@ -913,7 +966,7 @@ def bounded(result, folder, preview=False):
     keep = ("任务", "累计", "退出码", "类别", "拦截", "验收", "完整结果", "输出", "首选工具",
             "已建清单", "基线已变", "总项数", "页码", "count", "next_offset", "reused", "recent_reports", "reuse_report",
             "binding_summary", "planned_spec_sha256", "check_count", "batch_size", "batch_count", "next_action",
-            "preview_sheet", "sheet_columns", "sheet_usage", "雕刻码", "上一步", "resume_sculpt_id")
+            "preview_sheet", "sheet_columns", "sheet_usage", "标识", "雕刻码", "上一步", "resume_sculpt_id")
     out = {k: result[k] for k in keep if k in result}
     out["已截断"] = True
     if preview:
@@ -976,7 +1029,8 @@ def bounded(result, folder, preview=False):
 def main(action, default_task, args):
     folder = workspace(args.get("task", default_task))
     os.environ["MORPHEION_AGENTKIT_SESSION"] = default_task
-    if args.get("preview"):
+    preview_only = action != "execute" and args.get("preview") is True
+    if preview_only:
         os.environ["MORPHEION_AGENTKIT_LOG"] = "0"
     if action == "search":
         result = search(args)
@@ -993,7 +1047,7 @@ def main(action, default_task, args):
         result = execute(folder, args, action != "execute")
     else:
         raise ValueError("未识别的操作")
-    return bounded(result, folder, args.get("preview"))
+    return bounded(result, folder, preview_only)
 
 
 if __name__ == "__main__":

@@ -115,7 +115,7 @@ def states(shape, pen):
     return out
 
 
-def generation_details(flags, params):
+def generation_details(flags, params, *, extract_only=False):
     """Split detail keys before C++ validates the independent blank parameters."""
     from interface import FLAGS
     from head_controls import LIMITS, PROPORTIONS
@@ -138,6 +138,8 @@ def generation_details(flags, params):
             elif name != "ear_preset":
                 check(type(value) in (float, int), name + " 需要数值")
             flags.extend([flag, str(value)])
+    if extract_only:
+        return
     rest, edits, face = [], [], False
     while flags:
         flag = flags.pop(0)

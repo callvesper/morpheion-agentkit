@@ -8,6 +8,8 @@
 ./studio/cli stop
 ```
 
+支持直接传当前工作区的 D 码和带有效模型引用的生成、雕刻成功回执。例如 `./studio/cli export D_ID head.blend --verify`。失败回执请改用显式恢复码。
+
 第一个命令按需调用放样后台生成样件，保留内嵌配方。第二个命令只读取显式输入的工程。两种输入都会另外调用两个独立的 Blender 进程，分别完成另存前测量和另存后冷开复查。临时进程关闭自动脚本执行，用户文件不会送入可复用的后台。默认总是复验，`--verify` 可以省略。
 
 - **专项配方**　`example locks`、`example ornaments` 和 `example material` 的 JSON 可直接导出静态发束、珠饰和材质试片，无需安装侧栏。复合饰组先用 `ornaments` 生成零件配方。运动与插件联测继续使用对应工作台的 `--motion` 或 `--project`。

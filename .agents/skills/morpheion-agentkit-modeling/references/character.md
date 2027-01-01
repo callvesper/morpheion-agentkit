@@ -14,6 +14,8 @@
 
 ## 分开检查五官和耳廓
 
+生成或雕刻可同传 `--inspect head --validate --quick --gray --export head.blend`。用上次成功的 `model_id` 或回执文件续雕。失败看 `head_guidance` 和 `generation_retry_argv`。若已返回 `edit_committed`，只重试输出。平滑后看 `smooth_status`、`smooth_effect` 和 `smooth_attempts`，混合结果需复查邻区与原峰。
+
 `generate head` 默认只出裸坯。只加耳时用 `generate head --ear-preset elf`，先看轮廓和耳根。需要头面层时用 `generate head --features on --eyes off --ears on`，保留眉弓、鼻和嘴，先查眼周底面。已有头面层用 `sculpt D_ID --eyes on --eye-height 1 --nose-position -.5` 恢复眼部，眼部上移 1 mm、鼻部下移 0.5 mm。眉、鼻、嘴可分别用 `--brows`、`--nose`、`--mouth` 开关。眼球面和唇部浮雕仅代表头壳。
 
 用 `generate head --list-ears` 查四个耳型和轮廓控制点。`--ear-left` 指模型 +X，`--ear-right` 指 −X。按[五官和耳廓](../../../../studio/head_blank.md#五官和耳廓)先选预设，再改长度和朝向。横展角选择要拉伸的轮缘部位，仰角与后偏角决定延伸方向。换预设会清除该级耳型调整及下级覆盖。用 `--ear-left '{}'` 让左耳恢复跟随共同设置。复查左右耳根、接区、耳背间隙和轮缘厚度，避免正面轮廓遮住耳后穿插。

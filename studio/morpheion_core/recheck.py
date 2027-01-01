@@ -8,7 +8,7 @@ from .core import check,distances,risk
 
 
 @measured
-def evaluate(p,q,f,g,k,radius,protected,*,base=None,repair=True,outline=False,volume=False,limit=1.0):
+def evaluate(p,q,f,g,k,radius,protected,*,base=None,repair=True,outline=False,volume=False,limit=1.0,smoothing=False):
     check(p.shape==q.shape and f.shape==g.shape,"前后拓扑不可比")
     if base is None:base=scan(p,f,fields=True)
     old,a=base
@@ -63,7 +63,8 @@ def evaluate(p,q,f,g,k,radius,protected,*,base=None,repair=True,outline=False,vo
     require(not lost.any(),"出现新增缺测")
     require(not ((~valid)&moved).any(),"作用区有缺测点")
     require(rise is not None and rise<=2.,"同边增角超限")
-    require(not (valid&(before<=LIMIT)&(after>LIMIT)).any(),"出现新增超限点")
+    crossed = valid & (before <= LIMIT) & (after > LIMIT)
+    require(not crossed.any(), "出现新增超限点")
     require(not (valid&~zone&(after>LIMIT)&(diff>.05)).any(),"邻区折角增加")
     if repair:
         require(valid[k] and after[k]<before[k],"原峰未降")
@@ -81,11 +82,61 @@ def evaluate(p,q,f,g,k,radius,protected,*,base=None,repair=True,outline=False,vo
                     peak_abs_per_mm=pair(np.max(abs(x)), np.max(abs(y))),
                     max_delta_per_mm=round(float(np.max(abs(y-x))), 7))
     comparison = dict(window=curvature(zone), neighbor=curvature(near & ~zone))
-    return dict(通过=not alerts,curvature_comparison=comparison,需复核=list(dict.fromkeys(alerts)),原峰点=k,原峰同位度=pair(before[k],after[k]) if valid[k] else None,
+    extra = {}
+    if smoothing:
+        # Smoothing has a narrower remit than a deliberate reshape. Never
+        # accept a newly corroborated crease, even at a previously flagged
+        # single-scale site or when a distant lip dominates the window peak.
+        corroborated = valid & ~a["stable"] & b["stable"]
+        window = regions["全窗"]
+        require(valid[k] and regions["邻区"]["可比点"], "平滑落点或邻区缺测")
+        require(not corroborated.any(), "新增双尺度一致折痕")
+        if window["可比点"]:
+            peak, now = window["原峰点"], window["现峰点"]
+            require(after[now] <= before[peak] + 1e-4, "平滑后全窗峰增大")
+        extra["smooth_measurement"] = smooth_measurement(
+            p, q, k, window, before, after, valid, crossed, corroborated, comparison)
+    return dict(通过=not alerts,curvature_comparison=comparison,需复核=list(dict.fromkeys(alerts)),原峰点=k,原峰同位度=pair(before[k],after[k]) if valid[k] else None, **extra,
                 分区=regions,现峰点=regions['全窗'].get('现峰点'),同边复核=tests,同边最大增角度=rise,
                 最大位移mm=round(float(jump.max()),7),保护点数=int(protected.sum()),保护最大偏差mm=round(protected_shift,8),
                 轮廓支持差mm=round(support,8),体量变化mm3=round(dv,8),等效厚度mm=round(h,9),
                 新增缺测=int(lost.sum()),三角划分一致=bool(np.array_equal(f,g)),覆盖前后=[old["覆盖"],new["覆盖"]])
+
+
+def smooth_measurement(p, q, k, window, before, after, valid, crossed, corroborated, comparison):
+    """Compact material witnesses. Counts cover the mesh, examples show the largest rises."""
+    result = dict(limit_deg=LIMIT, new_exceedances=int(crossed.sum()),
+                  new_stable_creases=int(corroborated.sum()))
+    ids = np.flatnonzero(crossed | corroborated)
+    if len(ids):
+        order = np.argsort(-(after[ids]-before[ids]), kind="stable")
+        result["witnesses"] = [
+            dict(vertex_index=int(i), at_mm=p[i].round(5).tolist(),
+                 angles_deg=np.round([before[i], after[i]], 6).tolist(),
+                 crossed=bool(crossed[i]), newly_stable=bool(corroborated[i]))
+            for i in ids[order[:2]]
+        ]
+    if window["可比点"]:
+        peak, now = window["原峰点"], window["现峰点"]
+        result.update(全窗峰度=window["全窗峰度"], peak_indices=[peak, now],
+                      peak_at_mm=q[now].round(5).tolist())
+        if peak != now:
+            result["prior_peak_at_mm"] = p[peak].round(5).tolist()
+    if valid[k]:
+        result["center_deg"] = np.round([before[k], after[k]], 6).tolist()
+    if valid[k] and window["可比点"] and comparison["window"]["samples"]:
+        # Safety and effect are separate. A better centre alone says
+        # nothing about the rest of the measured patch.
+        rms = comparison["window"]["rms_per_mm"]
+        result["rms_per_mm"] = rms
+        measures = [result["center_deg"], window["全窗峰度"], rms, comparison["window"]["peak_abs_per_mm"]]
+        if not any(y < x for x, y in measures):
+            result["effect"] = "no_measured_gain"
+        elif any(y > x for x, y in measures) or not any(y < x for x, y in measures[1:]):
+            result["effect"] = "mixed"
+        else:
+            result["effect"] = "improved"
+    return result
 
 
 def trials(hit,fixed=None):
@@ -94,19 +145,34 @@ def trials(hit,fixed=None):
     return [(name,r,a) for r in radii for name,a in (('重塑',1.),('平滑',.75))]
 
 
-def rank(m,p,f,k,choices,opts,base,auto):
+def preview(m, p, f, k, mode, radius, value, opts, base, locked, *, auto=False, smoothing=False):
+    """Fit in the unchanged cage and score on the actual base triangulation."""
     from . import surface_brush as brush
+
+    pen = brush.stroke(m, k, mode, radius, value, **opts)
+    _, q = brush.apply(m, pen)
+    if "face_guard" in opts:
+        locked = locked | (brush.guard_weight(p, opts["face_guard"]) == 0)
+    row = evaluate(p, p+(q-m["v"]), f, f, k, radius, locked, base=base, repair=auto,
+                   outline=opts.get("保持轮廓"), volume=opts.get("保持体量"),
+                   limit=opts.get("限移", 1.), smoothing=smoothing)
+    return pen, row
+
+
+def check_cage(m, p):
+    check(len(m["v"]) == len(p) and np.max(abs(m["v"]-p)) < 1.e-4,
+          "回读与原配方点位不符，请确认变换和手动修改")
+
+
+def rank(m,p,f,k,choices,opts,base,auto):
     from .inspect_surface import restrictions
-    check(len(m["v"])==len(p) and np.max(abs(m["v"]-p))<1.e-4,"回读与原配方点位不符，请确认变换和手动修改")
+    check_cage(m, p)
     locked,_=restrictions(p,f,opts["保护球"])
     options=[]
     rejected=[]
     for mode,radius,value in choices:
         try:
-            pen=brush.stroke(m,k,mode,radius,value,**opts)
-            stats,q=brush.apply(m,pen)
-            # Fit in the original cage, score on the actual base triangulation.
-            row=evaluate(p,p+(q-m["v"]),f,f,k,radius,locked,base=base,repair=auto,outline=opts.get("保持轮廓"),volume=opts.get("保持体量"),limit=opts.get('限移',1.))
+            pen,row=preview(m,p,f,k,mode,radius,value,opts,base,locked,auto=auto)
             if not row["通过"]:raise ValueError('、'.join(row["需复核"]))
             score=row['分区']['全窗']['全窗峰度'][1]+row['最大位移mm']*.05+abs(row['等效厚度mm'])
             options.append((score,pen))

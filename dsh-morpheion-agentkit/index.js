@@ -45,6 +45,72 @@ const intent = {
   inputs: labels('已有输入角色名，具体值见能力目录。'),
 }
 
+// The command line owns geometry limits. Keep the argument vocabulary closed
+// here as well, including nested objects, while sharing the flat numeric keys.
+const bool = {type:'boolean'}
+const scalar = {type:'number'}
+const choice = (...names) => ({type:'string', enum:names})
+const either = other => ({oneOf:[bool, other]})
+const options = (fields, patterns = {}) => ({...object(fields), minProperties:1, patternProperties:patterns})
+const pair = {type:'array', minItems:2, maxItems:2, items:scalar}
+const outline = {type:'array', minItems:20, maxItems:20, items:pair}
+const earPreset = choice('normal','elf','horizontal','airplane')
+const earNumbers = '(length|sharpness|width|bend|elevation|spread|sweep|rim|bowl|lobe)'
+const earSide = prefix => ({...object({}), patternProperties:{
+  ['^'+prefix+'preset$']:earPreset, ['^'+prefix+'outline$']:outline, ['^'+prefix+earNumbers+'$']:scalar,
+}})
+const earFields = {ear_preset:earPreset, ear_outline:outline}
+const earPatterns = {['^ear_'+earNumbers+'$']:scalar, '^ear_(left|right)$':earSide('ear_')}
+const facial = (...names) => either(options({
+  enabled:bool, strength:{type:'number', minimum:0, maximum:3},
+  ...Object.fromEntries(names.map(name=>[name, scalar])),
+}))
+const details = {
+  features:bool, eyes:facial('width','gap','tip','height','position'), brows:facial(),
+  nose:facial('width','position','projection','height'), mouth:facial('width','height','position','corner'),
+  ears:either(options({enabled:bool, preset:earPreset, outline},{
+    ['^'+earNumbers+'$']:scalar, '^(left|right)$':earSide('(ear_)?'),
+  })),
+  ...earFields, ear_params:options(earFields, earPatterns),
+  nose_projection:scalar, nose_position:scalar, eye_height:scalar, mouth_height:scalar, lower_face_height:scalar,
+}
+const detailPatterns = {
+  ...earPatterns,
+  '^(eye_(width|gap|tip|position)|nose_(width|height)|mouth_(width|position|corner)|chin_(length|width|roundness|support)|jaw_width|ear_(span|height|root|shape|tilt|blend))$':scalar,
+}
+const headRequest = {
+  action:choice('generate','adjust','sculpt'), type:choice('head'),
+  model_id:string('已有 D 码、配方或成功回执路径。提供后默认调整。'),
+  preset:choice('oval','round','long','square','heart','chibi'), multiplier:{type:'integer',enum:[1,2]},
+  add_features:flag('给尚未雕刻的头坯加入五官层。'),
+  params:{...options({...details, head_basis:{type:'integer',enum:[0,1]},
+    crown_profile:{oneOf:[choice('current','legacy'),{type:'number',enum:[0,1]}]}}, {
+    ...detailPatterns,
+    '^(asymmetry|contour_blend|face_(height_scale|width_scale|width_support)|forehead_(height|slope)|midface_(height|support)|head_depth|skull_(width|arc)|model_crown|crown_follow|temple_arc|cheekbone_widening|lower_cheek_(widening|taper)|cheek_(offset|turn)|jaw_(width_factor|offset)|chin_(length_offset|width_offset|forward|arc)|neck_width_offset)$':scalar,
+  }), description:'生成参数。眼眉鼻嘴耳接受布尔或分组对象。例 {"eyes":{"height":0.5},"ears":{"preset":"elf","length":36,"left":{"bend":1}}}。outline 给 20 对坐标。'},
+  adjust:{...options(details, detailPatterns),
+    description:'续雕增量，单位 mm。例 {"eye_height":1,"nose_position":0.5,"nose_projection":-1,"mouth_height":1,"ears":false}。也接受与 params 相同的五官组。'},
+  style:choice('stylized'), inspect:choice('head','head-blank','ear','jaw'),
+  validate:flag('回装复测'), sample:flag('保存库样件'), verbose,
+  preview:{...either(choice('gray','quick')), description:'true 生成灰模快览。'},
+  export:string('另存新的 .blend 并冷开复验。'),
+}
+
+// Both object properties and matching patterns apply in JSON Schema.
+// Publish the identical nested controls once while retaining each mode’s
+// named fields and separate numeric allowlist. Execution uses the full rules.
+function headSchema(parameters) {
+  const properties = {...parameters.properties}
+  const groups = ['eyes','brows','nose','mouth','ears','ear_params']
+  const shared = Object.fromEntries(groups.map(k => [k, details[k]]))
+  for (const mode of ['params','adjust']) {
+    const fields = {...properties[mode].properties}
+    for (const key of groups) fields[key] = {}
+    properties[mode] = {...properties[mode], properties:fields}
+  }
+  return {...parameters, properties, patternProperties:{'^(params|adjust)$':{type:'object',properties:shared}}}
+}
+
 const tools = {
   plan: ['按一个或多个造型问题生成待查清单。相同任务追加去重，不会重置旧结论。', {
     query: string('用逗号分开的部位、姿态、症状或主题。提供 checks 或 intent 时可省略。'),
@@ -62,12 +128,13 @@ const tools = {
     limit: {type:'integer', minimum:1, maximum:100, description:'每页条数，1–100。'},
     offset: {type:'integer', minimum:0, description:'结果偏移，第一页从 0 开始。'},
   }],
-  execute: ['在会话工作目录运行造型台 CLI，含 Blender 求值。小鼻浅颏形检用 --style stylized，下唇下方用 --smooth below-lip。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
+  execute: ['生成头模用 action=generate 和 params，续雕用 model_id 和 adjust。也可给 argv 或 reuse_report，三种方式任选其一。小鼻浅颏形检用 --style stylized，下唇下方用 --smooth below-lip。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
+    ...headRequest,
     argv: array('CLI 参数，首项为英文命令，如 ["loft","knob.json","--validate","--next"]。不含 shell 或 cli 前缀。'),
-    reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item、items 或 bind_spec。与 argv 二选一。'),
+    reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item、items 或 bind_spec。'),
     bind_spec: flag('按本任务 from_spec 登记的完整路径与摘要一次关联全部项。配合 inspect --delivery --spec 或 reuse_report，核对 binding_summary。与 item、items 互斥。'),
     items: {...array('关联多项结构化检查，填写不同的待查项 ID。与 item 二选一。'), minItems:1, maxItems:32, uniqueItems:true},
-    summary: flag('保留 sculpt_id、样件或工程路径和完整报告。形检失败时查看 resume_sculpt_id，不会生成新雕刻码。'),
+    summary: flag('头模默认摘要，保留 model_id、预览与工程路径。失败时查看 resume_sculpt_id 和 edit_committed。'),
     task, item, stdin: string('仅在参数使用 - 时提供的标准输入文本。'),
     output: string('将 stdout 原样保存在工作区内的新文件，如 knob.json。已有文件拒写。'),
   }],
@@ -92,8 +159,15 @@ const tools = {
 // Copy only JSON values that passed validation, including each array element.
 function validate(value, spec, path) {
   const invalid = () => { throw Error('参数无效 ' + path) }
+  if (spec.oneOf) {
+    // All alternatives above have disjoint JSON types.
+    const branch = spec.oneOf.find(option => option.type === typeof value)
+    if (!branch) invalid()
+    return validate(value, branch, path)
+  }
   if (spec.type === 'object') {
     if (!value || typeof value !== 'object' || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) invalid()
+    if (spec.minProperties && Object.keys(value).length < spec.minProperties) invalid()
     for (const key of spec.required) if (!Object.hasOwn(value, key)) throw Error('缺少 ' + path + '.' + key)
     const out = Object.create(null)
     for (const key of Reflect.ownKeys(value)) {
@@ -139,7 +213,25 @@ function validateMode(action, args) {
   if (action === 'execute' && args.item !== undefined && args.items !== undefined) {
     throw Error('item 与 items 二选一')
   }
-  if (action === 'execute' && ('argv' in args) === ('reuse_report' in args)) throw Error('提供 argv 或 reuse_report 其中一项')
+  if (action === 'execute') {
+    const head = Object.keys(headRequest).some(key => Object.hasOwn(args,key))
+    if (Number('argv' in args) + Number('reuse_report' in args) + Number(head) !== 1) {
+      throw Error('请单独提供 argv、reuse_report 或结构化头模请求')
+    }
+    if (!head) return
+    if ('stdin' in args || 'bind_spec' in args) throw Error('头模请求不接受 stdin 或 bind_spec')
+    args.action ??= 'model_id' in args ? 'adjust' : 'generate'
+    if (args.action === 'generate') {
+      if ('model_id' in args || 'add_features' in args || 'adjust' in args) throw Error('生成用 params，续雕用 model_id 和 adjust')
+    } else {
+      if (!args.model_id?.trim() || args.model_id.startsWith('-')) throw Error('续雕需要 model_id 或配方路径')
+      if ('params' in args || 'preset' in args || 'multiplier' in args) throw Error('续雕用 adjust，preset 和 multiplier 仅用于生成')
+    }
+    if ('export' in args && (args.export.startsWith('-') || !args.export.toLowerCase().endsWith('.blend'))) {
+      throw Error('export 需要新的 .blend 路径')
+    }
+    return
+  }
   if (action !== 'plan' || 'from_spec' in args) return
   const structured = Object.keys(intent).some(key => Object.hasOwn(args, key))
   if (args.intent && structured) throw Error('intent 与顶层意图字段二选一')
@@ -197,7 +289,7 @@ export function apply(ctx, config = {}) {
     const parameters = object(properties, required)
     ctx.tools.register({
       name: 'morpheion_agentkit_' + action, description,
-      parameters,
+      parameters:action === 'execute' ? headSchema(parameters) : parameters,
       output: {schema:{type:'string'}, render: (_, text) => [{type:'text', text}]},
       async execute(args, exec) {
         const validated = validate(args, parameters, action)

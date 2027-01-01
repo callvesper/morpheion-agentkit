@@ -42,7 +42,7 @@ class Blank(unittest.TestCase):
             # The follow gain only has a displacement to distribute on a raised or lowered vault.
             args = dict(粗模=1, 肖像=1, head_basis=basis, 颅顶=-4)
             p, f, knobs = blank(code, args)
-            controls = knobs.keys() - {"粗模", "肖像", "head_basis", "试验"}
+            controls = knobs.keys() - {"粗模", "肖像", "head_basis", "试验", "crown_profile"}
             self.assertEqual(len(controls), 28)
             for key in sorted(controls):
                 with self.subTest(basis=basis, parameter=json_io.field(key)):

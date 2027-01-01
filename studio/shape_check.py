@@ -234,6 +234,8 @@ def command(args, verbose, quiet):
     import shlex
 
     from loft_payload import publish
+    from head_guidance import guidance
+    from morpheion_core.atelier import component
     from morpheion_core.routes import canonical
 
     check(len(args) >= 2, "形检 配方/- profiles.json [--对照 原稿] [--查 名称] [--回装]")
@@ -256,9 +258,12 @@ def command(args, verbose, quiet):
     check(style is None or task == "头面", "--style stylized 仅用于 inspect D_ID head")
     if task == "head-blank":
         check(key is None, "head-blank 检查两侧完整区域，不支持 --query")
-        data, info, _ = check_shape(path, [], live, quiet, verbose, blank=True)
+        data, info, raw = check_shape(path, [], live, quiet, verbose, blank=True)
         out = dict(范围="实际求值三角面" if live else "离线三角面", **info,
                    未过=data["failed"], head_blank=data)
+        out.update(guidance(component(raw)["形体"], data, blank=True, live=live))
+        if data["failed"] and "head_guidance" in out:
+            out["提示"] = [item["reason"] for item in out["head_guidance"]]
         if old is not None:
             prior, _, _ = check_shape(old, [], live, quiet, verbose, blank=True)
             out["reference_blank"] = prior
@@ -287,6 +292,10 @@ def command(args, verbose, quiet):
         out["reference_ear_surface"] = meta["ear_surface"]
     out.update(jaw_check.advisory(result))
     out.update(style_report(result, style))
+    if task == "头面":
+        out.update(guidance(component(raw)["形体"], result, style=style, live=live))
+        if bad and "head_guidance" in out:
+            out["提示"] = [item["reason"] for item in out["head_guidance"]]
     if verbose:
         out.update(截线=result)
         if prior is not None:

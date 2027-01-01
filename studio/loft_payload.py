@@ -18,8 +18,17 @@ TAG = "函数配方摘要"
 def path_for(key):
     check(type(key) is str and re.fullmatch("[a-f0-9]{64}", key), "函数配方摘要无效")
     folder = CACHE / "recipes"
-    check(not folder.is_symlink(), "函数件目录不能是链接")
+    check(not CACHE.is_symlink() and not folder.is_symlink(), "函数件目录不能是链接")
     return folder / (key + ".json")
+
+
+def published_key(value):
+    """A receipt may name only the exact content address issued by this installation."""
+    check(type(value) is str, "回执需要本安装生成的 recipe_file 字符串")
+    key = Path(value).stem
+    check(re.fullmatch("[a-f0-9]{64}", key) and str(path_for(key)) == value,
+          "仅接受本安装发布的配方路径，请用本工作区的 D 码或直接给自足配方文件")
+    return key
 
 
 def read(key):
@@ -72,8 +81,6 @@ def restore(recipe):
 
 def report_inputs(report, *, baseline=False, task=None):
     """A report may reference only immutable published recipes from this installation."""
-    from pathlib import Path
-
     check(type(report) is dict, "需要 JSON 报告")
     if not baseline:
         check(not report.get("未过"), "报告未通过，只能复查原始输入")
@@ -85,7 +92,5 @@ def report_inputs(report, *, baseline=False, task=None):
     for field in keys:
         value = report.get(field)
         check(isinstance(value, str), f"报告缺少{field}")
-        key = Path(value).stem
-        check(str(path_for(key)) == value, "仅接受本安装发布的配方")
-        items.append(read(key))
+        items.append(read(published_key(value)))
     return items

@@ -248,6 +248,37 @@ try {
   assert.deepEqual(fresh.current_items.map(r=>r.category),checks.map(r=>r.category))
   const items=['F2','F3','F5']
   if(process.platform==='linux'){
+    const head=args=>resume('morpheion_agentkit_execute',args)
+    for (const bad of [
+      {argv:['status'],params:{eyes:true}}, {action:'generate',reuse_report:'proof.json'},
+      {action:'adjust',adjust:{eye_height:1}}, {model_id:'D_BAD',params:{eyes:false}},
+      {action:'generate',params:{ears:{outline:[[1,2]]}}}, {params:{eyes:{width:true}}},
+      {params:{ears:{left:{bend:'one'}}}}, {params:{brows:{unknown:1}}},
+      {params:{unknown_option:0}}, {params:{crown_profile:'untested'}},
+    ]) await assert.rejects(head(bad))
+    const made=await head({action:'generate',type:'head',multiplier:1,
+      params:{eyes:{height:.5},nose:{position:.3},mouth:{width:1},ears:{preset:'elf',length:36}},
+      inspect:'head',validate:true,preview:'gray',export:'generated-head.blend'})
+    assert.equal(made.exit_code,0,JSON.stringify(made).slice(0,900))
+    assert.match(made.model_id,/^D[0-9a-f]{20}$/)
+    assert.ok(made.full_result && made.model_results.truncated)
+    assert.ok(existsSync(made.preview_sheet))
+    assert.equal(made.model_results.verified,true)
+    assert.ok(existsSync(made.model_results.project))
+    const edited=await head({model_id:made.model_id,
+      adjust:{eye_height:.5,nose_projection:-.25,eyes:false,brows:true,ears:{left:{bend:1}}},
+      preview:true})
+    assert.equal(edited.exit_code,0,JSON.stringify(edited).slice(0,900))
+    assert.notEqual(edited.model_id,made.model_id)
+    assert.equal(edited.model_id,edited.sculpt_id)
+    assert.ok(existsSync(edited.preview_sheet))
+    await writeFile('head-receipt.json',JSON.stringify(edited))
+    const undone=await head({argv:['sculpt','head-receipt.json','--undo'],summary:true})
+    assert.equal(undone.model_id,made.model_id)
+    const blank=await head({action:'generate',params:{head_basis:0,crown_profile:'legacy'},preview:false})
+    const detail=await head({model_id:blank.model_id,add_features:true,adjust:{mouth:true,ears:false}})
+    assert.equal(detail.exit_code,0)
+    assert.equal(detail.parent_sculpt_id,blank.model_id)
     const shot=await resume('morpheion_agentkit_execute',{...qa,items,argv:[
       'loft','knob.json','--render','--quick','--size','128','160','--output','quick-check']})
     assert.equal(shot.model_results.preview_only,true)

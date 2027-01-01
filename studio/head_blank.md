@@ -31,7 +31,7 @@
 
 ## 直接输入和微调
 
-脸型仅提供初值。头坯本身支持下方 28 项连续控制和 `--head-basis`。把 JSON 键的下划线换成短横线，加上 `--`。同一条命令中，数值选项与 `--params` 可以混用，同一键只写一次。已生成的裸坯可以用 `--reuse FILE` 沿用参数再改单项。先选定基底，再设置比例和添加五官。
+脸型仅提供初值。头坯本身支持下方 28 项连续控制，另用 `--head-basis` 选择基底、`--crown-profile` 选择颅顶曲线。把 JSON 键的下划线换成短横线，加上 `--`。同一条命令中，数值选项与 `--params` 可以混用，同一键只写一次。已生成的裸坯可以用 `--reuse FILE` 沿用参数再改单项。先选定基底，再设置比例和添加五官。
 
 ```sh
 ./cli generate head --preset round --face-height-scale .72 --chin-width-offset 1 --multiplier 2 --inspect head-blank --validate
@@ -47,6 +47,48 @@
 ```
 
 建议在生成阶段用 `--face-height-scale` 做整体缩短，再用 `--midface-height`、`--lower-face-height` 和 `--chin-length-offset` 微调。脸长倍率低于 0.90 时，额外缩短以 Z=104 为中心分摊到眉眼和下巴，颌底随动。二次雕刻时的 `--lower-face-height` 是追加量，`--chin-length` 改动已有下巴。检查组和内置笔跟随新的眼、鼻、口、颏位置。自定义笔保留作者坐标。短脸建议用 2 倍密度复核上睑和耳前接区。短脸用肖像基底时，取样前按固定 UV 跨度混合相邻控制环，减轻缩短后聚在一起的浅带。用颅面基底时，随压缩减弱颏尖笔压，保留独立的下唇支撑。
+
+### 一次调用生成、复查和导出
+
+在 DSH 的 `morpheion_agentkit_execute` 里直接提交下面的对象。文件名必须未占用。也可以继续传 `argv`，两种写法分开使用。
+
+```json
+{"action":"generate","type":"head","params":{"eyes":{"position":0.5},"mouth":{"width":1},"nose":{"position":0.3},"ears":{"preset":"elf","left":{"length":34}}},"inspect":"head","validate":true,"preview":"gray","export":"first.blend"}
+```
+
+把上一步成功返回的 `model_id` 填入下一次请求。已有五官时直接改量，首次在裸坯上加五官可给 `add_features:true`。
+
+```json
+{"model_id":"D_ID","adjust":{"eye_height":1,"mouth_width":2,"nose_position":0.5},"inspect":"head","validate":true,"preview":"gray","export":"second.blend"}
+```
+
+结构化请求默认返回摘要和 `full_result`。用 `summary:false` 读取常规回执，超长时仍会保存完整文件。预览看 `preview_sheet`，导出看 `model_results.project` 和 `verified`。形检失败时不继续输出。若编辑成功后输出失败，`edit_committed:true` 表示编辑已经生效，用 `resume_sculpt_id` 直接重试失败的输出，避免重复施加增量。
+
+同一安装及工作区中，`sculpt`、`inspect`、`loft`、`generate head --reuse` 和 `export` 可使用 D 码、配方文件或生成及雕刻的成功回执。支持完整 DSH 外层 JSON 和有模型引用的摘要。保存独立配方请用 `sculpt D_ID --recipe`，把输出另存为 JSON。跨工作区或升级后请优先使用独立配方。失败回执、冲突标识和伪造缓存路径会被拒绝。
+
+### 命令行组合
+
+```sh
+./cli generate head --features on --ear-preset elf --inspect head --validate --quick --gray --export head.blend
+./cli sculpt D_ID --adjust '{"eyes":{"position":1},"mouth":{"width":2},"nose":{"projection":-0.5}}' --inspect head --validate --quick --gray --export tuned.blend
+./cli export D_ID next.blend --verify
+```
+
+上面每一行都是一次调用。第二、三行请替换 D_ID。给 `--sample` 可保留样件路径，需要时再单独导出。组合快览用 `--preview-size 宽 高`，生成器原有 `--size 参数 轴 毫米` 用于尺寸反算。若想改变颅部或脸型初始值，用裸坯重新生成或同基底换坯。已有头面层不能重复加笔。
+
+| 操作 | 数值含义 |
+|---|---|
+| 生成时的脸型、颅顶、耳型参数 | 覆盖初值，耳型预设可再次用单项或左右耳数值覆盖 |
+| 雕刻时的比例、眼距、口宽与位置 | 在现有值上叠加，单位 mm。生成时的 lower_face_height 是底坯参数，雕刻时同名键是附加改量 |
+| `--eye-position`、`--mouth-position`、`--nose-position` | 沿 Z 轴移动。眼和嘴仍可写 `--eye-height`、`--mouth-height` |
+| `--nose-projection` | 鼻尖前突增量，旧名 `--nose-height` 仍可用 |
+| 组内 strength、耳型数值、分组开关 | 直接设值。对眼鼻嘴或眉弓设置 strength 会统一该组各层强度 |
+
+### 平滑的验收和退回
+
+用 `sculpt D_ID --smooth below-lip 6 .35 --passes 4 --style stylized` 调整唇下。先测请求值。需要降档时每次从同一原件试算，轮次逐步减半至一轮，之后依次试单轮半强度和四分之一强度。通过初筛的候选仍需 Blender 回装。新增越线点或双尺度一致折痕、峰值增大、翻面、保护区移动和邻区退化等仍会拦截。所有档位失败则回到原件。
+
+`smooth_status` 为 requested、reduced 或 rejected。`smooth_attempts` 记录各档轮次、强度、拒绝原因和可测的越线点。`smooth_effect` 分 improved、mixed 和 no_measured_gain。落点变顺且全窗未明显改善时看 mixed 和实际曲面。额外复验可用 `surface-scan` 的 `--reference` 比较同点序原件，分别看原有和新增超限点。
 
 ## 五官和耳廓
 
@@ -105,9 +147,42 @@
 
 `--model-crown` 改动较高处的颅顶，`--forehead-height` 从更靠下的额部开始起效。两项相加决定顶点的高度变化。例中共降低 20 mm。两项保持 0 时，联动系数不改变形体。
 
-`--crown-follow`（JSON 键 `crown_follow`）控制颅宽和前后半径跟随高度变化的程度。默认 0.6，可在 0 至 1 之间连续微调。降顶时系数越大，后枕和颞侧越向内收，额头前缘只轻微跟随。抬高时向外扩张会逐渐减缓。系数 0 关闭横向联动，纵向仍沿颅弧分布。系数是造型参数。单独控制最大宽度或后脑深度可配合 `--skull-width`、`--head-depth`，实际尺寸以回读为准。极端组合仍需复核颅顶拱高。
+`--crown-follow`（JSON 键 `crown_follow`）控制颅宽和前后半径跟随高度变化的程度。当前曲线默认 0.6，可在 0 至 1 之间连续微调。降顶时系数越大，后枕和颞侧越向内收，额头前缘只轻微跟随。抬高时向外扩张会逐渐减缓。系数 0 关闭横向联动，纵向仍沿颅弧分布。系数是造型参数。单独控制最大宽度或后脑深度可配合 `--skull-width`、`--head-depth`，实际尺寸以回读为准。极端组合仍需复核颅顶拱高。
 
 `head_blank.vault_outline` 从正侧和左右斜后 45° 追踪外轮廓，按弧长取样，能覆盖后枕接近垂直的部分。`half_span_mm` 的 5、10 对应总长 10、20 mm 的两段弦。每个视角的 `peak_deg`、`median_deg`、`at_mm` 分别给出峰值、中位数和峰值位置。两种跨度都出现局部集中时，`review_views_deg` 列出建议复查的视角。该提示保留造型选择。测不到外轮廓时，`missing_views_deg` 和 `failed` 会记录缺测。
+
+### 旧配方与曲线版本
+
+`--crown-profile current` 是新建默认值，使用从 `a1cd080` 起的颅顶曲线。横向联动和纵向分布分开控制。设 `--crown-follow 0` 只关闭横向联动，仍沿当前纵向曲线变形。精确重建 `854aca1` 头坯时用 `--crown-profile legacy`，旧曲线只沿 Z 调整，`crown_follow` 省略或给 0。底层参数 `crown_profile` 取 1 表示当前曲线、0 表示旧曲线。
+
+```sh
+./cli generate head --preset chibi --crown-profile legacy --multiplier 2 --inspect head-blank
+./cli generate head --preset chibi --crown-profile current --multiplier 2 --inspect head-blank
+```
+
+两版的预设表相同。以下为两种曲线按同一预设重新生成时的裸坯对比，1 倍、2 倍密度下最大位移读数一致。两版的点序、连接和各预设最高点均一致。
+
+| 预设 | 预设额高增量 mm | 最大顶点位移 mm |
+|---|---:|---:|
+| `oval`、`square` | 0 | 0 |
+| `round` | 2 | 0.846 |
+| `long`、`heart` | 3 | 1.246 |
+| `chibi` | 6 | 2.383 |
+
+保存的独立配方和工程不受预设更新影响。用 `--reuse FILE` 读取已知版本内置生成器的旧头坯配方时，按源摘要恢复对应曲线。`854aca1` 沿用旧曲线，`a1cd080` 和 `5261a2c` 沿用当前曲线及原联动值。普通头坯与 `cranium.cpp` 适配入口须各用原入口。兼容范围限头坯生成，后期耳廓、独立雕刻笔和外部脚本的结果需单独核对。
+
+### 预查颅顶中央拱高
+
+`head_blank.crown_arch` 与加五官后的 `head` 形检都沿 Z 测量 Y=8、−5 mm 两条横截线，从 X=−45 到 +45 mm，每条 65 点，拱高参考范围 14–22 mm。看 `readings_mm`、`bounds_mm`、`passed` 和 `missing`。裸坯阶段允许保留范围外的造型，`head_guidance` 会预告后续超差。截线缺测会使裸坯检查失败。加五官后按该范围验收，`--style stylized` 也保留这项检查。
+
+例如 `--preset round --head-basis 1 --face-height-scale .68` 在 2 倍密度下得到 10.665 和 11.259 mm。保持脸长不变，增加 `--skull-arc .8` 后读数为 18.215 和 18.610 mm。先预查，再用同一组头坯参数复核默认五官。
+
+```sh
+./cli generate head --preset round --head-basis 1 --face-height-scale .68 --multiplier 2 --inspect head-blank
+./cli generate head --preset round --head-basis 1 --face-height-scale .68 --skull-arc .8 --multiplier 2 --features on --inspect head --style stylized --validate
+```
+
+有可尝试的改量时，`generation_retry_argv` 给出重新生成的参数数组。它不会自动修改当前模型。已有自定义雕刻时先看建议所涵盖的范围，再对照原件复核笔触。
 
 ## 28 项连续控制
 
@@ -135,4 +210,4 @@
 - `chin_silhouette` 在左右 40° 轮廓分别量 12 和 20 mm 高度跨度的水平弦凹。两档筛查值依次为 0.10 和 0.15 mm。单档越线保留 `exceeded`，同侧两档越线或轮廓缺测会拦截。短脸前颊对角线两端随脸长走，斜向、侧向、轮廓弦长和转角间距维持物理单位。侧颌量尺平移量见 `jaw_shift_mm`。若上颌宽度截线在前区没有独立外轮廓，用 Y=−24 处双侧实际交点量边界，记录在 `clipped_widths_mm`。交点缺失或命中颈部仍报缺测。
 - 生成时加 `--inspect head-blank` 可直接筛查，并用 `--try-params` 给 1–12 组覆盖项，按顺序选择第一个合格的裸坯。全未通过则返回 2，不发布失败配方。`--validate` 复核所选曲面的 Blender 求值结果。
 - `sculpt FILE head --inspect head` 加入五官与双耳后再做头面检查。唇下自然转折和颏底缺测窗需单独读。形检合格不代表角色造型通过。
-- `--reuse` 要求同一源码摘要，沿用旧参数，不与预设混用。改大形并随形迁移已有雕刻用同基底 `--replace-base`。保存的独立配方和工程不会被新版本自动改写。D 码与工作区和算法版本绑定，跨版重新读取独立配方或生成底坯。
+- `--reuse` 沿用旧参数，不与预设混用。除上列明确兼容的内置版本外，要求同一源码摘要。改大形并随形迁移已有雕刻用同基底 `--replace-base`。保存的独立配方和工程不会被新版本自动改写。D 码与工作区和算法版本绑定，跨版重新读取独立配方或生成底坯。

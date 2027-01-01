@@ -10,8 +10,8 @@
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.10.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.10.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.11.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.11.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。
@@ -59,6 +59,24 @@ realpath dsh-morpheion-agentkit-0.0.10.tgz
 
 长输出通过「完整结果」路径回读。退出码 2 表示造型台拦截。工具试片、仅排序预筛、其它入口及单独复诊不能覆盖本项拦截。「已复测」只表示操作者按证据记录了复查，不能推断模型通过审美验收、整套动作安全或允许合回。命令和文件指纹无法自动辨认每一份外部输入是否来自试片。清单不会自动修改角色工程。
 
+### 一次调用生成、复查和导出
+
+在 DSH 的 `morpheion_agentkit_execute` 里直接提交下面的对象。文件名必须未占用。也可以继续传 `argv`，两种写法分开使用。
+
+```json
+{"action":"generate","type":"head","params":{"eyes":{"position":0.5},"mouth":{"width":1},"nose":{"position":0.3},"ears":{"preset":"elf","left":{"length":34}}},"inspect":"head","validate":true,"preview":"gray","export":"first.blend"}
+```
+
+把上一步成功返回的 `model_id` 填入下一次请求。已有五官时直接改量，首次在裸坯上加五官可给 `add_features:true`。
+
+```json
+{"model_id":"D_ID","adjust":{"eye_height":1,"mouth_width":2,"nose_position":0.5},"inspect":"head","validate":true,"preview":"gray","export":"second.blend"}
+```
+
+结构化请求默认返回摘要和 `full_result`。用 `summary:false` 读取常规回执，超长时仍会保存完整文件。预览看 `preview_sheet`，导出看 `model_results.project` 和 `verified`。形检失败时不继续输出。若编辑成功后输出失败，`edit_committed:true` 表示编辑已经生效，用 `resume_sculpt_id` 直接重试失败的输出，避免重复施加增量。
+
+同一安装及工作区中，`sculpt`、`inspect`、`loft`、`generate head --reuse` 和 `export` 可使用 D 码、配方文件或生成及雕刻的成功回执。支持完整 DSH 外层 JSON 和有模型引用的摘要。保存独立配方请用 `sculpt D_ID --recipe`，把输出另存为 JSON。跨工作区或升级后请优先使用独立配方。失败回执、冲突标识和伪造缓存路径会被拒绝。
+
 ### 从专项配方开始
 
 用 `morpheion_agentkit_plan` 预览 `{"object_type":"hair","stage":"create","preview":true}`。将首项 `starter.example_argv` 交给 `morpheion_agentkit_execute`，例如 `{"argv":["example","locks","--pretty"],"output":"locks.json"}`。选未占用的输出路径。再执行 `["plan","--recipe","locks.json","--stage","refine"]`。饰件和材质分别用 `ornament` 和 `material`。静态导出加 `--iterate` 可保留旧工程。
@@ -98,7 +116,7 @@ node dsh-morpheion-agentkit/test.mjs
 
 用 `["generate","head","--list-ears"]` 查四种耳型、数值范围和轮廓模板。可直接执行 `["generate","head","--features","on","--ear-preset","elf","--ear-length","36","--eye-height",".5","--nose-position",".3","--mouth-width","1","--inspect","head","--validate"]`。左右耳可用 `--ear-left` 和 `--ear-right` 分别传 JSON，`--ear-outline` 接 20 点轮廓文件。用 `sculpt D_ID --eyes off --ears off` 临时关闭，传 `on` 恢复。检查 `ear_surface` 的左右耳根和耳前折角、最小厚度、背隙与缺测项。
 
-搜“参数化 头坯”或 `generate head`。给 execute 传 `["generate","head","--list"]` 查可用脸型和参数。脸型只提供初值，29 个参数均可用短横线选项直接输入，例如 `--head-basis 1 --face-height-scale .72 --midface-height -3 --chin-width-offset .6`。降顶用 `--model-crown -10 --forehead-height -10 --crown-follow .6`，查 `head_blank.vault_outline` 复核后枕转角。大幅缩脸建议用 `--multiplier 2`，先测裸坯再加五官。传 `["generate","head","--preset","chibi","--multiplier","2","--inspect","head-blank","--validate"]` 生成并测量。把成功回执保存到 `blank.json`，用 `["sculpt","blank.json","head","--inspect","head"]` 加五官。具体范围见随包 `runtime/studio/head_blank.md`。
+搜“参数化 头坯”或 `generate head`。给 execute 传 `["generate","head","--list"]` 查可用脸型和参数。脸型只提供初值，可用短横线选项直接指定参数，选择旧曲线用 --crown-profile legacy，例如 `--head-basis 1 --face-height-scale .72 --midface-height -3 --chin-width-offset .6`。降顶用 `--model-crown -10 --forehead-height -10 --crown-follow .6`，查 `head_blank.vault_outline` 复核后枕转角。大幅缩脸建议用 `--multiplier 2`，先测裸坯再加五官。传 `["generate","head","--preset","chibi","--multiplier","2","--inspect","head-blank","--validate"]` 生成并测量。把成功回执保存到 `blank.json`，用 `["sculpt","blank.json","head","--inspect","head"]` 加五官。具体范围见随包 `runtime/studio/head_blank.md`。
 
 `sculpt INPUT head --style stylized` 适合小鼻、浅颏唇转折的形检。先调比例，再用 `sculpt D_ID --smooth below-lip 6 .35 --passes 4 --style stylized`。同一头坯已有平滑笔时，可在调整比例的命令加 `--reanchor`，回装失败保留原件。首次形检失败可用 `resume_sculpt_id` 和 `retry_argv` 重新开始。只用成功结果的 `sculpt_id` 接续。桥接错误 JSON 带 `exit_code=1`、`error_code` 和 `error_message`，与返回 2 的测量拦截区分。获取原始输出时同时检查进程返回码。
 
