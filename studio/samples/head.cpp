@@ -3,6 +3,7 @@
 namespace head {
 struct Ring {
     double width, front, back, chin, side, nape;
+    double portraitBlankOffset = 0;
 };
 // Cubic uniform B-splines. Phantom controls at the poles give flat end tangents.
 // A ring bends below the mandible: the front is allowed to turn back in Z.
@@ -20,7 +21,9 @@ constexpr Ring guide[] = {
     { 49,-68, 71,  62,  98, 114},
     { 54,-81, 85,  60, 106, 125},
     { 56,-84, 94,  69, 114, 138},
-    { 58,-81, 99,  79, 123, 151},
+    // Support the lip-to-chin transition on the editable blank only.
+    // The analytic portrait carries its own relief and keeps the old guide.
+    { 58,-81, 99,  79, 123, 151, -1},
     { 60,-83,101,  90, 132, 164},
     { 63,-82,102, 103, 141, 176},
     { 66,-82,100, 116, 151, 187},
@@ -51,6 +54,7 @@ Ring profile(double v) {
         double w = b[k]/6;
         r.width += w*p.width;
         r.front += w*p.front;
+        r.portraitBlankOffset += w*p.portraitBlankOffset;
         r.back += w*p.back;
         r.chin += w*p.chin;
         r.side += w*p.side;
@@ -167,12 +171,14 @@ void build(Model& m) {
     const double jaw = m.param("下颌宽度系数", 1, .90, 1.09);
     const double drift = m.param("偏侧", .95, -1.5, 1.5);
     const double role = m.param("肖像", block, 0, 1);
-    const double lower = m.param("下颊增宽", 7.8, 0, 16);
-    const double arch = m.param("颧弓增宽", 3, -2, 9);
-    const double cheek = block ? 0 : m.param("颧量", 3.6, 0, 6);
-    const double nose = block ? 0 : m.param("鼻尖", 13, 6, 17);
-    const double smile = block ? 0 : m.param("微笑", .95, 0, 1.3);
-    const double ear = block ? 0 : m.param("耳廓", 1, 0, 1);
+    const char* coarse = "与 model_blockout=1 互斥。粗模请删去该键，改用 sculpt head 的 --mouth-corner、--nose-height 或耳廓控制。生成浮雕用 model_blockout=0, portrait=1";
+    const char* portraitOnly = "在 portrait=0 时无效，请设 portrait=1 或删去该键";
+    const double lower = role ? m.param("下颊增宽", 7.8, 0, 16) : m.inactive("下颊增宽", portraitOnly);
+    const double arch = role ? m.param("颧弓增宽", 3, -2, 9) : m.inactive("颧弓增宽", portraitOnly);
+    const double cheek = block ? m.inactive("颧量", coarse) : m.param("颧量", 3.6, 0, 6);
+    const double nose = block ? m.inactive("鼻尖", coarse) : m.param("鼻尖", 13, 6, 17);
+    const double smile = block || !role ? m.inactive("微笑", block ? coarse : portraitOnly) : m.param("微笑", .95, 0, 1.3);
+    const double ear = block || !role ? m.inactive("耳廓", block ? coarse : portraitOnly) : m.param("耳廓", 1, 0, 1);
     auto shape = [&](double u, double v) {
         // Redistribute samples over the face without adding points at either pole.
         // A shallow curved band follows both orbits. It only changes the
@@ -193,6 +199,8 @@ void build(Model& m) {
         // Round the front of the jaw under the chin instead of flattening the entire ring.
         z += 1.4*front*s*s*bell((v-.36)/.11,0)*smooth(v/.2)*smooth((1-v)/.15);
         double y = .5*((1+c)*r.front+(1-c)*r.back);
+        // Only move the lower front. Changing the whole ring would shift the ear fit.
+        y += block*role*r.portraitBlankOffset*.5*(1+c)*smooth((-y-35)/28)*smooth((110-z)/14);
         double x = r.width*s;
         // A narrow chin flowing to wider gonial angles. Broaden the facial mask
         // above it and tuck the temple behind the outer orbital rim.
@@ -275,6 +283,8 @@ void build(Model& m) {
     double mode = m.param("试验", 0, 0, 6);
     if (mode != std::floor(mode)) throw std::runtime_error("试验编号须为整数 0–6");
     if (!mode) {
+        for (const char* key : {"中心U", "中心V", "方向", "半宽", "半长", "幅值"})
+            m.inactive(key, "需要 experiment=1–6，常规头坯请删去试验参数");
         m.polar("头坯", 144, 112, shape).material("灰模");
         return;
     }

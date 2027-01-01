@@ -241,9 +241,9 @@ class SculptTests(unittest.TestCase):
         self.assertNotIn("雕刻码", r)
         brief, rc = main(["形检", self.start, canonical(spec), "--查", "tooHigh"])
         self.assertEqual(rc, 2)
-        self.assertNotIn("首交mm", canonical(brief))
+        self.assertNotIn("截线", json.loads(canonical(brief)))
         full, _ = main(["形检", self.start, canonical(spec), "--查", "tooHigh", "--明细"])
-        self.assertIn("首交mm", canonical(full))
+        self.assertTrue(json.loads(canonical(full))["截线"]["tooHigh"]["分线"][0]["首交mm"])
         self.assertIn("雕刻", main(["帮助", "雕刻"])[0]["起稿"])
 
     def test_multi_hit_sheet_count(self):

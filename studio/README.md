@@ -297,6 +297,27 @@ Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://githu
 - 用 `loft 配方 --sample` 生成库样件。用 [`export`](standalone_export.md) 另存独立工程，用 [`inspect --delivery`](delivery_check.md) 按规格核验工程。用 `--render --gray --angles '[[0,0],[-26,0],[-90,0],[180,0]]'` 看四视图，加 `--reference 原配方` 固定机位比较。默认逐次确认 CUDA 和 CPU。迭代可用 `loft 配方 --quick` 或 `views --quick model.blend`，无显卡的环境可显式选择 Cycles CPU。见[快览和出图参数](fast_preview.md)。
 - `组检` 比较多个独立配方中的同名部件，主动给出 `--neighbor` 做接触检测。层距使用反向射线抽样。遮挡、未命中和邻面距离都要结合形状判断。
 
+### 头面连续精修
+
+`generate samples/head.cpp --params samples/head-base.json --multiplier 2` 生成可编辑粗模。粗模要求 `model_blockout=1, portrait=1` 才能接耳，五官后画。该模式不读 `smile`、`model_auricle`、`cheek_volume`、`nose_tip`。单独使用函数浮雕设 `model_blockout=0`，其中微笑和耳廓还要求 `portrait>0`。不要把 `cranium.cpp` 的 `lower_cheek_taper` 当作 `head.cpp` 的 `lower_cheek_widening`。用 `generate … --verbose` 看当前有效键、默认值和边界。
+
+下列命令在 studio 目录使用。每步取成功回执中的 `sculpt_id` 替换下一行的 D 码占位符。两个底坯都可用，先检查初始形体，再加局部笔刷。
+
+```bash
+./cli generate samples/head.cpp --params samples/head-base.json --multiplier 2 | ./cli sculpt - head --inspect head
+./cli sculpt D_BASE --lower-face-height -6 --chin-length -1 --chin-width 3 --chin-roundness 1 --jaw-width 2 --nose-height -1 --mouth-height .5 --inspect head --validate
+./cli sculpt D_SHAPED --smooth cheek+x 5 .1 --inspect head
+./cli sculpt D_BRUSH --mouth-corner .6 --inspect head --validate
+./cli loft D_FINAL --quick --gray --reference D_BASE --angles '[[0,0],[-45,0],[-90,0]]'
+./cli loft D_FINAL --sample
+./cli export SAMPLE.blend OUTPUT.blend --verify
+```
+
+- 改量累加，单位 mm。下脸高度 ±12，颏长 ±5，两者合计 ±13。负值缩短。颏宽 ±10、颌宽 ±12 为左右合计控制量。颏圆度 ±3，正值放圆。嘴部高度 ±4，正值上移。鼻突高度 ±7，正值前突。另用 `--chin-support .3` 增加唇颏之间的支撑，累计 ±1。控制量带渐变，轮廓实移需另测。先换坯再调比例。
+- `--inspect head` 内置截线随五官移动，颏尖起点排除落到颈部的射线。自定义截线和阈值保持原样。`chin_transition` 在 X 为 −20 到 +20 mm 的 11 条竖线上，每 0.5 mm 取样。检查 12 mm 弦中点的最大凹深、位置和中间 5 条线从下向上的最大回凹量。缺测窗单列。这里包括自然唇颏转折，需同时看正面、斜侧、侧面和仰视，不能按零凹深验收。
+- 按区域单独成笔，用 `--smooth` 平滑、`--reshape` 拟合外环、`--soften-crease` 在指定范围内找双尺度一致折痕并试减弱。参数依次为区域、半径 2–12 mm、强度 .001–1。区域可选 `cheek+x`、`cheek-x`、`brow-center`、`forehead`、`chin`。面颊按模型 X 正负区分。默认限移 .35 mm，可用 `--max-move`、`--guard-sphere`、`--keep-outline`、`--keep-volume`。已知点号用 `brush D_ID smooth 点号 半径 强度`。局部操作均回装，返回 `curvature_comparison` 的作用区与邻区曲率、`silhouette_delta_mm`、峰值前后对照及新增超限数。去褶可能减小强度，先看实际选点和剩余峰值再决定是否继续。
+- 后续五官编辑会按顺序复测已有约束笔。拓扑不符、锚点失效、保护冲突或检查未过时保留原件。查 `resume_sculpt_id`，需要时用 `sculpt D_ID --undo` 撤回。样件路径取自 `loft --sample` 的 `sample_id`。只能用同工作区、同算法的 D 码续雕，跨安装请先用原版本的 `sculpt D_ID --recipe` 保存自足配方。
+
 ### 投影内隙
 
 `outline` 可直接读取离线三角网格。JSON 只含 `v` 和 `f`，分别为毫米顶点和从零起算的三角面索引。该输入不使用 `--validate`。下面的两块试片在三条测线上均相隔 2 mm，在首尾行之间的投影间隙面积为 6 mm²。

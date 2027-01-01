@@ -7,6 +7,9 @@ from command_catalog import COMMANDS, GROUPS, SESSION, TESTS, checks, guide, ove
 from morpheion_core.core import check
 
 FLAGS = pairs("""
+    lower-face-height:下脸高度 chin-length:颏部长度 chin-width:颏部宽度 chin-roundness:颏部圆度 chin-support:颏部支撑
+    jaw-width:颌宽 mouth-height:口位高度 nose-height:鼻突高度
+    smooth:区域平滑 soften-crease:局部去褶 reshape:区域重塑
     quick:快览 device:渲染设备 samples:渲染采样
     resume:续测 log:日志 days:天数 isolated:独立进程 status:后台状态 stop:停试修
     numeric:数值 visual:观感 rank:排序
@@ -290,6 +293,9 @@ def dispatch(argv, run):
             args[i] = CASES.get(arg, arg)
         elif i and args[i - 1] == "--峰值":
             args[i] = {"all": "全部", "deviation": "形差", "normal": "法向", "map": "映射"}.get(arg, arg)
+        elif name == "brush" and i == 1:
+            args[i] = {"smooth": "平滑", "reshape": "重塑", "grab": "抓取", "inflate": "膨胀",
+                       "shrink": "收缩", "push": "推拉"}.get(arg, arg)
         elif name == "sculpt" and i == 1 and arg == "head":
             args[i] = "头面"
     result, status = run([op, *args])

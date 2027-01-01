@@ -10,8 +10,8 @@
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.2.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.2.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.3.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.3.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。
@@ -84,6 +84,8 @@ node dsh-morpheion-agentkit/test.mjs
 ```
 
 分发 `dsh-morpheion-agentkit/dist/` 中的 `.tgz` 和 `.sha256`。构建会重新生成独立工具包，检查技能引用、归档清单、文件摘要和本机路径。更改发行内容时递增 `package.json` 版本，避免覆盖已安装的同版文件。
+
+Linux 开发机可另跑 `python3 -B dsh-morpheion-agentkit/head_test.py`。使用已构建的运行包在隔离目录中验证头面续雕、自动摘要、英文笔刷、重放和撤回。可传 `--bundle` 指定已安装插件目录。摘要会保留 `sculpt_id` 与 `model_results.sculpt_id`。失败时查看 `resume_sculpt_id` 和 `model_failed`，不把旧码当成本次产物。
 
 集成测试在当前用户主目录创建独立临时 HOME 和回环 Web 服务，调用原生插件管理器检查、安装和卸载本地包。测试覆盖标准预设隔离、六个专用工具、十五项基础工具、六项子代理工具与标准预设的接口对照、离线创建和续接子代理、技能加载、Blender 放样求值、轮廓超差拦截、跨会话恢复和证据失效。全程只用通用样件，无需模型账号。非默认安装可设 `DSH_INSTALL` 指向 DSH npm 包根目录。在接收机上可用已安装的 `node ~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/test.mjs /绝对路径/插件.tgz` 独立复验。
 

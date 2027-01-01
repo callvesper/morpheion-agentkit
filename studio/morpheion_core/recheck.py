@@ -71,7 +71,17 @@ def evaluate(p,q,f,g,k,radius,protected,*,base=None,repair=True,outline=False,vo
         require(regions["邻区"]["可比点"]>0,"邻区缺测")
     else:
         require(not (moved&valid&(diff>2.)).any(),"局部新增折角")
-    return dict(通过=not alerts,需复核=list(dict.fromkeys(alerts)),原峰点=k,原峰同位度=pair(before[k],after[k]) if valid[k] else None,
+    # Signed trace of the fitted curvature tensor on identical, valid material samples.
+    def curvature(mask):
+        use = mask & valid
+        if not use.any():
+            return dict(samples=0)
+        x, y = a["curvature"][use], b["curvature"][use]
+        return dict(samples=int(use.sum()), rms_per_mm=pair(np.sqrt(np.mean(x*x)), np.sqrt(np.mean(y*y))),
+                    peak_abs_per_mm=pair(np.max(abs(x)), np.max(abs(y))),
+                    max_delta_per_mm=round(float(np.max(abs(y-x))), 7))
+    comparison = dict(window=curvature(zone), neighbor=curvature(near & ~zone))
+    return dict(通过=not alerts,curvature_comparison=comparison,需复核=list(dict.fromkeys(alerts)),原峰点=k,原峰同位度=pair(before[k],after[k]) if valid[k] else None,
                 分区=regions,现峰点=regions['全窗'].get('现峰点'),同边复核=tests,同边最大增角度=rise,
                 最大位移mm=round(float(jump.max()),7),保护点数=int(protected.sum()),保护最大偏差mm=round(protected_shift,8),
                 轮廓支持差mm=round(support,8),体量变化mm3=round(dv,8),等效厚度mm=round(h,9),

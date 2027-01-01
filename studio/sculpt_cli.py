@@ -29,6 +29,7 @@ def revision():
             sha(D / "morpheion_core" / (m + ".py"))
             for m in (
                 "sculpt",
+                "head_profile",
                 "inspect_surface",
                 "surface_brush",
                 "recheck",
@@ -74,7 +75,14 @@ def current(raw):
     marks = shape.get("修形", [])
     if not marks:
         return None
-    last = marks[-1] if type(marks) is list else marks
+    marks = marks if type(marks) is list else [marks]
+    last = marks[-1]
+    if "立耳" in shape:
+        # Only cross the reversible, measured strokes supported by repair_cli.
+        for last in reversed(marks):
+            check(type(last) is dict, "雕刻修形格式无效")
+            if "约束笔" not in last:
+                break
     check(type(last) is dict, "雕刻修形格式无效")
     return last if "雕刻" in last else None
 
@@ -136,7 +144,11 @@ def update(pen, ops, initial):
                         brush["中心"] = shift(brush["中心"])
         else:
             goals[label] = [round(z + value, 7) for z in initial[label]]
-    if not goals:
+    if goals:
+        # Dynamic labels travel as ordered $named pairs. Equivalent push/set requests
+        # must publish the same recipe regardless of the order of CLI arguments.
+        pen["目标深度"] = dict(sorted(goals.items()))
+    else:
         pen.pop("目标深度", None)
 
 
@@ -175,13 +187,16 @@ def window(p, q, tri, pen, ops, initial, radius, verbose, mesh):
 
 
 def command(args, verbose, quiet):
-    from head_controls import LIMITS, change_features, transfer
+    from head_controls import LIMITS, PROPORTIONS, change_features, change_proportions, transfer
     from jaw_check import advisory
-    from shape_check import diagnose, failures, gauges
+    from shape_check import diagnose, failures, gauges, head_gauges
     from station import read_recipe
 
     check(args, "雕刻 独立配方/函数结果/雕刻码 [brush.json] [--推 名称 mm] [--护 名称]")
     src, *flags = args
+    if any(flag in ("--区域平滑", "--局部去褶", "--区域重塑") for flag in flags):
+        from repair_cli import face_command
+        return face_command(src, flags, verbose, quiet)
     check(args.count("-") <= 1, "管道只能读取一次")
     new = None
     head = False
@@ -196,6 +211,7 @@ def command(args, verbose, quiet):
     ops, query = {}, []
     structure = {}
     features = {}
+    profile = {}
     target = None
     while flags:
         flag = flags.pop(0)
@@ -208,7 +224,8 @@ def command(args, verbose, quiet):
         elif flag == "--配方" and not export:
             export = True
         elif flag == "--形检" and flags and checks is None:
-            checks = gauges(flags.pop(0))
+            inspect_name = flags.pop(0)
+            checks = gauges(inspect_name)
         elif flag == "--同窗" and len(flags) >= 2 and radius is None:
             radius = [number(float(flags.pop(0)), 0.01, 250, "同窗半径") for _ in range(2)]
             check(radius[0] < radius[1], "同窗请先给内半径再给外半径")
@@ -224,6 +241,8 @@ def command(args, verbose, quiet):
             structure[flag[2:]] = float(flags.pop(0))
         elif flag == "--换坯" and flags and target is None:
             target = flags.pop(0)
+        elif flag.startswith("--") and flag[2:] in PROPORTIONS and flag[2:] not in profile and flags:
+            profile[flag[2:]] = float(flags.pop(0))
         elif flag.startswith("--") and flag[2:] in LIMITS and flag[2:] not in features and flags:
             features[flag[2:]] = float(flags.pop(0))
         elif flag in ("--推", "--护", "--护片", "--定", "--强度", "--释放", "--移") and flags:
@@ -242,8 +261,12 @@ def command(args, verbose, quiet):
                     value = number(float(flags.pop(0)), -12, 12, "推量或强度")
             ops[label] = (flag, value)
         else:
-            raise ValueError("雕刻选项缺值、未知或重复 " + flag)
-    editing = bool(pinnae or ops or structure or features or target is not None or new is not None)
+            if flag == "--样件":
+                raise ValueError("sculpt 不支持 --sample。先取 sculpt_id，再用 loft D_ID --sample 和 export SAMPLE.blend OUTPUT.blend --verify")
+            from interface import FLAGS
+            option = next(("--" + k for k, v in FLAGS.items() if "--" + v == flag), flag)
+            raise ValueError("雕刻选项缺值、未知或重复 " + option)
+    editing = bool(pinnae or ops or structure or features or profile or target is not None or new is not None)
     check(not undo or not editing, "撤回与编辑分开使用")
     check(
         radius is None or (not export and any(op == "--推" for op, _ in ops.values())),
@@ -298,6 +321,15 @@ def command(args, verbose, quiet):
             )
         shape["立耳"].update(structure)
     pen = current(raw)
+    edits = shape.get("修形", [])
+    edits = edits if isinstance(edits, list) else [edits]
+    active = next((i for i, item in enumerate(edits) if item is pen), None)
+    tail = edits[active + 1:] if active is not None else []
+    if profile:
+        check(pen and "立耳" in shape, "比例控制需要带耳头面雕刻层")
+        change_proportions(pen, profile)
+    if pen and "head_proportions" in pen:
+        summary["head_proportions"] = pen["head_proportions"]
     if features:
         check(pen and "立耳" in shape, "五官联动需要当前头面雕刻层")
         summary["联动层"] = change_features(pen, features)
@@ -313,6 +345,17 @@ def command(args, verbose, quiet):
             check(initial is not None, "耳部落点用 --推 或 --护")
             adjust(before, shape["立耳"], ear_ops)
         update(pen, {k: v for k, v in ops.items() if k not in ear_ops}, initial)
+    if editing and tail:
+        from repair_cli import ReplayFailure, replay_tail
+        base = copy.deepcopy(raw)
+        component(base)["形体"]["修形"] = edits[:active + 1]
+        try:
+            replayed, receipts = replay_tail(base, tail, quiet, verbose, original=original)
+            check(replayed == raw, "重放配方与请求不一致")
+            summary["replayed_strokes"] = receipts
+        except ReplayFailure as exc:
+            check(not export, str(exc))
+            return exc.rejection(key), 2
     mesh, report = build(component(raw)["形体"])
     p, tri = mesh["v"], mesh["f"]
     warnings = list(report["提示"])
@@ -367,7 +410,10 @@ def command(args, verbose, quiet):
         out["目标最大差mm"] = round(max(error.values()), 7)
         warnings.extend(k + "落点误差超出 0.001 mm" for k, v in error.items() if v > 0.001)
     if checks is not None:
-        lines = diagnose(p, tri, checks, component(raw)["形体"])
+        if inspect_name == "头面":
+            from portrait_gauge import chin_transition
+            out.update(chin_transition(p, tri, shape))
+        lines = diagnose(p, tri, head_gauges(shape, checks, p, tri) if inspect_name == "头面" else checks, shape)
         out.update(形检=len(lines), 未过=[k for k, val in lines.items() if not val["通过"]])
         out.update(advisory(lines))
         if out["未过"]:
@@ -402,11 +448,13 @@ def command(args, verbose, quiet):
                 k: [chart["落点"][k] for chart in mesh["函数网格"]["耳廓"]] for k in query if k in SITES
             }
     if verbose and pen:
-        out["分层"] = (log[-1] if isinstance(log, list) else log)["分层"]
+        out["分层"] = (log[active] if isinstance(log, list) else log)["分层"]
         out["目标深度"] = goals
         out["累计"] = report["累计"]
     if warnings or out.get("未过"):
         check(not export, "雕刻待复核，请去掉 --配方 查看原因")
+        if key:
+            out["resume_sculpt_id"] = key
         return dict(**out, 提示=warnings, 保留原件=True), 2
     if export:
         return raw, 0
@@ -414,6 +462,8 @@ def command(args, verbose, quiet):
         parent = key or record(original)
         key = None
     out["雕刻码"] = key or record(raw, parent)
+    if parent:
+        out["上一步"] = parent
     if verbose:
-        out.update(配方文件=str(publish(raw)), 上一步=parent)
+        out.update(配方文件=str(publish(raw)))
     return out, 0

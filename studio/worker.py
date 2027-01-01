@@ -140,8 +140,13 @@ def once(folder):
     result = dispatch(msg, lambda *args: None)
     data = json.dumps(result, ensure_ascii=False, allow_nan=False).encode()
     check(len(data) <= bridge.MAX_PACKET, "报告超出限制")
-    with (folder / "reply.json").open("xb") as f:
+    # Existence is the reader's ready signal. Never expose a partially written packet.
+    pending = folder / "reply.pending"
+    reply = folder / "reply.json"
+    check(not reply.exists() and not reply.is_symlink(), "上次回执尚未读取")
+    with pending.open("xb") as f:
         f.write(data)
+    pending.replace(reply)
 
 
 if "--" in sys.argv:

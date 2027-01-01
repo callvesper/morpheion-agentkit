@@ -1,0 +1,78 @@
+"""Run against a prepared bundle or an installed module. Local fixtures only."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+class HeadRoundTrip(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def execute(self, *args, **kw):
+        cmd = [sys.executable, "-IB", str(bundle / "bridge.py"), "execute", "head-test", "-"]
+        result = subprocess.run(cmd, input=json.dumps(dict(argv=args, **kw)), text=True, capture_output=True,
+                                cwd=self.root, env=dict(os.environ, MORPHEION_AGENTKIT_LOG="0",
+                                                       MORPHEION_AGENTKIT_ISOLATED="1"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr[-300:])
+        self.assertLessEqual(len(result.stdout.strip()), 5900)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["exit_code"], 0, output)
+        return output
+
+    def test_workflow(self):
+        samples = bundle / "runtime/studio/samples"
+        generated = self.execute("generate", str(samples / "head.cpp"), "--params", str(samples / "head-base.json"),
+                                 "--multiplier", "2", output="blank.json", summary=True)
+        self.assertTrue(generated["model_results"]["function_generation"]["recipe_file"])
+        first = self.execute("sculpt", "blank.json", "head", "--inspect", "head", summary=True)
+        base = first["sculpt_id"]
+        self.assertEqual(first["model_results"]["sculpt_id"], base)
+        self.assertEqual(first["model_results"]["inspection_count"], 31)
+        self.assertEqual(json.loads((self.root / first["full_result"]).read_bytes())["sculpt_id"], base)
+        # Exercise the automatic (not requested) summary and the second envelope cut.
+        self.execute("sculpt", base, "--recipe", output="head.json")
+        head = json.loads((self.root / "head.json").read_bytes())
+        def find_layers(node):
+            if isinstance(node, dict) and "model_sculpt" in node:
+                yield node["model_sculpt"]
+            elif isinstance(node, (list, dict)):
+                for child in (node.values() if isinstance(node, dict) else node):
+                    yield from find_layers(child)
+        layers, = find_layers(head)
+        labels = ["region-" + str(i).zfill(33) for i in range(18)]
+        for name in labels:
+            layers.append(dict(layers[0], display_name=name, model_strength=.001))
+        (self.root / "long.json").write_text(json.dumps(head))
+        args = [flag for name in labels for flag in ("--query", name)]
+        expanded = self.execute("sculpt", "long.json", "--list", "--inspect", "head", "--verbose", *args)
+        self.assertTrue(expanded["model_results"]["truncated"])
+        self.assertEqual(expanded["sculpt_id"], expanded["model_results"]["sculpt_id"])
+        raw = json.loads((self.root / expanded["full_result"]).read_bytes())
+        self.assertEqual(expanded["sculpt_id"], raw["sculpt_id"])
+        smooth = self.execute("sculpt", base, "--smooth", "cheek+x", "5", ".1", "--inspect", "head")
+        metrics = smooth["model_results"]
+        self.assertGreater(metrics["curvature_comparison"]["window"]["samples"], 0)
+        self.assertEqual(metrics["neighbor_new_exceedances"], 0)
+        self.assertLess(metrics["silhouette_delta_mm"], .01)
+        brush = self.execute("brush", base, "smooth", str(metrics["vertex_index"]), "5", ".1", "--max-move", ".35")
+        self.assertEqual(brush["sculpt_id"], smooth["sculpt_id"])
+        replay = self.execute("sculpt", smooth["sculpt_id"], "--mouth-corner", ".6", "--inspect", "head", "--validate")
+        self.assertEqual(len(replay["model_results"]["replayed_strokes"]), 1)
+        self.assertEqual(replay["parent_sculpt_id"], smooth["sculpt_id"])
+        self.assertEqual(self.execute("sculpt", replay["sculpt_id"], "--undo")["sculpt_id"], smooth["sculpt_id"])
+        self.assertEqual(replay["model_results"]["model_failed"], [])
+        print("Head / automatic summary / brush / replay / undo OK", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bundle", type=Path, default=Path(__file__).resolve().parent)
+    bundle = parser.parse_args().bundle.resolve()
+    unittest.main(argv=[sys.argv[0]])

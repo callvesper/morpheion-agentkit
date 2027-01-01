@@ -126,6 +126,11 @@ class Part {
 class Model {
   public:
     double param(const std::string& name, double fallback, double lo = -1e6, double hi = 1e6);
+    // An inactive parameter is never serialized into a reusable recipe.
+    double inactive(const std::string& name, const std::string& reason) {
+        inactive_params[name] = reason;
+        return 0;
+    }
     // u is the column coordinate, v the row coordinate. Outward normal is dP/du cross dP/dv.
     Part& patch(std::string name, int u, int v, const form::Surface& f) {
         return sample(std::move(name), form::Patch, u, v, f);
@@ -151,6 +156,7 @@ class Model {
     int density;
     std::map<std::string, double> values;
     std::map<std::string, form::Parameter> parameters;
+    std::map<std::string, std::string> inactive_params;
     std::deque<Part> parts;
     Part& sample(std::string name, form::Kind kind, int u, int v, const form::Surface& f);
     Part& add(std::string name, form::Kind kind);

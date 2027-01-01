@@ -193,7 +193,9 @@ try {
     assert.equal(result.exit_code,0)
     assert.equal(JSON.parse(await readFile(op+'.json','utf8')).model_reset,true)
   }
-  const saved=await resume('morpheion_agentkit_execute',{argv:['export','knob.json','model.blend','--verify']})
+  const saved=await resume('morpheion_agentkit_execute',{argv:['export','knob.json','model.blend','--verify'],summary:true})
+  assert.ok(saved.model_results.truncated && saved.full_result)
+  assert.ok(saved.model_results.project.endsWith('model.blend'))
   assert.ok(saved.model_results.verified)
   await writeFile('spec.json',JSON.stringify({unit:'mm',dimensions:{height:{target:14,tolerance:.01}}}))
   const checked=await resume('morpheion_agentkit_execute',{argv:['inspect','--delivery','model.blend','--spec','spec.json']})

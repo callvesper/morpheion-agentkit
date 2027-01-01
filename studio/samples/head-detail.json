@@ -2,7 +2,7 @@
   "displacement_limit":18,
   "protected_region":[["颈底",0.5,0.05,0.5,0.04],["颈前",0.5,0.158,0.17,0.064],["枕后",0,0.55,0.075,0.27]],
   "model_sculpt":[
-    {"display_name":"颧颊","view_direction":"-Y","mirror":true,"placement":[40,126],"model_stroke":[
+    {"display_name":"颧颊","view_direction":"-Y","mirror":true,"placement":[40,126],"vertical_window":[76,87,205,216],"model_stroke":[
       {"model_center":[40,126],"model_radius":[20,18],"turn_angle":11,"model_depth":3.2},
       {"model_center":[54,153],"model_radius":[12,14],"model_depth":1.7}
     ]},
@@ -46,7 +46,8 @@
       {"model_line":[[-18.5,95.5,0],[-12,96,0.44],[-8,96.3,0.77],[-4,96.8,1.1],[0,95.3,0.9],[4,96.7,1.1],[8,96.3,0.77],[12,96.2,0.44],[18.5,95.8,0]],"model_radius":2.68,"model_depth":2.05}
     ]},
     {"display_name":"下唇","view_direction":"-Y","placement":[0,90],"model_stroke":[
-      {"model_center":[0,90],"model_radius":[13.5,3.55],"model_depth":1.85}
+      {"model_center":[0,90],"model_radius":[13.5,3.55],"model_depth":1.85},
+      {"model_center":[0,86],"model_radius":[13.5,2.5],"model_depth":0.24}
     ]},
     {"display_name":"唇缝","view_direction":"-Y","placement":[0,93.5],"model_stroke":[
       {"model_line":[[-19,95,0.7],[-14,94.3,0.5],[-9,93.4,0.77],[-5,93,0.92],[0,93.7,1],[5,93,0.92],[9,93.6,0.77],[14,94.4,0.5],[19,95.3,0.7]],"model_radius":1.3,"model_depth":-1.67},
@@ -54,7 +55,7 @@
       {"model_center":[18.8,95.3],"model_radius":[2.2,2.1],"model_depth":-0.37}
     ]},
     {"display_name":"下巴","view_direction":"-Y","placement":[0,69],"depth_window":[70,120,14],"model_stroke":[
-      {"model_center":[0,80],"model_radius":[22,6.7],"model_depth":1.28},
+      {"model_center":[0,81],"model_radius":[25,7],"model_depth":1.4},
       {"model_center":[0,69],"model_radius":[21,9.8],"model_depth":1.58}
     ]}
   ]

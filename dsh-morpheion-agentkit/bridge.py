@@ -750,6 +750,10 @@ def execute(folder, args, diagnose=False):
             )
         code, data, raw = command(argv, args.get("stdin"), worker=not diagnose)
         out = {"退出码": code, "类别": kind, "拦截": code == 2, "结果": data, "验收": 0}
+        if argv[0] in ("sculpt", "brush", "preview", "layers") and type(data) is dict:
+            for key in ("雕刻码", "上一步", "resume_sculpt_id"):
+                if (not code or key == "resume_sculpt_id") and re.fullmatch(r"D[0-9a-f]{20}", str(data.get(key))):
+                    out[key] = data[key]
         if argv[0] in ("loft", "views") and "--quick" in argv and isinstance(data, dict) and data.get("preview_sheet"):
             out.update(preview_sheet=data["preview_sheet"], sheet_columns=data["sheet_columns"],
                        sheet_usage=data["sheet_usage"])
@@ -802,11 +806,27 @@ def execute(folder, args, diagnose=False):
             else:
                 item[kind] = record
         if compact or (linked and len(dump(out)) > LIMIT):
-            out["结果"] = overview(data)
+            out["结果"] = {**continuation(data), **overview(data)}
             out["report_argv"] = ["report", out["完整结果"], "--level", "detail"]
             if type(data) is dict and "实测诊断" in data:
                 out["首选工具"] = data["实测诊断"].get("首选工具")
         return out
+
+
+def continuation(data):
+    """Retain machine-readable handles in their original positions, even on the second size cut."""
+    if type(data) is not dict:
+        return {}
+    kept = {}
+    for key in ("雕刻码", "上一步", "resume_sculpt_id", "保留原件", "形检", "样件编号", "配方文件", "样件",
+                "工程", "project", "输出", "verified", "sha256", "复查码", "复测码", "未过", "提示", "原因", "排除",
+                "face_region", "chin_transition", "curvature_comparison", "轮廓差mm", "邻区新增", "全窗峰度", "原峰度", "移量mm", "applied_strength", "vertex_index"):
+        if key in data and len(dump(data[key])) <= 800 and len(dump({**kept, key: data[key]})) <= 1700:
+            kept[key] = data[key]
+    generated = data.get("函数生成")
+    if type(generated) is dict and isinstance(generated.get("配方文件"), str) and len(generated["配方文件"]) <= 800:
+        kept["函数生成"] = {"配方文件": generated["配方文件"]}
+    return kept
 
 
 def overview(data):
@@ -823,7 +843,7 @@ def bounded(result, folder, preview=False):
     keep = ("任务", "累计", "退出码", "类别", "拦截", "验收", "完整结果", "输出", "首选工具",
             "已建清单", "基线已变", "总项数", "页码", "count", "next_offset", "reused", "recent_reports", "reuse_report",
             "binding_summary", "planned_spec_sha256", "check_count", "batch_size", "batch_count", "next_action",
-            "preview_sheet", "sheet_columns", "sheet_usage")
+            "preview_sheet", "sheet_columns", "sheet_usage", "雕刻码", "上一步", "resume_sculpt_id")
     out = {k: result[k] for k in keep if k in result}
     out["已截断"] = True
     if preview:
@@ -832,6 +852,9 @@ def bounded(result, folder, preview=False):
         path = save_result(folder, raw)
         out["envelope_file" if "完整结果" in out else "完整结果"] = path
         out["report_argv"] = ["report", path, "--level", "detail"]
+    handles = continuation(result.get("结果"))
+    if handles:
+        out["结果"] = {**handles, "已截断": True}
     # Keep IDs and blockers before descriptions, including for multi-batch plans.
     if "未结" in result and len(dump(result["未结"])) < 1200:
         out["未结"] = result["未结"]
@@ -859,7 +882,9 @@ def bounded(result, folder, preview=False):
                 out[field] = reduced
                 break
     if not any(k in out for k in ("本次", "项目", "entries", "bindings")):
-        out.update(overview(result))
+        brief = overview(result)
+        if len(dump({**out, **brief})) <= LIMIT:
+            out.update(brief)
     return out
 
 

@@ -165,7 +165,15 @@ def invoke(folder, command, building=False):
         except subprocess.TimeoutExpired as exc:
             raise ValueError(stage + " 超时，已中止") from exc
         err.seek(0)
-        log = err.read(2400).decode("utf8", "replace").strip()
+        log = err.read(2400).decode("utf8", "replace").strip(" \r\n")
+        if proc.returncode and not building and "\t" in log:
+            # Driver marks parameter names separately so both vocabularies survive.
+            parts = log.split("\t")
+            for i in range(1, len(parts), 2):
+                key = json.field(parts[i])
+                if key and key != parts[i]:
+                    parts[i] = f"{key}（{parts[i]}）"
+            log = "".join(parts)
         check(
             proc.returncode == 0,
             f"{stage}失败 ({proc.returncode}) " + (log or "检查资源上限、断言或运行限制"),

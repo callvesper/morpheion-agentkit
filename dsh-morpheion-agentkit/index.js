@@ -67,7 +67,7 @@ const tools = {
     reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item、items 或 bind_spec。与 argv 二选一。'),
     bind_spec: flag('按本任务 from_spec 登记的完整路径与摘要一次关联全部项。配合 inspect --delivery --spec 或 reuse_report，核对 binding_summary。与 item、items 互斥。'),
     items: {...array('关联多项结构化检查，填写不同的待查项 ID。与 item 二选一。'), minItems:1, maxItems:32, uniqueItems:true},
-    summary: flag('只返回摘要，保留完整报告供后续查阅。'),
+    summary: flag('保留 sculpt_id、样件或工程路径和完整报告。形检失败时查看 resume_sculpt_id，不会生成新雕刻码。'),
     task, item, stdin: string('仅在参数使用 - 时提供的标准输入文本。'),
     output: string('将 stdout 原样保存在工作区内的新文件，如 knob.json。已有文件拒写。'),
   }],

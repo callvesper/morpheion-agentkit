@@ -101,7 +101,7 @@ def inputs(mesh, pen):
     info = mesh.get("函数网格")
     lattice(info)
     check(
-        set(pen) <= {"雕刻", "目标深度", "限移", "保护区", "护片"},
+        set(pen) <= {"雕刻", "目标深度", "限移", "保护区", "护片", "head_proportions"},
         "雕刻支持目标深度、限移、保护区和护片",
     )
     layers = pen["雕刻"]
@@ -116,7 +116,7 @@ def inputs(mesh, pen):
             type(layer) is dict
             and {"名称", "视向", "笔", "落点"}
             <= set(layer)
-            <= {"名称", "视向", "笔", "镜像", "对侧", "强度", "落点", "深度窗"},
+            <= {"名称", "视向", "笔", "镜像", "对侧", "强度", "落点", "深度窗", "纵窗"},
             "每层给名称、视向、落点、笔，可给镜像、对侧、强度和深度窗",
         )
         label = layer["名称"]
@@ -148,6 +148,10 @@ def inputs(mesh, pen):
             for spec in brushes:
                 brush(delta, xy, spec)
             delta *= fade((facing[ids] - 0.08) / 0.45)[:, None]
+            if "纵窗" in layer:
+                a, b, c, d = vec(layer["纵窗"], 4, 1.0e5, "纵窗")
+                check(a < b <= c < d, "纵窗请给外下、内下、内上、外上四个坐标")
+                delta *= fade(np.minimum((xy[:, 1] - a) / (b - a), (d - xy[:, 1]) / (d - c)))[:, None]
             if "深度窗" in layer:
                 lo, hi, margin = vec(layer["深度窗"], 3, 1.0e5, "深度窗")
                 check(0 < margin <= (hi - lo) / 2, "深度窗为下限、上限、正渐变宽度，渐变至多半窗")
@@ -289,20 +293,24 @@ def masked(mesh, pen, fields, anchors):
 
 
 def sculpt(mesh, pen):
+    original = mesh
+    if "head_proportions" in pen:
+        from .head_profile import deform
+        mesh = dict(mesh, v=deform(mesh, pen["head_proportions"]))
     fields, anchors = inputs(mesh, pen)
     if "护片" in pen:
         q, gains, count = masked(mesh, pen, fields, anchors)
     else:
         q, gains = solve(mesh, pen, fields, anchors)
         count = 0
-    p = mesh["v"]
+    p = original["v"]
     jump = np.linalg.norm(q - p, axis=1)
     limit = number(pen.get("限移", 20), 0.001, 40, "限移")
     check(jump.max() <= limit, f"最大位移 {jump.max():.4f} mm 超出限移，请降低强度")
     for name, mask in guards(mesh["函数网格"], pen.get("保护区", [])).items():
         check(jump[: len(mask)][mask].max(initial=0) <= 1.0e-7, "雕刻覆盖保护区 " + name)
     fm.check_quads(q, mesh["四边形"])
-    stats = edited(mesh, q)
+    stats = edited(original, q)
     check(not stats.get("翻面或垂直"), "雕刻导致翻面，调低强度或放宽笔触")
     heights = readings(q, mesh["f"], anchors)
     details = {}

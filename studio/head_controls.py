@@ -193,6 +193,7 @@ def transfer(shape, new, verbose=False):
         "换坯需要单组头面雕刻，不能跳过其他修形",
     )
     pen = edits[0]
+    check(not pen.get("head_proportions"), "先换坯，再改头面比例，以免重复迁移落点")
     src, dst = load(old)[0], load(target)[0]
     added = refine_paths(pen, src, dst)
     refs = list(contacts(pen))
@@ -265,6 +266,47 @@ def transfer(shape, new, verbose=False):
             },
         )
     return out
+
+
+PROPORTIONS = dict(下脸高度="lower_face_height", 颏部长度="chin_length", 颏部宽度="chin_width",
+                   颏部圆度="chin_roundness", 颏部支撑="chin_support", 颌宽="jaw_width", 口位高度="mouth_height", 鼻突高度="nose_height")
+
+
+def change_proportions(pen, edits):
+    """Store cumulative offsets. Translate complete layer groups, never individual lip samples."""
+    from morpheion_core.head_profile import shifts, validate
+
+    old = pen.get("head_proportions", {})
+    new = dict(old)
+    for label, delta in edits.items():
+        key = PROPORTIONS[label]
+        new[key] = round(new.get(key, 0) + delta, 7)
+    validate(new)
+    layers = {layer["名称"]: layer for layer in pen["雕刻"]}
+    check(EYE | LIP | NOSE | {"下巴", "颧颊"} <= layers.keys(), "需要完整头面层")
+    check(not pen.get("护片"), "调整比例前请先撤回护片")
+    before, after = shifts(old), shifts(new)
+    delta = {k: after[k] - before[k] for k in before}
+    affected = {key for key, value in delta.items() if value}
+    if "鼻突高度" in edits:
+        affected |= {"鼻尖", "鼻翼"}
+    if edits.keys() & {"颏部宽度", "颏部圆度", "颏部支撑", "颌宽"}:
+        affected.add("下巴")
+    check(not affected.intersection(pen.get("目标深度", {})), "先用 --release 释放受影响的锁定落点")
+    for name, side, point, stroke in contacts(pen):
+        if delta.get(name):
+            point[1] = round(point[1] + delta[name], 7)
+    # Keep the tip and alae coupled without moving the nasal root. Repeated edits act on the actual current relief.
+    if "鼻突高度" in edits:
+        for name, gain in (("鼻尖", 1), ("鼻翼", .2)):
+            layer = layers[name]
+            check(layer.get("强度", 1) > 0, "鼻层强度为零，请先恢复强度")
+            for local in [layer] + ([layer["对侧"]] if "对侧" in layer else []):
+                stamp = local["笔"][0]
+                stamp["深度"] = round(stamp["深度"] + gain * edits["鼻突高度"] / layer.get("强度", 1), 7)
+                check(stamp["深度"] > 0, "鼻部凸起不能反转")
+    pen["head_proportions"] = new
+    return new
 
 
 def change_features(pen, options):

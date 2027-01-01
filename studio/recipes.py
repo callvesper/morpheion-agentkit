@@ -57,6 +57,7 @@ def native_example(name, details=False, source=False):
     if details:
         data.update(
             输入="函数 file.cpp/- [--参数 JSON或文件] [--倍率 N] [--误差 mm] [--沿用 同源配方文件] [--定尺寸 参数名 X/Y/Z mm] [--重算]",
+            head_params="head.cpp 粗模用 model_blockout=1, portrait=1，后接 sculpt head。cheek_volume / nose_tip 需 model_blockout=0，smile / model_auricle 还需 portrait>0。cranium.cpp 使用独立参数，当前可用键见 --verbose。",
             函数="void build(Model& m)。m.patch 开片，tube 周向闭合，torus 双向闭合，polar 双极闭合，mesh 显式三角和四边面。坐标 mm。",
             输出="默认不启动 Blender。--配方 输出纯数据。--明细 展开参数范围与接缝。--回装 查求值面与穿插。--样件 写独立 blend 并回读。",
             材料点="函数面用 U V，取值 0 到 1。直建用点号和 0。支持放样的 --取点、--加笔、--连续、--曲率、--总览、--合件。",
@@ -89,6 +90,9 @@ def region_help(key):
             输入="雕刻 D码/函数配方/- [头面或自定义层文件]。--列 列名，--查 名称 查首交深度，--撤 回上一步",
             落点="--推 名称 mm 向观察侧为正。--护 名称 保持投影点深度。--护片 名称 半径mm 保住整片",
             改层="--强度 名称 0至3，--移 名称 横mm 纵mm，--定 名称 深度数组，--释放 名称",
+            head_proportions="sculpt D_ID --lower-face-height -5 --chin-length -1 --chin-roundness 1 --chin-width 2 --jaw-width 2 --mouth-height .4 --nose-height -1。单位 mm，累计改量。--chin-support .3 补唇下支撑。--inspect head 查 chin_transition。",
+            local_brush="sculpt D_ID --smooth cheek+x 5 .1 --inspect head。可换 --soften-crease 或 --reshape。区域 cheek+x、cheek-x、brow-center、chin、forehead。半径 2–12 mm、强度 .001–1。独立成笔，自动回装并对照曲率、轮廓和邻区。",
+            continue_edit="取 sculpt_id 续雕，联动五官时复测后续约束笔。失败保留原件并查 resume_sculpt_id。loft D_ID --quick --gray --reference OLD_ID 同机位对照。loft D_ID --sample 取 sample_id 路径，再 export SAMPLE.blend OUTPUT.blend --verify。",
             联动="--眼距 2 --眼宽 2 --眼尾 .8 --口宽 2 --嘴角 .6 --鼻宽 1。单位 mm，改笔触和落点",
             耳廓="自定义层加 --立耳 接入耳廓。--耳根高 -4 单独降低上附着点 4 mm，保留下附着点与耳轮、耳垂。--耳展 -2 --耳高 2 --耳倾 3。相对中性耳形的 mm、mm、度，肖像耳高预设 -3.5。--推 耳轮 .25 --护 耳垂 按双侧材料点复测",
             换坯="函数 samples/head.cpp --参数 base-new.json --倍率 2 | ./cli 雕刻 D码 --换坯 - --形检 头面",

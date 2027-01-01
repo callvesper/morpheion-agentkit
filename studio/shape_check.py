@@ -41,7 +41,46 @@ def gauges(arg):
     return read_recipe(arg)
 
 
-def check_shape(path, tests, live, quiet, verbose=False, previous=None):
+def head_gauges(shape, tests, points=None, tri=None):
+    """Move only built-in sampling windows with their landmarks. Never change the tolerances."""
+    from morpheion_core.head_profile import lift, shifts
+
+    edits = shape.get("修形", [])
+    edits = edits if isinstance(edits, list) else [edits]
+    profile = next((pen.get("head_proportions") for pen in reversed(edits) if "雕刻" in pen), None)
+    if not profile and "立耳" not in shape:
+        return tests
+    profile = profile or {}
+    offset = shifts(profile)
+    offset["颏尖体量"] = offset["下巴"]
+    offset["颏唇交界"] = (offset["下巴"] + offset["下唇"]) / 2
+    offset["下颊两侧"] = float(lift(96, profile))
+    moved = []
+    for spec in tests:
+        dz = offset.get(spec["名称"], 0)
+        if dz and spec["方向"] == "-Y":
+            lines = [[x, z + dz, u, v + dz] for x, z, u, v in spec["线"]]
+            camera = spec["机位"].copy()
+            camera[2] += dz
+            spec = dict(spec, 线=lines, 机位=camera)
+        if spec["名称"] == "颏尖体量" and points is not None:
+            # On a higher free chin the lowest probe can hit the neck instead of
+            # the chin. Follow the first continuous front sheet, never the gap.
+            import numpy as np
+            lines = np.array(spec["线"], float)
+            probe = np.repeat(lines[:, None, :2], 17, axis=1)
+            probe[:, :, 1] += np.arange(17) * .25
+            heights = rays(points, tri, "-Y", probe.reshape(-1, 2)).reshape(len(lines), -1)
+            for line, visible in zip(lines, heights > 45):
+                if not visible[0] and visible[-1]:
+                    first = np.flatnonzero(~visible)[-1] + 1
+                    line[1] += first * .25 + .75
+            spec = dict(spec, 线=lines.tolist())
+        moved.append(spec)
+    return moved
+
+
+def check_shape(path, tests, live, quiet, verbose=False, previous=None, *, head=False):
     from region_cli import evaluate, independent
     from station import read_recipe
     from morpheion_core.atelier import component
@@ -75,7 +114,10 @@ def check_shape(path, tests, live, quiet, verbose=False, previous=None):
         check(ears and len(ears) == 2 and len(points) == len(mesh["v"]), "脸缘需要已接双耳的肖像头坯")
         reference = read_recipe(str(Path(__file__).resolve().parent / "samples/portrait-reference.json"))
         return inspect(points, tri, reference, ears, verbose), meta, raw
-    return diagnose(points, tri, tests, shape, previous), meta, raw
+    if head:
+        from portrait_gauge import chin_transition
+        meta.update(chin_transition(points, tri, shape))
+    return diagnose(points, tri, head_gauges(shape, tests, points, tri) if head else tests, shape, previous), meta, raw
 
 
 def command(args, verbose, quiet):
@@ -107,8 +149,8 @@ def command(args, verbose, quiet):
         check(len(tests) == 1, "请给唯一的截线名称")
     prior = None
     if old is not None:
-        prior, meta, original = check_shape(old, tests, live, quiet, verbose)
-    result, info, raw = check_shape(path, tests, live, quiet, verbose, prior)
+        prior, meta, original = check_shape(old, tests, live, quiet, verbose, head=task == "头面")
+    result, info, raw = check_shape(path, tests, live, quiet, verbose, prior, head=task == "头面")
     if prior is not None:
         check(not live or info["进程"] == meta["进程"], "对照切换了后台")
     if tests is None:

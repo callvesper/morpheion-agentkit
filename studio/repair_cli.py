@@ -4,7 +4,7 @@ import numpy as np
 
 from morpheion_core.core import check
 from region_cli import independent,evaluate
-from sculpt_cli import recall,record
+from sculpt_cli import current, depths, recall, record
 from station import read_recipe
 from morpheion_core.atelier import component,change
 from morpheion_core.loft import build
@@ -37,27 +37,67 @@ def layers(raw):
 
 
 def compact(row):
-    return dict(原峰度=row['原峰同位度'],全窗峰度=row["分区"]["全窗"].get("全窗峰度"),
+    return dict(curvature_comparison=row["curvature_comparison"],原峰度=row['原峰同位度'],全窗峰度=row["分区"]["全窗"].get("全窗峰度"),
                 邻区新增=row["分区"]["邻区"].get("新增超限"),同边增角度=row["同边最大增角度"],
                 移量mm=row["最大位移mm"],保护偏差mm=row["保护最大偏差mm"],轮廓差mm=row['轮廓支持差mm'],等效厚度mm=row['等效厚度mm'],
                 需复核=row['需复核'])
 
 
-def review(raw,trial,pen,quiet,*,state=None,auto=False):
+def check_sculpt_locks(raw, mesh, p, f, q, g):
+    """A local brush cannot invalidate an earlier explicit depth lock or protected disc."""
+    from morpheion_core.sculpt import anchor, locked_weight
+
+    prior = current(raw)
+    if not prior:
+        return
+    if prior.get("目标深度"):
+        actual = depths(q, g, prior, mesh)
+        for name, target in prior["目标深度"].items():
+            check(np.max(abs(np.subtract(actual[name], target))) <= .001, "笔刷影响锁定落点 " + name)
+    if "护片" in prior:
+        anchors = {(layer["名称"], bool(i)): anchor(layer, i) for layer in prior["雕刻"]
+                   for i in range(1 + layer.get("镜像", False))}
+        locked = locked_weight(p, f, anchors, prior["护片"]["半径"]) == 0
+        check(np.max(np.linalg.norm(q[locked] - p[locked], axis=1), initial=0) <= 5.e-5, "笔刷移动了护片")
+
+
+def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=None):
     if state is None:
         p,f,pid=live(raw,quiet)
         base=scan(p,f,fields=True)
     else:p,f,pid,base=state
     q,g,other=live(trial,quiet)
     check(other==pid,"复测进程不一致")
-    m=build(component(raw)['形体'])[0]
+    m = mesh if mesh is not None else build(component(raw)["形体"])[0]
     k,_=brush.resolve(m,pen)
+    check_sculpt_locks(raw, m, p, f, q, g)
     protected,_=restrictions(p,f,pen.get("保护球",[]))
-    return recheck.evaluate(p,q,f,g,k,pen["半径"],protected,base=base,repair=auto,
+    row = recheck.evaluate(p,q,f,g,k,pen["半径"],protected,base=base,repair=auto,
                             outline=pen.get('保持轮廓'),volume=pen.get('保持体量'),limit=pen.get('限移',1.))
 
+    if pen.get("层名") == "局部去褶":
+        center, window = row["原峰同位度"], row["分区"]["全窗"].get("全窗峰度")
+        if not center or center[1] >= center[0] or not window or window[1] > window[0] + 1.e-4:
+            row["通过"] = False
+            row["需复核"].append("去褶后原峰未降或全窗峰增大")
+    if inspect_name:
+        from shape_check import diagnose, gauges, head_gauges
+        shape = component(trial)["形体"]
+        checks = gauges(inspect_name)
+        if inspect_name == "头面":
+            from portrait_gauge import chin_transition
+            checks = head_gauges(shape, checks, q, g)
+            row.update(chin_transition(q, g, shape))
+        lines = diagnose(q, g, checks, shape)
+        row["形检"] = len(lines)
+        row["未过"] = [name for name, result in lines.items() if not result["通过"]]
+        if row["未过"]:
+            row["通过"] = False
+            row["需复核"].append("形检未过 " + "、".join(row["未过"]))
+    return row
 
-def command(op,args,verbose,quiet):
+
+def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None):
     check(args,"请给配方/D码")
     path,*flags=args
     if op=='复核':
@@ -77,7 +117,12 @@ def command(op,args,verbose,quiet):
     else:
         check(len(flags)>=4,"笔刷 配方 方式 点号 半径 幅度，抓取给三个分量")
         mode=flags.pop(0)
-        k=int(flags.pop(0))
+        location = flags.pop(0)
+        if not face:
+            k = int(location)
+        else:
+            pen = current(raw)
+            check(pen and "立耳" in component(raw)["形体"], "区域修形需要 sculpt head 的 D_ID")
         radius=float(flags.pop(0))
         if mode=="抓取":
             check(len(flags)>=3,"抓取需三轴位移")
@@ -108,23 +153,42 @@ def command(op,args,verbose,quiet):
             hit=issue(marked,token)
         k=hit["点"]
         choices=recheck.trials(hit,fixed)
+    elif face:
+        try:
+            k = select_face(p, f, base[1], pen, location, radius, locked, peak)
+        except ValueError as exc:
+            return dict(保留原件=True, 原因=str(exc), resume_sculpt_id=parent), 2
+        choices = [(mode, radius, value)]
+        if peak:
+            opts["层名"] = "局部去褶"
+            choices += [(mode, radius, value * t) for t in (.5, .25) if value * t >= .001]
     else:
         choices=[(mode,radius,value)]
     options,rejected=recheck.rank(m,p,f,k,choices,opts,base,auto)
     info=dict(候选=len(choices),初筛合格=len(options))
+    if face:
+        info.update(face_region=location, vertex_index=k, center_mm=p[k].round(6).tolist())
     if auto and token=="--唯一":
         info.update(覆盖=marked["覆盖"],拓扑={k:v for k,v in marked["拓扑"].items() if v},峰位mm=hit["位置mm"])
     for _,pen in options:
         try:
             trial=change(raw,None,[("加笔",pen)])
-            row=review(raw,trial,pen,quiet,state=(p,f,pid,base),auto=auto)
+            row=review(raw,trial,pen,quiet,state=(p,f,pid,base),auto=auto,inspect_name=inspect_name,mesh=m)
+            if inspect_name:
+                info.update(形检=row["形检"], 未过=row["未过"])
+                if "chin_transition" in row:
+                    info["chin_transition"] = row["chin_transition"]
             if not row["通过"]:raise ValueError('、'.join(row["需复核"]))
         except ValueError as exc:
             rejected.append([pen["约束笔"],pen["半径"],"回装 "+str(exc)])
             continue
-        key=record(trial,parent or record(raw))
+        prior = parent or record(raw)
+        key=record(trial,prior)
+        info.update(上一步=prior, 回装=True)
+        if face:
+            info["applied_strength"] = pen["幅度"]
         return dict(**info,雕刻码=key,笔=pen["约束笔"],半径mm=pen["半径"],**(dict(复核=row,排除=rejected) if verbose else compact(row))),0
-    return dict(**info,保留原件=True,排除=rejected if verbose else sorted({a[-1] for a in rejected}) or ["无可用半径"]),2
+    return dict(**info,保留原件=True,resume_sculpt_id=parent,排除=rejected if verbose else sorted({a[-1] for a in rejected}) or ["无可用半径"]),2
 
 
 def history(raw,parent,flags,quiet,verbose):
@@ -179,13 +243,98 @@ def history(raw,parent,flags,quiet,verbose):
         check(grids[0].shape==grids[1].shape and np.max(abs(grids[0]-grids[1]))<=1.e-5,"共用材料点已变，拒绝沿用")
         tail=edits
     else: raise ValueError("分层请选 --撤层、--重放、--迁移 或 --对照")
-    receipts=[]
-    for pen in tail:
-        next_raw=change(trial,None,[("加笔",pen)])
-        row=review(trial,next_raw,pen,quiet,auto=pen.get('层名')=='自动试修')
-        if not row["通过"]:return dict(保留原件=True,未过层=len(layers(next_raw)),**compact(row)),2
-        m=build(component(trial)["形体"])[0]
-        _,gap=brush.resolve(m,pen)
-        receipts.append(dict(层=len(layers(next_raw)),锚偏差mm=round(gap,7),保护点数=row["保护点数"],保护偏差mm=row['保护最大偏差mm'],实测=compact(row) if verbose else row["最大位移mm"]))
-        trial=next_raw
+    try:
+        trial, receipts = replay_tail(trial, tail, quiet, verbose)
+    except ReplayFailure as exc:
+        return exc.rejection(parent), 2
     return dict(雕刻码=record(trial,parent or record(raw)),层=len(layers(trial)),重放=receipts),0
+
+
+class ReplayFailure(ValueError):
+    def __init__(self, index, reason, row):
+        super().__init__(f"第 {index} 层重放失败，{reason}。保留原件，请撤回该笔后重新定位")
+        self.index, self.row = index, row
+
+    def rejection(self, parent):
+        metrics = compact(self.row) if self.row is not None else {}
+        return dict(保留原件=True, 未过层=self.index, 提示=[str(self)], resume_sculpt_id=parent, **metrics)
+
+
+def replay_tail(trial, tail, quiet, verbose, *, original=None):
+    """Re-evaluate every stroke on its new predecessor, preserving index/UV witnesses and locks."""
+    receipts = []
+    if original is not None and any(pen.get("保护球") for pen in tail):
+        before = build(component(original)["形体"])[0]
+    for pen in tail:
+        index = len(layers(trial)) + 1
+        row = None
+        try:
+            mesh = build(component(trial)["形体"])[0]
+            _, gap = brush.resolve(mesh, pen)
+            if original is not None and pen.get("保护球"):
+                locked, _ = restrictions(before["v"], before["f"], pen["保护球"])
+                check(mesh["v"].shape == before["v"].shape and
+                      np.max(abs(mesh["v"][locked] - before["v"][locked]), initial=0) <= 5e-5,
+                      "编辑移动了后续保护球内的材料点")
+            next_raw = change(trial, None, [("加笔", pen)])
+            row = review(trial, next_raw, pen, quiet, auto=pen.get("层名") == "自动试修", mesh=mesh)
+            check(row["通过"], "、".join(row["需复核"]))
+        except ValueError as exc:
+            raise ReplayFailure(index, exc, row) from exc
+        receipts.append(dict(层=index, 锚偏差mm=round(gap, 7), 保护点数=row["保护点数"],
+                             保护偏差mm=row["保护最大偏差mm"], 实测=compact(row) if verbose else row["最大位移mm"]))
+        trial = next_raw
+    return trial, receipts
+
+
+FACE_REGIONS = ("cheek+x", "cheek-x", "brow-center", "forehead", "chin")
+
+
+def face_command(src, flags, verbose, quiet):
+    """A named region selects a material vertex. Editing still uses the constrained Blender brush."""
+    modes = {"--区域平滑": "平滑", "--区域重塑": "重塑", "--局部去褶": "平滑"}
+    index = next(i for i, flag in enumerate(flags) if flag in modes)
+    flags = flags[index:] + flags[:index]
+    check(len(flags) >= 4 and flags[0] in modes,
+          "sculpt D_ID --smooth/--soften-crease/--reshape cheek+x|cheek-x|brow-center|chin|forehead 半径mm 强度")
+    action, region, radius, strength, *options = flags
+    check(region in FACE_REGIONS, "面部区域可选 " + ", ".join(FACE_REGIONS))
+    number(float(radius), 2, 12, "面部半径 mm")
+    number(float(strength), .001, 1, "面部强度")
+    inspect_name = None
+    if "--形检" in options:
+        i = options.index("--形检")
+        check(i + 1 < len(options), "--inspect 缺少形检名称")
+        inspect_name = options[i+1]
+        del options[i:i+2]
+    if "--回装" in options:
+        options.remove("--回装")  # This path always evaluates before and after.
+    if "--限移" not in options:
+        options.extend(["--限移", "0.35"])
+    return command("笔刷", [src, modes[action], region, radius, strength, *options],
+                   verbose, quiet, face=True, peak=action == "--局部去褶", inspect_name=inspect_name)
+
+
+def select_face(p, f, fields, pen, region, radius, locked, peak):
+    from morpheion_core.projection import visible
+    from morpheion_core.sculpt import anchor
+
+    layers_by_name = {item["名称"]: item for item in pen["雕刻"]}
+    check({"颧颊", "眉弓", "下巴", "眼窝", "唇缝"} <= layers_by_name.keys(), "需要完整头面层")
+    cheek = layers_by_name["颧颊"]
+    sites = {"cheek+x": anchor(cheek, False)[1:], "cheek-x": anchor(cheek, True)[1:],
+             "brow-center": (0, 158), "forehead": (0, 184), "chin": anchor(layers_by_name["下巴"], False)[1:]}
+    check(region in FACE_REGIONS, "面部区域无效")
+    front = p[:, [0, 2, 1]] * [1, 1, -1]
+    dist = np.linalg.norm(front[:, :2] - sites[region], axis=1)
+    # Never move to a different region when the requested spot is protected or hidden.
+    ids = np.flatnonzero((dist <= (min(8., radius) if peak else 2.5)) & (front[:, 2] > 35))
+    ids = ids[visible(front, f, ids)]
+    check(len(ids), "选区缺少可见面，请核对头坯或加密")
+    if peak:
+        ids = ids[fields["stable"][ids] & ~locked[ids]]
+        check(len(ids), "选区没有未受保护的双尺度一致折痕，保留原件")
+        return int(ids[np.argmax(abs(fields["angles"][ids]).min(axis=1))])
+    index = int(ids[dist[ids].argmin()])
+    check(not locked[index] and fields["valid"][index], "面部落点受保护或采样不足")
+    return index

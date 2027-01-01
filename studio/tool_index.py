@@ -37,7 +37,7 @@ TOOLS = {
         "零件 带绑定分件",
     ),
     "preview": Tool("约束试修", "D_ID --unique", "检查原峰、邻区与撤笔", "曲面", "代理回传 局部试修"),
-    "brush": Tool("单笔约束修形", "D_ID MODE ID MM AMOUNT", "对照保护点、体量和外溢", "曲面", "推拉 抓取"),
+    "brush": Tool("单笔约束修形", "D_ID MODE ID MM AMOUNT", "对照保护点、体量和外溢", "曲面", "推拉 抓取 平滑 重塑 smooth reshape"),
     "layers": Tool("逐层撤回和迁移", "D_ID --replay", "核对原笔、点序与复原", "", "图层 撤层"),
     "series": Tool(
         "连续雕刻与联解",
@@ -56,7 +56,7 @@ TOOLS = {
     "bake": Tool(
         "静态笔转可动配方", "assembly.json controls.json strokes.json", "检查形态开关、联动与同号点"
     ),
-    "sculpt": Tool("头坯与自定义层雕刻", "recipe.json --list", "查看正侧轮廓、首交与撤回"),
+    "sculpt": Tool("头坯与自定义层雕刻", "recipe.json --list", "查看正侧轮廓、首交与撤回", words="下半脸 缩脸 下巴 颏 唇颏 去褶 眉心 面颊 平滑 chin cheek lower-face-height soften-crease"),
     "fit": Tool("多档目标贴合", "assembly.json controls.json fit.json", "复测未拟合姿势和静区"),
     "smooth": Tool("线性形态顺角", "assembly.json controls.json requests.json", "核对限移、折角和保护点"),
     "stitch": Tool(

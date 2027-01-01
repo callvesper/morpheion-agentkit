@@ -270,8 +270,19 @@ Part& Model::copy(const Part& original, std::string name) {
 void Model::finish() const {
     require(!parts.empty(), "没有生成部件");
     require(parameters.size() <= 64, "参数不超过 64 个");
-    for (auto& [k, x] : values)
-        require(parameters.count(k), "未使用的参数 " + k);
+    std::string failures;
+    for (auto& [k, x] : values) {
+        if (parameters.count(k)) continue;
+        auto why = inactive_params.find(k);
+        if (!failures.empty()) failures += "，";
+        failures += "\t" + k + "\t ";
+        failures += why == inactive_params.end() ? "未知参数" : why->second;
+    }
+    if (!failures.empty()) {
+        failures += "。当前可用参数";
+        for (const auto& pair : parameters) failures += " \t" + pair.first + "\t";
+        throw std::runtime_error(failures);
+    }
     std::cout.write("YF02", 4);
     put(unsigned(parameters.size()));
     for (const auto& [name, q] : parameters) {

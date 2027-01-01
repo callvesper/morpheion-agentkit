@@ -114,3 +114,37 @@ def inspect(p, tri, reference, ears, verbose=False):
             **{k: v for k, v in face.items() if k.endswith("最低点差px")},
         )
     return dict(**face, 正面颏底=front, 未过=bad)
+
+
+def chin_transition(p, tri, shape):
+    """Measure depth reversals and 12 mm chord sag on the exposed chin, below the lower lip."""
+    from morpheion_core.head_profile import shifts
+    from morpheion_core.projection import rays
+
+    layers = shape.get("修形", [])
+    layers = layers if isinstance(layers, list) else [layers]
+    pen = next((row for row in reversed(layers) if "雕刻" in row), None)
+    if not pen or "立耳" not in shape:
+        return {}
+    offset = shifts(pen.get("head_proportions", {}))
+    z = np.arange(66 + offset["下巴"], 90 + offset["下唇"], .5)
+    x = np.arange(-20, 21, 4)
+    if len(z) < 25:
+        return {"chin_transition": {"measured": False, "reason": "唇颏间距不足 12 mm"}}
+    xy = np.stack(np.meshgrid(x, z), axis=-1).reshape(-1, 2)
+    depth = rays(p, tri, "-Y", xy).reshape(len(z), len(x))
+    # A ray below the free chin may hit the neck. Never bridge that gap.
+    valid = np.isfinite(depth) & (depth > 45)
+    windows = np.lib.stride_tricks.sliding_window_view(valid, 25, axis=0).all(axis=-1)
+    central = abs(x) <= 8
+    if not windows.any() or not valid[:, central].all():
+        return {"chin_transition": {"measured": False, "reason": "颏部截线缺测或命中颈部"}}
+    local = depth[:, central]
+    retreat = np.maximum.accumulate(local, axis=0) - local
+    sag = .5 * (depth[:-24] + depth[24:]) - depth[12:-12]
+    i, j = np.unravel_index(np.where(windows, sag, -np.inf).argmax(), sag.shape)
+    return {"chin_transition": dict(measured=True, chord_mm=12, sections=len(x),
+                                    missing_windows=int((~windows).sum()),
+                                    peak_sag_mm=round(float(max(0, sag[i, j])), 6),
+                                    peak_xz_mm=[int(x[j]), round(float(z[i + 12]), 5)],
+                                    central_retreat_mm=round(float(retreat.max()), 6))}
