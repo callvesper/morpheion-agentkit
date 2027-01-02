@@ -4,19 +4,15 @@
 
 一个可直接交给 DSH Web 的 npm 组合包，包名 `@local/dsh-morpheion-agentkit`，预设 ID 为 `morpheion-agentkit`。内含造型台、建模技能、说明文档和通用样件。目标机无需克隆开发仓库，无需另装 npm 依赖。角色、历史任务、个人配置和 Blender 程序都不随包分发。分发及使用请遵守包内 `LICENSE`。
 
-## 正侧原画和表情
+## 原生头坯反求
 
-`search` 可搜“原画拟合”“眼睑 表情键”“曲线编辑器”。`execute` 一次传一组 `argv`，给新的输出目录。内置示例只用于试做。
-
-```json
-{"argv":["generate","portrait","--example","front","--output","trial","--blend"]}
-```
+`search` 搜“头坯 标尺”。`execute` 支持一次传入毫米目标，或只给 `fit_view` 输出可编辑的离线三面标尺。颏底和颅顶是绝对 Z，其余为截面全宽或全深。明确指定的生成参数保持不变。示例同时复测裸坯。
 
 ```json
-{"argv":["generate","portrait","Job.json","--body","body.json","--output","actor-01","--blend"]}
+{"action":"generate","preset":"round","params":{"jaw_follow":1},"fit":{"chin_z":66,"crown_z":245},"fit_view":"round.html","inspect":"head-blank","validate":true}
 ```
 
-在 `editor_file` 拖点并另存标注后再求解。`result_file` 记录实际网格与审查文件，`review_required` 标明仍需复核。另需 Node 20+，读取原图需要 Python 3 和 Pillow。输入和限制见 `runtime/studio/portrait.md`。Face Lab 第三方软件适用 MIT，模板和数据适用 CC BY 4.0。分发采用该基底的模型时保留 `CREDITS.txt` 或等效署名。
+`head_fit.error_mm` 为实测减目标，`evaluated_error_mm` 为回装复测。超差或形检拦截不提交新模型。页面保存的 `targets.json` 可由 `argv` 传给 `generate head --fit targets.json`。更多用法见 `runtime/studio/head_blank.md`。
 
 ## 在另一台机器安装
 
@@ -24,8 +20,8 @@
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.12.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.12.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.13.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.13.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。

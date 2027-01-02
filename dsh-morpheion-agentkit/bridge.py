@@ -104,9 +104,7 @@ def command(argv, stdin=None, *, worker=False):
     p = subprocess.run([sys.executable, "-I", "-X", "utf8", "-B", str(entry), *argv],
                        input=stdin or "", encoding="utf-8", capture_output=True, env=env)
     try:
-        if argv[:2] == ["generate", "portrait"] and p.returncode in (0, 2):
-            data = json.RawReport(wire.loads(p.stdout))
-        elif (argv[0] == "report" and p.returncode == 0
+        if (argv[0] == "report" and p.returncode == 0
                 and any(a == "--level" and b == "raw" for a, b in zip(argv, argv[1:]))):
             data = json.RawReport(wire.loads(p.stdout))
         else:
@@ -128,10 +126,9 @@ def command(argv, stdin=None, *, worker=False):
     return p.returncode, data, p.stdout
 
 
-PORTRAIT_TERMS = frozenset("generate portrait face lab toyxyz face-lab 原画拟合 原画 特征点 五官拟合 角色拓扑 下颌双环 拟合误差 "
-                           "口腔 眼睑 眼球 唇线 曲线编辑器 轮廓反求 身体轮廓 眨眼 张嘴 表情键 回贴 landmarks blink refit wrap".split())
 SURFACE_TERMS = frozenset("曲面 光顺 曲面折痕 曲率 折痕 曲率图 斑马纹 curvature zebra crease heatmap smoothness inspect_surface.scan".split())
 HEAD_TERMS = frozenset("头坯 底坯 脸型 头模 颅面 参数化头坯 参数化 脸型预设 head parametric "
+                       "标尺 下颌联动 颏底 截面反求 头坯反求 头部拟合 尺寸拟合 轮廓对照 --jaw-follow --fit-view --fit --fit-tolerance --fit-steps "
                        "耳型 耳朵 耳根 耳廓 精灵耳 横展耳 飞机耳 自定义轮廓 ear ears elf airplane horizontal "
                        "五官 分组 开关 眼睛 鼻子 嘴巴 --list-ears --ear-preset --ear-outline --features".split())
 
@@ -145,10 +142,6 @@ def search(args):
         for k in options:
             if k in args:
                 argv.extend(["--" + k, str(args[k])])
-    elif args.get("help") and word and word.casefold() != "generate" and all(
-        term in PORTRAIT_TERMS for term in word.casefold().split()
-    ):
-        argv = ["help", "generate portrait"]
     elif args.get("help") and word and all(term in SURFACE_TERMS for term in word.casefold().split()):
         argv = ["help", "--index", word] if len(word.split()) > 1 else ["help", "surface-scan"]
     elif args.get("help") and word and word.casefold() != "head" and all(
@@ -708,13 +701,16 @@ def _head_request(args):
     if "export" in public:
         path = local(public["export"])
         check(not path.is_relative_to(HOME), "请将模型导出到工作区，不能写入工具缓存")
+    if "fit_view" in public:
+        path = local(public["fit_view"])
+        check(not path.is_relative_to(HOME), "请将拟合页写到工作区，不能写入工具缓存")
     if "summary" not in outer:
         outer["summary"] = not public.get("verbose", False)
     return dict(json.loads(wire.dumps(outer)), argv=argv)
 
 
 def execute(folder, args, diagnose=False):
-    if not diagnose and any(k in args for k in ("action", "标识", "adjust", "params", "type", "export")):
+    if not diagnose and any(k in args for k in ("action", "标识", "adjust", "params", "type", "export", "fit", "fit_view")):
         args = _head_request(args)
     ids = requested_items(args)
     whole = args.get("bind_spec", False)
@@ -751,7 +747,6 @@ def execute(folder, args, diagnose=False):
         argv[0] in ("start", "stop", "refresh", "plugins", "help", "init", "status", "plan", "audit", "report")
         or any(flag in argv for flag in ("--help", "--report", "--status", "--stop"))
         or ("--quick" in argv and argv[0] not in ("generate", "sculpt"))
-        or (argv[:2] == ["generate", "portrait"] and ("--schema" in argv or "--editor" in argv))
         or (argv[:2] in (["inspect", "--delivery"], ["generate", "head"]) and "--list" in argv)
         or argv in (["generate", "head", "--list-ears"], ["sculpt", "--list-ears"])
         or argv[:3] == ["detail", "--surface", "--check"]
@@ -866,7 +861,7 @@ def execute(folder, args, diagnose=False):
                 out["结果"] = inventory_summary(data)
                 out["report_argv"] = ["report", out["完整结果"], "--level", "raw", "--pointer",
                                       "/mesh_inventory/0" if data["mesh_inventory"] else "/mesh_inventory"]
-            elif portrait and any(k in data for k in ("标识", "雕刻码", "resume_sculpt_id", "head_guidance", "保留原稿")):
+            elif portrait and any(k in data for k in ("标识", "雕刻码", "resume_sculpt_id", "head_guidance", "head_fit", "保留原稿")):
                 out["结果"] = head_summary(data)
                 out["report_argv"] = ["report", out["完整结果"], "--level", "detail"]
             else:
@@ -898,6 +893,12 @@ def head_summary(data):
         for key in ("未过", "超差或缺测", "提示"):
             if key in last and len(dump(last[key])) < 550:
                 kept[key] = last[key]
+    if isinstance(data.get("head_fit"),dict):
+        fit = data["head_fit"]
+        kept["head_fit"] = {k:fit[k] for k in ("view_file","outside_tolerance","surface_failures","accepted",
+                            "generator_calls","error_mm","measured_mm","changed_parameters","fixed_targets","scope",
+                            "evaluated_error_mm","evaluated_misses","surface_checked","redistribution","容差mm")
+                            if k in fit}
     if isinstance(data.get("head_blank"), dict):
         blank = data["head_blank"]
         kept["head_blank"] = {k:blank[k] for k in ("failed", "missing_lines", "crown_arch") if k in blank}
@@ -933,17 +934,15 @@ def inventory_summary(data):
 
 def continuation(data):
     """Retain machine-readable handles in their original positions, even on the second size cut."""
-    if not isinstance(data, dict):
+    if type(data) is not dict:
         return {}
     kept = {}
     if data.get("inventory") and isinstance(data.get("mesh_inventory"), list):
         return inventory_summary(data)
-    if "portrait_dir" in data:
-        for key in ("result_file", "editor_file", "review_required", "fit_warnings", "project", "verified", "sha256",
-                    "portrait_glb", "fit_metrics", "edit_file", "portrait_preview", "body_report", "stage", "scope", "expression_keys",
-                    "portrait_dir", "credits"):
-            if key in data and len(dump({**kept, key:data[key]})) <= 1680:
-                kept[key] = data[key]
+    if isinstance(data.get("head_fit"),dict):
+        fit = data["head_fit"]
+        kept["head_fit"] = {k:fit[k] for k in ("view_file","outside_tolerance","surface_failures","accepted",
+                             "generator_calls","error_mm","evaluated_error_mm","evaluated_misses") if k in fit}
     if "surface_metrics" in data:
         for key in ("版本", "覆盖", "surface_metrics", "roi_box_mm", "view_axis", "候选数", "两档一致点数"):
             if key in data and len(dump(data[key])) < 360:

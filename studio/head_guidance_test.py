@@ -93,6 +93,7 @@ class CrownProfiles(unittest.TestCase):
             raw = generate(self.source, dict(self.presets["chibi"], crown_profile=profile))[0]
             shape = component(raw)["形体"]
             meta, p, _ = unpack(shape["函数面"])
+            meta["参数"].pop("jaw_follow")
             meta["参数"].pop("crown_profile")
             if not profile:
                 meta["参数"].pop("crown_follow")

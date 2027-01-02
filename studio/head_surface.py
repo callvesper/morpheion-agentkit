@@ -6,7 +6,7 @@ from morpheion_core.head_profile import blank_lift, compact_face
 from morpheion_core import jaw_check
 from morpheion_core.projection import bounds, rays
 from morpheion_core.shape_check import measure
-from portrait_gauge import border_edges, chin_profile
+from portrait_gauge import border_edges
 from head_guidance import crown_arch
 
 SAG_LIMIT = .10
@@ -244,6 +244,56 @@ def vault_outline(p, tri):
     return report
 
 
+def _chin_profile(p, tri, height, first):
+    """Project the free contour and the clipped horizontal rulers separately."""
+    a, b, c = p[tri].transpose(1, 0, 2)
+    edges = border_edges(tri[np.cross(b-a, c-a)[:, 1] < 0])
+    a, b = p[edges].transpose(1, 0, 2)
+    roof = height(60) + 60
+    cutoff = -24
+
+    def across(axis, level):
+        # Test Y at the actual crossing. A segment midpoint can lie on
+        # either side of the clip even when the crossing does not.
+        hit = (a[:, axis] < level) != (b[:, axis] < level)
+        start = a[hit]
+        delta = b[hit] - start
+        t = (level - start[:, axis])/delta[:, axis]
+        q = start + t[:, None]*delta
+        return q[(q[:, 1] <= cutoff) & (q[:, 2] < roof), 2-axis]
+
+    # Only real silhouette edges support the 3 mm tangents. At the same
+    # X the cut plane can also intersect the throat and the base of the neck.
+    z = np.array([min(across(0, x), default=np.nan) for x in range(-39, 40)])
+    missing = int(np.isnan(z).sum())
+    turns = None
+    if not missing:
+        slope = np.degrees(np.arctan2(z[3:]-z[:-3], 3))
+        bend = slope[3:]-slope[:-3]
+        turns = np.round([bend.min(), bend.max()], 3).tolist()
+
+    # An extremum of the clipped profile is either a projected contour
+    # or an intersection with Y=-24. Use a side ray per side at the same
+    # deformed height. Keep the original 39 mm guard against neck hits.
+    widths, clipped = {}, {}
+    for station in (70, 80, 90):
+        x = across(2, height(station))
+        sides = []
+        used_cut = False
+        for sign, axis in ((1, "X"), (-1, "-X")):
+            outer = max(sign*x, default=0.)
+            cut = first(axis, cutoff, station)
+            if cut is not None and cut > max(39., outer):
+                outer = cut
+                used_cut = True
+            if outer > 0:
+                sides.append(outer)
+        widths[station] = round(sum(sides), 3) if len(sides) == 2 else None
+        if used_cut and len(sides) == 2:
+            clipped[str(station)] = widths[station]
+    return turns, missing, widths, clipped
+
+
 def inspect_blank(p, tri, params):
     """Combine moving bilateral probes with the side-jaw jump test."""
     boxes = bounds(p, tri)
@@ -291,22 +341,9 @@ def inspect_blank(p, tri, params):
     for axis, row in oblique.items():
         if not row["samples"] or row["sag_mm"] > OBLIQUE_LIMIT:
             failed.append("oblique_" + axis)
-    # Register the contour vertically without rescaling the 3 mm tangent spacing.
-    origin = height(60)-60
-    levels = [height(z)-origin for z in (70, 80, 90)] if compact else (70, 80, 90)
-    chin = chin_profile(p - [0, 0, origin], tri, cutoff=-24, levels=levels)
-    # On compact faces the upper jaw may continue past the anterior
-    # clipping plane without forming a second silhouette. Measure both
-    # intersections with that plane, never substitute a width from the neck.
-    clipped = {}
-    if compact and chin["宽mm"]["90"] is None:
-        hits = [first(axis, -24, 90) for axis in axes]
-        if all(x is not None and x > 39 for x in hits):
-            chin["宽mm"]["90"] = round(sum(hits), 3)
-            clipped["90"] = chin["宽mm"]["90"]
-    turns = chin.get("转角范围度")
-    missing_widths = [int(h) for h, width in chin["宽mm"].items() if width is None]
-    if (chin["缺测列"] or missing_widths or not turns
+    turns, missing_columns, chin_widths, clipped = _chin_profile(p, tri, height, first)
+    missing_widths = [h for h, width in chin_widths.items() if width is None]
+    if (missing_columns or missing_widths or not turns
             or turns[0] < TURN_LIMITS[0] or turns[1] > TURN_LIMITS[1]):
         failed.append("chin")
 
@@ -335,8 +372,8 @@ def inspect_blank(p, tri, params):
     peaks = [row["峰值"] for row in jaw if row["峰值"] is not None]
     return dict(
         jaw_width_mm=round(sum(widths), 3) if None not in widths else None,
-        chin_width_mm=chin["宽mm"]["70"], chin_turn_deg=turns,
-        chin_turn_limits_deg=list(TURN_LIMITS), missing_chin_columns=chin["缺测列"],
+        chin_width_mm=chin_widths[70], chin_turn_deg=turns,
+        chin_turn_limits_deg=list(TURN_LIMITS), missing_chin_columns=missing_columns,
         missing_chin_widths_mm=missing_widths, clipped_widths_mm=clipped,
         line_count=2*sum(len(offsets)*len(levels) for offsets, levels in (FRONT, SIDE)),
         missing_lines=sum(row["missing"] for row in groups.values()),

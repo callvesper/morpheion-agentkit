@@ -241,7 +241,7 @@ namespace blank {
 // sampling. Each chart retains its own row spacing and pole positions.
 struct Controls {
     double cheek, jaw, fullness, length, depth, support, plane, chinArc, taper;
-    double breadth, temple, roundness, crown, follow, nape;
+    double breadth, temple, roundness, crown, follow, nape, jawFollow;
     bool legacyVault;
     double widthScale, heightScale, upper, middle, lower, skullWidth, depthOffset, slope, transition;
 
@@ -272,6 +272,7 @@ struct Controls {
         if (legacyVault && follow!=0)
             throw std::runtime_error("crown_profile=legacy 不支持径向联动，请删去 crown_follow 或设为 0");
         nape=value("颈宽",-4,4);
+        jawFollow=value("jaw_follow",0,1);
         widthScale=value("face_width_scale",.88,1.12,1);
         heightScale=value("face_height_scale",.68,1.10,1);
         upper=value("forehead_height",-10,12);
@@ -315,6 +316,18 @@ struct Controls {
         p.z+=crown*liftWeight(z,170-45*rear,top)
             +upper*liftWeight(z,162-43*rear,top);
         return p;
+    }
+
+    // Unit displacement with bounded strain. Integrating the entry and
+    // exit ramps gives a constant slope of 1/(end-start-ease) in between.
+    static double spread(double x, double start, double end, double ease) {
+        if (x<=start) return 0;
+        if (x>=end) return 1;
+        auto integral = [ease](double d) {
+            const double t=std::clamp(d/ease,0.,1.);
+            return ease*t*t*t*(1-.5*t)+std::max(0.,d-ease);
+        };
+        return (integral(x-start)-integral(x-end+ease))/(end-start-ease);
     }
 
     Vec3 apply(Vec3 p, double row, bool cranial, double drift) const {
@@ -403,17 +416,39 @@ struct Controls {
             const double jawMask=smooth((13-p.y)/48)*smooth((row-3)/4);
             mask+=smooth(compact/.12)*smooth((123-h)/28)*(jawMask-mask);
         }
+        const double jawY=p.y;
         if (cranial && compact>0)
             p.y-=4.5*compact*face*bell((h-76)/11)*bell(p.x/20);
         if (!cranial && compact>0)
             p.y-=2.4*compact*face*bell((h-80)/11)*bell((std::abs(p.x)-16)/14)*smooth(std::abs(p.x)/12);
-        p.z+=mask*((h-164)*(heightScale-1)-60*compact-middle*smooth((164-h)/48)
-                  -lower*smooth((116-h)/56)) + (legacyVault ? upper*smooth((h-164)/82) : 0.);
+        const double lift=(h-164)*(heightScale-1)-60*compact-middle*smooth((164-h)/48);
+        const double faceLift=mask*(lift-lower*smooth((116-h)/56));
+        p.z+=faceLift + (legacyVault ? upper*smooth((h-164)/82) : 0.);
         // Preserve a round sagittal turn on the shorter cranial chart.
         // Broaden the underside about the tip rather than flattening it.
         if (cranial && compact>0) {
             const double bottom=60+104*(1-heightScale)-60*compact-middle-lower;
             p.y+=1.5*compact*(p.y+80)*bell((p.y+80)/13)*bell(p.x/24)*bell((p.z-bottom)/16);
+        }
+        if (jawFollow>0 && h<116 && jawY<14) {
+            // At a shared height the throat and chin sit on different
+            // material rows. Let the throat follow the face first and
+            // pick up the local chin adjustment nearer the free edge.
+            const double band=smooth((14-jawY)/49);
+            const double neck=spread(row,3.1,cranial ? 9.1 : 8.5,1.6);
+            const double under=spread(row,4.8,10,1.8);
+            // The narrower portrait chin turns earlier and lower. Match
+            // its tip gain, releasing the flanks before the cheek turns.
+            const double pad=(cranial ? .99 : .90)*bell(p.x/(cranial ? 51 : 26))
+                *(1-spread(h,56,97,11));
+            const double third=cranial ? smooth((116-h)/56) : 1-spread(h,56,116,15);
+            // Match the existing depth falloff for the global scale,
+            // including the pivot change on very short faces.
+            const double scaleBand=smooth((14-jawY)/(64-15*smooth(compact/.12)));
+            const double target=scaleBand*neck*lift-band*(neck*lower*third+under*length*pad);
+            const double top=104+12*smooth((-jawY-10)/30);
+            const double fade=cranial ? smooth((top-h)/24) : 1-spread(h,top-42,top,14);
+            p.z+=jawFollow*fade*(target-(faceLift-length*chin));
         }
         return legacyVault ? p : vault(p,cranial);
     }

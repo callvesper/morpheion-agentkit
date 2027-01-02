@@ -14,7 +14,7 @@
 
 ## 分开检查五官和耳廓
 
-原画拟合用 `generate portrait Job.json --output first --blend`，先查 `help generate portrait` 或 `studio/portrait.md`。正面图的 `--front` 要配 `--roi x y w h`。身体正侧轮廓另给 `--body body.json`。打开 `index.html` 校正标点，在新目录重算。看 `review_required`、`fit_metrics` 和 `Blender.json`，验收根目录工程。中间 GLB 及二维误差不能替代交付网格复测。模板署名见 `CREDITS.txt`。
+需要同时定多项尺寸时，用 `generate head --preset round --jaw-follow 1 --fit-view first.html` 查八项裸坯标尺。把毫米目标写入 JSON，再用同一初值和 `--fit targets.json --fit-view next.html --inspect head-blank --validate` 求解。`chin_z`、`crown_z` 是绝对高度。看 `head_fit.evaluated_error_mm` 和 `surface_failures`。先测裸坯，再添加五官并重新验收。详见 `studio/head_blank.md`。
 
 生成或雕刻可同传 `--inspect head --validate --quick --gray --export head.blend`。用上次成功的 `model_id` 或回执文件续雕。失败看 `head_guidance` 和 `generation_retry_argv`。若已返回 `edit_committed`，只重试输出。平滑后看 `smooth_status`、`smooth_effect` 和 `smooth_attempts`，混合结果需复查邻区与原峰。
 

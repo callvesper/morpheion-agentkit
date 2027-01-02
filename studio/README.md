@@ -301,9 +301,9 @@ Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://githu
 
 生成与雕刻支持组合调用。用 `generate head --features on --inspect head --validate --quick --gray --export head.blend` 生成、形检、预览并冷开复查。取 `model_id` 续雕或直接导出。参见[结构化头面编辑、平滑降档与旧版兼容](head_blank.md)。
 
-[原画拟合与曲线编辑](portrait.md) 用 `generate portrait --example front --output trial --blend` 试做。带正侧面、下颌双环、眼睑口腔、两档拓扑、身体轮廓拟合和表情键。需要 Node 20+，读图另需 Pillow。使用 toyxyz 模板的模型发布时保留 `CREDITS.txt`。
+[原生头坯尺寸反求](head_blank.md#从目标尺寸反求头坯) 用 `generate head --preset round --fit-view first.html` 打开三面标尺。下载目标后运行 `generate head --preset round --jaw-follow 1 --fit targets.json --fit-view next.html --inspect head-blank --validate`。输入单位为毫米。
 
-[参数化头坯](head_blank.md) 共用 `generate head` 入口。用 `generate head --list` 查六种预设和 28 项形体控制，`generate head --preset heart --inspect head-blank --validate` 可在添加五官前复验曲面。用 `--params` 覆盖预设，`--verbose` 看实际值、默认值和边界。用 `--crown-follow` 联动调整颅顶周围的弧度。两种基底都支持 `lower_cheek_taper` 和 `lower_cheek_widening`。
+[参数化头坯](head_blank.md) 共用 `generate head` 入口。用 `generate head --list` 查六种预设和 29 项形体控制，`generate head --preset heart --inspect head-blank --validate` 可在添加五官前复验曲面。用 `--params` 覆盖预设，`--verbose` 看实际值、默认值和边界。用 `--crown-follow` 联动调整颅顶周围的弧度。两种基底都支持 `lower_cheek_taper` 和 `lower_cheek_widening`。
 
 `generate head` 默认出裸坯。只指定 `--ear-preset elf` 时仅接耳。查四种耳型、轮廓点和控制范围用 `generate head --list-ears`。例如 `generate head --features on --eyes off --brows on --ear-preset elf --ear-length 36 --ear-left '{"ear_elevation":30}'` 保留眉弓并关闭眼部，单独调整左耳仰角。用 `sculpt D_ID --eyes on --eye-height 1 --nose-position -.5` 恢复眼部并移动眼鼻。耳廓可用 `--ears off` 关闭，再用 `--ears on` 恢复。详见[五官和耳廓](head_blank.md#五官和耳廓)。
 

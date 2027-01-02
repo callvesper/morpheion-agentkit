@@ -149,9 +149,6 @@ def help_topic(words, verbose):
     row = capability(key)
     op = key.split()[0]
     row["parent_help"] = "help " + op
-    if key == "generate portrait":
-        from portrait_cli import description
-        row.update(description())
     if key == "generate head":
         from recipes import head_help
         row.update(head_help())
@@ -258,8 +255,6 @@ def dispatch(argv, run):
     else:
         op = COMMANDS.get(name) or SESSION.get(name)
         check(op is not None, "Unknown command. Use ./cli help")
-    if name == "generate" and args[:1] == ["portrait"]:
-        return run([op, *args])
     if name == "plan":
         topic = " ".join(args)
         result, status = run([op, TOPICS.get(topic.lower(), topic)])
@@ -289,7 +284,9 @@ def dispatch(argv, run):
             direct.add("--adjust")
     if name == "generate" and args[:1] == ["head"]:
         from recipes import HEAD_OPTIONS
+        from head_fit import FLAGS as FIT_FLAGS
         direct.update(HEAD_OPTIONS)
+        direct.update(FIT_FLAGS)
     for i, arg in enumerate(args):
         if arg.startswith("--"):
             if direct and arg in ("--nose-projection", "--eye-position", "--mouth-position"):

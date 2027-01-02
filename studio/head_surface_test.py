@@ -48,7 +48,48 @@ class HeadSurface(unittest.TestCase):
         self.assertEqual(lost["missing_lines"], lost["line_count"])
         self.assertEqual(lost["unmeasured_jaw_samples"], lost["jaw_samples"])
         self.assertGreater(lost["missing_chin_columns"], 0)
+        self.assertEqual(lost["missing_chin_widths_mm"], [70, 80, 90])
+        self.assertIsNone(lost["chin_turn_deg"])
+        self.assertIn("chin", lost["failed"])
         json.dumps(lost, allow_nan=False)
+
+    def test_shortened_face_clipped_widths_and_free_contour(self):
+        from head_sections import _section
+        from morpheion_core.head_profile import blank_lift
+
+        presets = json_io.loads((SAMPLES / "head-presets.json").read_bytes())
+        code = load_source(SAMPLES / "head.cpp")
+        # Each scale is above the compact threshold. The third mesh still
+        # reaches both clipping planes but loses part of its free outline.
+        for name, scale, follow, stations in (
+            ("oval", .94307, 0, (90,)),
+            ("round", .93389, 1, (90,)),
+            ("chibi", .91545, 0, (80, 90)),
+        ):
+            with self.subTest(preset=name):
+                params = dict(presets[name], face_height_scale=scale, jaw_follow=follow)
+                raw = generate(code, params)[0]
+                mesh = build(component(raw)["形体"])[0]
+                p, tri = mesh["v"], mesh["f"]
+                report = inspect_blank(p, tri, params)
+                self.assertEqual(report["missing_chin_widths_mm"], [])
+                # Independently clip triangle sections instead of using
+                # projected contour edges or the inspector's axial rays.
+                z = p[:, 2][tri]
+                for level in stations:
+                    h = level + blank_lift(level, params)
+                    crossed = tri[(z.min(1) < h) & (z.max(1) >= h)]
+                    points = _section(p, crossed, h, -24)
+                    width = np.ptp(points[:, 0])
+                    self.assertAlmostEqual(report["clipped_widths_mm"][str(level)], width, delta=.00051)
+                if name == "chibi":
+                    self.assertGreater(report["missing_chin_columns"], 0)
+                    self.assertIsNone(report["chin_turn_deg"])
+                    self.assertIn("chin", report["failed"])
+                else:
+                    self.assertEqual(report["missing_chin_columns"], 0)
+                    self.assertIsNotNone(report["chin_turn_deg"])
+                    self.assertNotIn("chin", report["failed"])
 
     def test_oblique_chin_is_independent_of_axis_gauges(self):
         params = json_io.loads((SAMPLES / "head-presets.json").read_bytes())["heart"]

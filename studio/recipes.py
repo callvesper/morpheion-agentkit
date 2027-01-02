@@ -38,7 +38,7 @@ HEAD_CONTROLS = dict(
     vault=["head_depth", "skull_width", "forehead_slope", "model_crown", "crown_follow", "crown_profile", "skull_arc", "temple_arc"],
     cheeks=["cheekbone_widening", "lower_cheek_widening", "face_width_support",
             "midface_support", "cheek_offset", "cheek_turn", "lower_cheek_taper"],
-    mandible=["jaw_width_factor", "jaw_offset", "chin_length_offset", "chin_width_offset",
+    mandible=["jaw_follow", "jaw_width_factor", "jaw_offset", "chin_length_offset", "chin_width_offset",
               "chin_forward", "chin_arc", "neck_width_offset"],
 )
 HEAD_OPTIONS = {"--" + name.replace("_", "-"): name for group in HEAD_CONTROLS.values() for name in group}
@@ -67,12 +67,14 @@ HEAD_ACTION = (
 
 
 def head_help():
-    return dict(
+    from head_fit import help_fields
+    return dict(**help_fields(),
         usage=["generate head --list", "generate head [--preset NAME] [--params JSON或文件] [--multiplier 2] [--verbose]",
                "generate head --preset round --face-height-scale 0.98 --lower-face-height -2 --inspect head-blank --validate",
                "generate head --head-basis 1 --skull-arc 0.8 --params params.json",
                "generate head --model-crown -10 --forehead-height -10 --crown-follow .6 --inspect head-blank",
                "generate head --reuse FILE或D_ID --multiplier 2",
+               "generate head --preset round --jaw-follow .6 --fit targets.json --fit-view check.html --inspect head-blank --validate",
                "generate head --ear-preset elf --features on --eye-height 1 --nose-width -.5 --inspect head --validate"],
         details="默认裸坯。单给耳型只加耳，给五官参数或开关自动接头面层和耳。--params 也接受对应下划线键，开关用布尔值。",
         combined_actions=HEAD_ACTION,

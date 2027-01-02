@@ -31,7 +31,7 @@
 
 ## 直接输入和微调
 
-脸型仅提供初值。头坯本身支持下方 28 项连续控制，另用 `--head-basis` 选择基底、`--crown-profile` 选择颅顶曲线。把 JSON 键的下划线换成短横线，加上 `--`。同一条命令中，数值选项与 `--params` 可以混用，同一键只写一次。已生成的裸坯可以用 `--reuse FILE` 沿用参数再改单项。先选定基底，再设置比例和添加五官。
+脸型仅提供初值。头坯本身支持下方 29 项连续控制，另用 `--head-basis` 选择基底、`--crown-profile` 选择颅顶曲线。把 JSON 键的下划线换成短横线，加上 `--`。同一条命令中，数值选项与 `--params` 可以混用，同一键只写一次。已生成的裸坯可以用 `--reuse FILE` 沿用参数再改单项。先选定基底，再设置比例和添加五官。
 
 ```sh
 ./cli generate head --preset round --face-height-scale .72 --chin-width-offset 1 --multiplier 2 --inspect head-blank --validate
@@ -47,6 +47,42 @@
 ```
 
 建议在生成阶段用 `--face-height-scale` 做整体缩短，再用 `--midface-height`、`--lower-face-height` 和 `--chin-length-offset` 微调。脸长倍率低于 0.90 时，额外缩短以 Z=104 为中心分摊到眉眼和下巴，颌底随动。二次雕刻时的 `--lower-face-height` 是追加量，`--chin-length` 改动已有下巴。检查组和内置笔跟随新的眼、鼻、口、颏位置。自定义笔保留作者坐标。短脸建议用 2 倍密度复核上睑和耳前接区。短脸用肖像基底时，取样前按固定 UV 跨度混合相邻控制环，减轻缩短后聚在一起的浅带。用颅面基底时，随压缩减弱颏尖笔压，保留独立的下唇支撑。
+
+## 从目标尺寸反求头坯
+
+先在空目录试一种预设。`--fit-view` 会生成可离线打开的 HTML，包含正面、斜侧、侧面的轮廓和八项标尺。点表中任意一行看测量位置。编辑目标值并下载 `targets.json`，不需要参与拟合的行留空。页面仅重画标尺，改变网格需再运行 CLI。
+
+```sh
+./cli generate head --preset round --jaw-follow 1 --fit-view first.html
+./cli generate head --preset round --jaw-follow 1 --fit targets.json --fit-view next.html --inspect head-blank --validate
+```
+
+也可用内联对象一次求解。下面的圆脸示例同时降低颅顶、缩短面部，回装复查后导出新工程。
+
+```sh
+./cli generate head --preset round --jaw-follow 1 --multiplier 2 --fit '{"chin_z":66,"crown_z":245}' --fit-view round.html --inspect head-blank --validate --export round.blend
+```
+
+各项单位均为毫米。`crown_z` 和 `chin_z` 是从世界原点起算的绝对 Z。较大的 `chin_z` 表示把颏底向上收。其余是截面全宽或全深。所有接点均从三角网格实测，颌宽和颏宽的测量位置随颏底移动。
+
+| 目标 | 取样方法 | 可调整的生成参数 |
+|---|---|---|
+| `crown_z` | 最高点 | `model_crown`、`forehead_height` |
+| `chin_z` | 正面中线附近的最低点，限 \|X\| < 12 且 Y < −54 | `face_height_scale`、`lower_face_height`、`chin_length_offset` |
+| `face_width` | Z = 132，Y ≤ −30，左右 X 跨度 | `cheek_offset` |
+| `jaw_width` | 从颏底到 Z = 132 的 60% 高度，Y ≤ −30 | `jaw_offset` |
+| `chin_width` | 颏底上方 8，Y ≤ −42 | `chin_width_offset` |
+| `skull_width` | Z = 205 的 X 跨度 | `skull_width` |
+| `skull_depth` | Z = 175 的 Y 跨度 | `head_depth` |
+| `neck_width` | Z = 32 的 X 跨度 | `neck_width_offset` |
+
+- 预设和 `--reuse` 的裸坯参数只作初值。本次通过 `--params` 或直接选项指定的控制量固定不动。例中 `--jaw-follow 1` 将局部纵向位移沿颏下、颊侧和前颈逐渐分配。它保持相同的 X、Y 和拓扑。默认 0 保留旧轮廓。对数值过大的改动，仍以实际测量和曲面检查为准。
+- 求解器按目标选取关联参数，利用上一次的实际变化更新响应矩阵。每个候选在所选密度重新生成，共用相同的三角连接。`--fit-steps` 限制追加试算次数，默认 6，可选 1 到 12。`head_fit.generator_calls` 含初始一次。高度达到目标但曲面未过时，若下脸和脸长均可调，剩余预算允许再试一次将局部压缩分摊到整体脸长，见 `redistribution`。
+- `--fit-tolerance` 默认 0.25 mm，逐项检查。`head_fit.measured_mm` 是实际裸坯读数，`error_mm` 为实测减目标。开 `--inspect head-blank --validate` 时再从 Blender 实际求值三角面量一遍，见 `evaluated_mm` 和 `evaluated_error_mm`。超差或裸坯曲面未通过返回 2，不发布试算模型。已指定的标尺页可用于检查落差。
+- 同时要求耳朵或五官时，先拟合裸坯，再加各层。裸坯尺寸不包含耳廓和鼻尖。带层的模型用 `--inspect head` 复核。沿用时请提供加层前的原生头坯。已调整过的头面可走 `sculpt --replace-base` 的同基底迁移流程。拟合不与 `--size`、`--try-params` 或按误差改变采样的方式混用。
+- 颏部的 70、80、90 三个原始高度站位随变形移动。投影边不完整时，侧向射线可实测 Y = −24 的宽度交点。独立的自由轮廓仍需逐列覆盖，不能用颈部补缺列。侧颌测区上下缘分别跟随中脸和下颌，保留毫米探针跨度及原有限值。
+
+旧版 `0.0.12` 的外接角色拟合入口和模板已经移出发行包。旧工程及其随附署名保留。原生入口只接受本工具生成参数和上述毫米目标，不能直接读取旧入口的像素标点、绑定或表情文件。
 
 ### 一次调用生成、复查和导出
 
@@ -171,6 +207,8 @@
 
 保存的独立配方和工程不受预设更新影响。用 `--reuse FILE` 读取已知版本内置生成器的旧头坯配方时，按源摘要恢复对应曲线。`854aca1` 沿用旧曲线，`a1cd080` 和 `5261a2c` 沿用当前曲线及原联动值。普通头坯与 `cranium.cpp` 适配入口须各用原入口。兼容范围限头坯生成，后期耳廓、独立雕刻笔和外部脚本的结果需单独核对。
 
+`3bc66cd` 与 `242855c` 的原生头坯可用 `--reuse` 继续编辑，沿用时 `jaw_follow` 补 0，保持既有控制点。仅对认可的头坯函数和对应颅面适配器迁移参数。
+
 ### 预查颅顶中央拱高
 
 `head_blank.crown_arch` 与加五官后的 `head` 形检都沿 Z 测量 Y=8、−5 mm 两条横截线，从 X=−45 到 +45 mm，每条 65 点，拱高参考范围 14–22 mm。看 `readings_mm`、`bounds_mm`、`passed` 和 `missing`。裸坯阶段允许保留范围外的造型，`head_guidance` 会预告后续超差。截线缺测会使裸坯检查失败。加五官后按该范围验收，`--style stylized` 也保留这项检查。
@@ -184,7 +222,7 @@
 
 有可尝试的改量时，`generation_retry_argv` 给出重新生成的参数数组。它不会自动修改当前模型。已有自定义雕刻时先看建议所涵盖的范围，再对照原件复核笔触。
 
-## 28 项连续控制
+## 29 项连续控制
 
 除倍率、权重和偏侧控制外，下表数字为局部毫米控制量。渐变影响的实际尺寸用截线复查。
 
@@ -194,6 +232,7 @@
 | 面部比例 | `face_width_scale` 0.88–1.12，`face_height_scale` 0.68–1.10 | 面宽及脸长倍率，常规倍率以 Z=164 为基准 |
 | 三段高度 | `forehead_height` −10 至 12，`midface_height` ±7，`lower_face_height` ±10 | 正值加长，负值缩短。眉上、眉至鼻底、鼻底至颏底分段平滑过渡 |
 | 头颅 | `skull_width` −10 至 12，`head_depth` ±12，`model_crown` ±10 | 颅宽、后枕深度和颅顶高度 |
+| 下颌联动 | `jaw_follow` 0–1，默认 0 | 缩放脸高、下脸或颏长时，在颏下、颊侧与前颈分配纵向位移 |
 | 颅顶联动 | `crown_follow` 0–1，默认 0.6 | 颅顶或额高变化时的横向跟随系数 |
 | 颞额 | `skull_arc` 与 `temple_arc` 0–1，`forehead_slope` ±6 | 颅弧、颞弧和额部后倾控制 |
 | 颧颊 | `cheekbone_widening` −2 至 9，`lower_cheek_widening` 0–16，`cheek_offset` ±6 | 颧弓、下颊增宽和颧颊横向支撑。颅面基底的前两项以 3 和 7.8 为中性值 |

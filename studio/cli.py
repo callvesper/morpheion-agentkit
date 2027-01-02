@@ -8,9 +8,6 @@ from storage import canonical
 def main(argv):
     args = argv.copy()
 
-    if args[:2] == ["函数", "portrait"]:
-        from portrait_cli import command
-        return command(args[2:])
     if args[:1] == ["运行审计"]:
         from audit_cli import command
         return command(args[1:])

@@ -115,6 +115,17 @@ def request_argv(request):
         check(type(add) is bool, "add_features 需要布尔值")
         if add:
             args.append("head")
+    if creating:
+        if "fit" in data:
+            targets = data.pop("fit")
+            check(type(targets) is dict and targets, "fit 需要非空毫米目标对象")
+            args.extend(["--fit", json.dumps(targets, allow_nan=False, separators=(",", ":"))])
+        for name in ("fit_view","fit_tolerance","fit_steps"):
+            if name in data:
+                value = data.pop(name)
+                check(type(value) is str and not value.startswith("-") if name=="fit_view" else
+                      type(value) in (int,float) and math.isfinite(value), "无效拟合选项 " + name)
+                args.extend(["--"+name.replace("_","-"),str(value)])
     key = "params" if creating else "adjust"
     if key in data:
         options = data.pop(key)
@@ -187,7 +198,7 @@ def outputs(args, *, sculpt):
 def keep_generation_options(result, argv):
     """Retain direct edits on a suggested retry. Do not repeat file output."""
     retry = result.get("generation_retry_argv")
-    if not retry or "--try-params" in argv or "--reuse" in argv:
+    if not retry or "--try-params" in argv or "--reuse" in argv or "head_fit" in result:
         return
     flags = list(argv)
     params = {}

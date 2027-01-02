@@ -172,15 +172,9 @@ try {
     assert.ok(entry.model_tools['surface-scan'])
   }
   await assert.rejects(call('morpheion_agentkit_execute',{argv:['sculpt','','head']}),/exit_code.*1/)
-  for(const query of ['原画拟合','眼睑 表情键','下颌双环','曲线编辑器']){
-    const row=await call('morpheion_agentkit_search',{query})
-    assert.equal(row.recommended_tool,'generate portrait',query)
-    const help=await call('morpheion_agentkit_search',{query,help:true})
-    assert.equal(help.tool,'generate portrait')
-  }
-  const editing=await call('morpheion_agentkit_execute',{argv:['generate','portrait','--editor','--output','portrait-editor']})
-  assert.equal(editing.exit_code,0)
-  assert.ok(editing.model_results.editor_file.endsWith('index.html'))
+  const rulersSearch=await call('morpheion_agentkit_search',{query:'头坯 标尺'})
+  assert.equal(rulersSearch.recommended_tool,'generate head')
+  assert.equal(rulersSearch.example_argv[2],'--fit-view')
   const earHelp=await call('morpheion_agentkit_search',{query:'精灵耳',help:true})
   assert.ok(earHelp.ear_controls.includes('--ear-outline'))
   const earSearch=await call('morpheion_agentkit_search',{query:'飞机耳'})
@@ -265,6 +259,17 @@ try {
       {params:{ears:{left:{bend:'one'}}}}, {params:{brows:{unknown:1}}},
       {params:{unknown_option:0}}, {params:{crown_profile:'untested'}},
     ]) await assert.rejects(head(bad))
+    const rulers=await head({action:'generate',params:{jaw_follow:.5},fit:{crown_z:254},fit_view:'head-fit.html',inspect:'head-blank',validate:true})
+    assert.equal(rulers.exit_code,0)
+    assert.ok(rulers.model_id && rulers.model_results.head_fit.view_file.endsWith('head-fit.html'))
+    assert.ok(Math.abs(rulers.model_results.head_fit.error_mm.crown_z)<=.25)
+    assert.ok(Math.abs(rulers.model_results.head_fit.evaluated_error_mm.crown_z)<=.25)
+    assert.equal(rulers.model_results.head_fit.tolerance_mm,.25)
+    assert.ok(existsSync('head-fit.html'))
+    const refusedFit=await head({action:'generate',params:{jaw_offset:0},fit:{jaw_width:123}})
+    assert.equal(refusedFit.exit_code,2)
+    assert.equal(refusedFit.model_id,undefined)
+    assert.deepEqual(refusedFit.model_results.head_fit.outside_tolerance,['jaw_width'])
     const made=await head({action:'generate',type:'head',multiplier:1,
       params:{eyes:{height:.5},nose:{position:.3},mouth:{width:1},ears:{preset:'elf',length:36}},
       inspect:'head',validate:true,preview:'gray',export:'generated-head.blend'})

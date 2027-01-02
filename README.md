@@ -10,7 +10,7 @@ morpheion-agentkit 让智能体用**函数、截面和约束**描述形体，把
 
 [快速开始](#快速开始) · [案例展示](#案例展示) · [接入方式](#接入方式) · [建模手册](studio/README.md) · [路线图](#路线图)
 
-[原画拟合与角色网格](studio/portrait.md)　用 `./studio/cli generate portrait --example front --output trial --blend` 生成可编辑样例、曲线工作台和误差报告。该入口另需 Node.js 20+。
+[按目标尺寸生成头坯](studio/head_blank.md#从目标尺寸反求头坯)　运行 `./studio/cli generate head --preset round --fit-view first.html`，用三面标尺设定毫米目标，再用 `--fit targets.json` 反求参数。头坯、测量和联动均使用原生造型台。
 
 ## 解决什么问题
 
@@ -240,7 +240,5 @@ Muse 在四核虚拟机上使用 CPU 渲染，从第一版头坯做到带精灵�
 - [项目技能](.agents/skills/morpheion-agentkit-modeling/SKILL.md)提供建模诊断和复验步骤。插件和命令行以当前用户权限运行，只处理可信项目和输入。
 
 ## 许可
-
-`studio/face_lab/Engine` 和 `Wrap` 中的第三方软件分别遵循 [toyxyz 的 MIT 许可](studio/face_lab/LICENSE)，数据与模板遵循 [CC BY 4.0](studio/face_lab/LICENSING.md)。对外发布包含该基底的模型需保留[署名和改动说明](studio/face_lab/CREDITS.txt)。
 
 自有代码、文档与随附的通用样例采用 [MITNC-1.0](LICENSE)，含特定主体使用及再分发限制。膝关节对照图、测试角色的设计与展示图不在该工具许可范围内。第三方组件保留各自许可。

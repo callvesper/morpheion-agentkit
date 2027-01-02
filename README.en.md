@@ -113,7 +113,7 @@ The six-minute estimate covers four modeling iterations in Muse’s log. It excl
 
 The image shows default parameters, with display materials, studio lighting and a separate scale for each object. These static checks do not cover collisions during movement.
 
-[Portrait fitting](studio/portrait.md) uses Node.js 20+ for landmarks, curve editing, fitted topology and expressions. Run `./studio/cli generate portrait --example front --output trial --blend` to try the offline workflow.
+[Head fitting](studio/head_blank.md) uses the native generator and section measurements. Run `./studio/cli generate head --preset round --fit-view first.html` to set millimetre targets in an offline three-view report. Fit them with `--fit targets.json`. Add `--jaw-follow 1` to distribute changes under the chin and into the front of the neck.
 
 ## Quick start
 
@@ -238,7 +238,5 @@ Auxiliary models will initially provide recommendations. We plan to compare the 
 - The [modeling skill](.agents/skills/morpheion-agentkit-modeling/SKILL.md) guides diagnosis and verification. The tools run with your local user permissions. Use only trusted projects and inputs.
 
 ## License
-
-The third-party components under `studio/face_lab/Engine` and `Wrap` retain [toyxyz's MIT software license](studio/face_lab/LICENSE) and [CC BY 4.0 for assets](studio/face_lab/LICENSING.md). Include [attribution and change notes](studio/face_lab/CREDITS.txt) when distributing models based on these templates.
 
 The project's code, documentation and generic examples use [MITNC-1.0](LICENSE), which includes restrictions on use and redistribution by certain parties. The toolkit license excludes the knee comparison image and the test character design and renders. Third-party components retain their own licenses.

@@ -17,6 +17,14 @@ HISTORY = {
 }
 
 
+# Native function before jaw_follow (3bc66cd and 242855c). The control
+# defaults to zero, preserving coordinates and UVs for both charts.
+PRE_FOLLOW = {
+    "head.cpp": "8123392c62b382d8880f7336f544c95cc2fda3842b67ccd5cacb91395fc294ab",
+    "cranium.cpp": "346fde6f7dcef15cd7b5ee485ea7e54328d010112eb0cb2f5d4546a61a855520",
+}
+
+
 def profile_parameters(form, source_digest):
     """Migrate validated passive metadata only between known revisions of the same chart."""
     from cpp_runner import load_source
@@ -24,13 +32,18 @@ def profile_parameters(form, source_digest):
     old = form.get("源摘要")
     params = form.get("参数", {})
     if not (form.get("类型") == "球面" and params.get("粗模") == params.get("肖像") == 1
-            and "head_basis" in params and "crown_profile" not in params):
+            and "head_basis" in params and "jaw_follow" not in params):
+        return None
+    if "crown_profile" in params:
+        for name, digest in PRE_FOLLOW.items():
+            if old == digest and "crown_follow" in params and source_digest == sha256(load_source(SAMPLES/name)).hexdigest():
+                return dict(params, jaw_follow=0)
         return None
     for name, pair in HISTORY.items():
         if old in pair and source_digest == sha256(load_source(SAMPLES / name)).hexdigest():
             profile = pair.index(old)
             if ("crown_follow" in params) == bool(profile):
-                return dict(params, crown_profile=profile, crown_follow=params.get("crown_follow", 0))
+                return dict(params, crown_profile=profile, crown_follow=params.get("crown_follow", 0), jaw_follow=0)
     return None
 
 

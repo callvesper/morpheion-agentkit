@@ -82,11 +82,15 @@ const headRequest = {
   action:choice('generate','adjust','sculpt'), type:choice('head'),
   model_id:string('已有 D 码、配方或成功回执路径。提供后默认调整。'),
   preset:choice('oval','round','long','square','heart','chibi'), multiplier:{type:'integer',enum:[1,2]},
+  fit:{...object(Object.fromEntries(['crown_z','chin_z','face_width','jaw_width','chin_width','skull_width','skull_depth','neck_width']
+    .map(key=>[key,scalar]))),minProperties:1,description:'生成时反求裸坯毫米目标。两项高度为绝对 Z。'},
+  fit_view:string('生成头坯时另写新 .html 标尺页，允许只测量。'),
+  fit_tolerance:{type:'number',exclusiveMinimum:0},fit_steps:{type:'integer',minimum:1,maximum:12},
   add_features:flag('给尚未雕刻的头坯加入五官层。'),
   params:{...options({...details, head_basis:{type:'integer',enum:[0,1]},
     crown_profile:{oneOf:[choice('current','legacy'),{type:'number',enum:[0,1]}]}}, {
     ...detailPatterns,
-    '^(asymmetry|contour_blend|face_(height_scale|width_scale|width_support)|forehead_(height|slope)|midface_(height|support)|head_depth|skull_(width|arc)|model_crown|crown_follow|temple_arc|cheekbone_widening|lower_cheek_(widening|taper)|cheek_(offset|turn)|jaw_(width_factor|offset)|chin_(length_offset|width_offset|forward|arc)|neck_width_offset)$':scalar,
+    '^(asymmetry|contour_blend|face_(height_scale|width_scale|width_support)|forehead_(height|slope)|midface_(height|support)|head_depth|skull_(width|arc)|model_crown|crown_follow|temple_arc|cheekbone_widening|lower_cheek_(widening|taper)|cheek_(offset|turn)|jaw_(width_factor|offset|follow)|chin_(length_offset|width_offset|forward|arc)|neck_width_offset)$':scalar,
   }), description:'生成参数。眼眉鼻嘴耳接受布尔或分组对象。例 {"eyes":{"height":0.5},"ears":{"preset":"elf","length":36,"left":{"bend":1}}}。outline 给 20 对坐标。'},
   adjust:{...options(details, detailPatterns),
     description:'续雕增量，单位 mm。例 {"eye_height":1,"nose_position":0.5,"nose_projection":-1,"mouth_height":1,"ears":false}。也接受与 params 相同的五官组。'},
@@ -128,7 +132,7 @@ const tools = {
     limit: {type:'integer', minimum:1, maximum:100, description:'每页条数，1–100。'},
     offset: {type:'integer', minimum:0, description:'结果偏移，第一页从 0 开始。'},
   }],
-  execute: ['原画拟合用 argv 的 generate portrait，配合 --output 新目录。生成头模用 action=generate 和 params，续雕用 model_id 和 adjust。也可给 argv 或 reuse_report，三种方式任选其一。小鼻浅颏形检用 --style stylized，下唇下方用 --smooth below-lip。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
+  execute: ['生成头模用 action=generate 和 params，按毫米反求用 fit，标尺页用 fit_view，续雕用 model_id 和 adjust。也可给 argv 或 reuse_report，三种方式任选其一。小鼻浅颏形检用 --style stylized，下唇下方用 --smooth below-lip。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
     ...headRequest,
     argv: array('CLI 参数，首项为英文命令，如 ["loft","knob.json","--validate","--next"]。不含 shell 或 cli 前缀。'),
     reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item、items 或 bind_spec。'),
@@ -225,6 +229,7 @@ function validateMode(action, args) {
       if ('model_id' in args || 'add_features' in args || 'adjust' in args) throw Error('生成用 params，续雕用 model_id 和 adjust')
     } else {
       if (!args.model_id?.trim() || args.model_id.startsWith('-')) throw Error('续雕需要 model_id 或配方路径')
+      if (['fit','fit_view','fit_steps','fit_tolerance'].some(k=>k in args)) throw Error('标尺反求请用 generate')
       if ('params' in args || 'preset' in args || 'multiplier' in args) throw Error('续雕用 adjust，preset 和 multiplier 仅用于生成')
     }
     if ('export' in args && (args.export.startsWith('-') || !args.export.toLowerCase().endsWith('.blend'))) {
@@ -262,11 +267,10 @@ async function dispatch(ctx, action, args, exec) {
   if (windows && input.length > 26000) throw Error('Windows 命令过长，请改用文件')
   const command = [windows ? 'python' : 'python3', '-I', '-X', 'utf8', '-B',
     windows ? bridge.replaceAll('\\', '/') : bridge, action, 'session-' + id, input].map(quote).join(' ')
-  const portrait = action === 'execute' && args.argv?.[0] === 'generate' && args.argv[1] === 'portrait'
   const batch = await ctx.tools.execute({
     agent: exec.agent, signal: exec.signal, toolStep: exec.toolStep,
     calls: [{type:'tool-call', id:'morpheion-agentkit-' + randomUUID(), name:'bash',
-      arguments: JSON.stringify({command, description:'morpheion-agentkit ' + action + ' · 造型台', timeoutMs:portrait ? 600000 : 120000})}],
+      arguments: JSON.stringify({command, description:'morpheion-agentkit ' + action + ' · 造型台', timeoutMs:120000})}],
   })
   for (const context of batch.additionalContexts) exec.deferContext(context)
   if (batch.concluded) exec.concludeTurn()

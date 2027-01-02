@@ -19,7 +19,8 @@ def head_presets():
 
 def head_catalog():
     """Describe the built-in blank without compiling code or writing a recipe."""
-    return dict(
+    from head_fit import help_fields
+    return dict(**help_fields(),
         default_preset="oval",
         head_presets=head_presets(),
         head_controls=HEAD_CONTROLS,
@@ -236,7 +237,7 @@ def head_identity(raw, params):
                 has_face_layers=bool(current(raw)), ears_enabled="立耳" in shape)
 
 
-def screen_parameters(code, params, density, tolerance, previous, flags, force, verbose, quiet, *, head=False, decorate=None, style=None):
+def screen_parameters(code, params, density, tolerance, previous, flags, force, verbose, quiet, *, head=False, decorate=None, style=None, fitted=None, fit_report=None):
     """Test low-cost alternatives in order, keep the first passing cage, evaluate it once on request."""
     from time import perf_counter
     from jaw_check import advisory
@@ -288,7 +289,7 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
         candidate = {**params, **overrides}
         if head:
             check_blank(candidate)
-        raw, meta, _ = generate(code, candidate, density, tolerance, force and not attempts)
+        raw, meta, _ = fitted if fitted else generate(code, candidate, density, tolerance, force and not attempts)
         if previous:
             replay(raw, previous)
         if decorate:
@@ -335,6 +336,12 @@ def screen_parameters(code, params, density, tolerance, previous, flags, force, 
         result.update(advice(spec["形体"], actual_result))
         if blank:
             result.update(head_blank=actual_result, 范围="实际求值三角面")
+            if fit_report is not None:
+                from head_fit import confirm
+                missed = confirm(fit_report,p,tri)
+                if missed:
+                    failed = [*failed,*missed]
+                    result.update(error_code="HEAD_FIT_EVALUATED_RESIDUAL", recovery="实模尺寸超差，请核对取样倍率和目标")
         else:
             result.update(advisory(actual_result))
         result.update(
@@ -381,7 +388,8 @@ def command(args, source, force, verbose, quiet):
 
     params = take("--参数", {}, parameters)
     check(type(params) is dict, "参数应为对象")
-    decorate = style = None
+    decorate = style = request = fitted = None
+    fit_result = {}
     if head:
         from head_options import generation_details
         from head_workflow import flatten
@@ -392,8 +400,11 @@ def command(args, source, force, verbose, quiet):
         if isinstance(params.get("crown_profile"), str):
             check(params["crown_profile"] in ("legacy", "current"), "crown_profile 需要 legacy 或 current")
             params["crown_profile"] = int(params["crown_profile"] == "current")
+        from head_fit import parse
+        request = parse(flags, take)
         flags = head_overrides(flags, params)
         decorate = generation_details(flags, params)
+        fixed = set(params)
         style = take("--风格", None, str)
         if style is not None:
             check(style == "stylized", "头面风格可用 --style stylized")
@@ -427,9 +438,26 @@ def command(args, source, force, verbose, quiet):
         params = {**defaults, **params}
     if head:
         check_blank(params)
+    if request:
+        from head_fit import solve
+        if prior:
+            check(all(not item["形体"].get("修形") and "立耳" not in item["形体"] for item in parts.values()),
+                  "--fit 只反求裸坯，--reuse 请给添加五官、耳和笔触前的 D 码")
+        sampling = options[0] if density is None else density
+        check((options[1] if tolerance is None else tolerance)==0, "截面反求需固定点序，请用 --multiplier 和 --error 0")
+
+        def trial(change):
+            return generate(code, {**params, **change}, sampling, 0., force and not change)
+
+        fitted, fit_result = solve(trial, fixed, request, verbose)
+        if fitted is None:
+            return fit_result, 2
+        params = fitted[1]["参数"]
+        if not decorate and flags == ["--回装"]:
+            flags[:0] = ["--形检","head-blank"]
     if "--形检" in flags:
         tests = take("--形检", None, str)
-        return screen_parameters(
+        output, rc = screen_parameters(
             code,
             params,
             options[0] if density is None else density,
@@ -439,8 +467,9 @@ def command(args, source, force, verbose, quiet):
             force,
             verbose,
             quiet,
-            head=head, decorate=decorate, style=style,
+            head=head, decorate=decorate, style=style, fitted=fitted, fit_report=fit_result.get("head_fit"),
         )
+        return {**output, **fit_result}, rc
     goal = None
     if "--定尺寸" in flags:
         start = flags.index("--定尺寸")
@@ -455,7 +484,7 @@ def command(args, source, force, verbose, quiet):
 
     def generate_recipe(name, prepare):
         def candidate(overrides):
-            raw, info, names = generate(
+            raw, info, names = fitted if fitted else generate(
                 code,
                 {**params, **overrides},
                 options[0] if density is None else density,
@@ -534,4 +563,4 @@ def command(args, source, force, verbose, quiet):
     rc = rc or (2 if notes else 0)
     if not rc:
         out.update(identity)
-    return dict(函数生成=meta, **out), rc
+    return dict(函数生成=meta, **fit_result, **out), rc

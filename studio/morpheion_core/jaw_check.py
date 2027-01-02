@@ -55,23 +55,33 @@ def sustained(delta, shape, i, j, axis, step):
 
 
 def measure(p, tri, spec, previous=None, step=0.5, *, params=None):
-    from .head_profile import blank_lift, compact_face
+    from .head_profile import blank_lift
+    from .routes import number
 
     check(spec in gauges() and step in (0.5, 0.25), "侧颌跳变使用内置机位与毫米步距")
     # Register to the lower cheek without stretching either physical probe.
-    shift = 0
-    if compact_face(params):
+    shift = upper_shift = 0
+    # Use the same material station for every native face length. A
+    # local height adjustment can move the cheek past the old fixed window
+    # even when the global height scale is close to one.
+    if params and "head_basis" in params:
+        for key, low, high, default in (("face_height_scale", .68, 1.1, 1),
+                                       ("midface_height", -7, 7, 0), ("lower_face_height", -10, 10, 0)):
+            number(params.get(key,default),low,high,key)
         shift = round(float(blank_lift(82, params)) / step)*step
+        # The cheek near the eye follows the midface, not the entire
+        # chin displacement. Do not extend a translated window into the orbit.
+        upper_shift = round(float(blank_lift(125, params)) / step)*step
         check(-16 <= shift <= 32, "头坯下颌测区超出可用范围")
     side = 1 if spec["方向"] == "X" else -1
     y = np.arange(-68, -8, step)
-    z = np.arange(78, 141, step) + shift
+    z = np.arange(78 + shift, 141 + max(shift, upper_shift), step)
     r, _ = project(p[:, [1, 2, 0]] * [1, 1, -side], tri, y, z)
     r = -r
     # The longest probe reaches Y=-14, short of the free helix even for a
     # lowered, tilted pinna. Its first hit must still lie on the same cheek.
     core = (
-        (z[:, None] >= 90 + shift + 0.25 * np.maximum(0, y + 48)) & (z[:, None] <= 125 + shift) & (y >= -57) & (y <= -23)
+        (z[:, None] >= 90 + shift + 0.25 * np.maximum(0, y + 48)) & (z[:, None] <= 125 + upper_shift) & (y >= -57) & (y <= -23)
     )
     r[r <= 25] = np.nan
 
@@ -91,7 +101,7 @@ def measure(p, tri, spec, previous=None, step=0.5, *, params=None):
     for axis, label in enumerate(("Z", "Y")):
         # Close to the root the long probe would run onto the pinna. Use
         # the short pair alone and require a signed run on unfiltered lines.
-        near = (z[:, None] >= 99 + shift) & (z[:, None] <= 130 + shift) & (y > -23) & (y <= -16 - axis * 6)
+        near = (z[:, None] >= 99 + shift) & (z[:, None] <= 130 + upper_shift) & (y > -23) & (y <= -16 - axis * 6)
         i, j = np.nonzero(core | near)
         xyz = np.column_stack((side * r[i, j], y[j], z[i]))
         outer = core[i, j]
@@ -142,7 +152,7 @@ def measure(p, tri, spec, previous=None, step=0.5, *, params=None):
         沿=dominant.get("沿"),
         分线=lines,
         # Preserve the fixed-probe report digest used by add-on cross-checks.
-        **({"jaw_shift_mm": shift} if shift else {}),
+        **({"jaw_shift_mm": shift, "upper_shift_mm": upper_shift} if shift or upper_shift else {}),
     )
 
 

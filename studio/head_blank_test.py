@@ -39,11 +39,11 @@ class Blank(unittest.TestCase):
     def test_each_control_moves_the_surface_on_both_bases(self):
         code = load_source(SAMPLES / "head.cpp")
         for basis in (0, 1):
-            # The follow gain only has a displacement to distribute on a raised or lowered vault.
-            args = dict(粗模=1, 肖像=1, head_basis=basis, 颅顶=-4)
+            # Propagation gains require a change at their respective landmarks.
+            args = dict(粗模=1, 肖像=1, head_basis=basis, 颅顶=-4, 颏长=-3)
             p, f, knobs = blank(code, args)
             controls = knobs.keys() - {"粗模", "肖像", "head_basis", "试验", "crown_profile"}
-            self.assertEqual(len(controls), 28)
+            self.assertEqual(len(controls), 29)
             for key in sorted(controls):
                 with self.subTest(basis=basis, parameter=json_io.field(key)):
                     x, _, lo, hi = knobs[key]

@@ -258,15 +258,10 @@ TOOLS = {
 
 # Specialized inputs that cannot be substituted for the default template.
 MODES = {
-    "generate portrait": Tool(
-        "原画五官曲线拟合与角色拓扑", "job.json --output output-dir --blend",
-        "复核像素误差、下颌双环、两档网格、眼睑及口腔表情。",
-        "起稿", "Face Lab toyxyz 原画拟合 特征点 正侧面 角色拓扑 下颌双环 眼球 口角 下巴 拟合误差 五官拟合 眼睑 唇线 原画误差 曲线编辑器 轮廓反求 眨眼 张嘴 口腔 表情键 低模 身体轮廓 回贴 "
-                "landmarks portrait face-lab morph blink mouth_open refit editor wrap"),
-
     "generate head": Tool(
         "参数化头坯生成与脸型预设", "--preset oval", "用 --list 查参数，先测 inspect FILE head-blank，再接 sculpt FILE head",
         "起稿", "头模 底坯 颅面 头型 头部 三庭 颏弧 颅顶 降顶 头顶 颅顶联动 后枕 应变系数 圆脸 方脸 长脸 心形脸 Q版 "
+               "头坯反求 截面反求 头部拟合 尺寸拟合 标尺 颏底 颅深 颅宽 下颌联动 轮廓对照 --fit --fit-view --fit-tolerance --fit-steps "
                "head.cpp cranium.cpp cranium head_basis parametric presets oval round long square heart chibi "
                "耳型 耳朵 精灵耳 横展耳 飞机耳 自定义轮廓 耳根 耳廓 五官 分组 开关 眼睛 鼻子 嘴巴 "
                "elf horizontal airplane ear ears --ear-preset --list-ears --ear-outline --ear-params --features "
@@ -374,11 +369,9 @@ def card(key):
     op = key.split()[0]
     spec = spec_for(key)
     result = dict(用途=spec.use, 输入模板=template(key), 实件复查=spec.review, 相关侧栏=location(spec.page))
-    if key == "generate portrait":
-        result.update(example_argv=["generate", "portrait", "--example", "front", "--output", "portrait-01", "--blend"],
-                      help_argv=["help","generate","portrait"])
     if key == "generate head":
         result.update(example_argv=["generate", "head", "--list"], help_argv=["help", "generate", "head"],
+                      fit_argv=["generate","head","--fit-view","rulers.html"],
                       ear_argv=["generate", "head", "--list-ears"])
     if key == "inspect":
         result["blank_argv"] = ["inspect", "FILE", "head-blank", "--validate"]
@@ -471,11 +464,13 @@ def lookup(words, verbose=False):
                 featured["search_ranking"] = keys
                 if keys and (len(keys) == 1 or scores[keys[0]] > scores[keys[1]]):
                     featured["首选工具"] = keys[0]
-        if keys and keys[0] in ("surface-scan", "generate head", "generate portrait"):
+        if keys and keys[0] in ("surface-scan", "generate head"):
             item = card(keys[0])
             ear_query = "耳" in term or any(t in {"ear", "ears", "airplane", "elf", "horizontal", "--list-ears"}
                                          or t.startswith("--ear-") for t in term.split())
             example = item["ear_argv"] if "ear_argv" in item and ear_query else item["example_argv"]
+            if "fit_argv" in item and any(t in term for t in ("反求","拟合","标尺","--fit","轮廓对照")):
+                example = item["fit_argv"]
             featured.update(首选工具=keys[0], example_argv=example)
     if term in ("diagnose", "surface-scan", "report-diagnose", "诊断"):
         featured.update(geometry_command="surface-scan", report_command="report-diagnose",
