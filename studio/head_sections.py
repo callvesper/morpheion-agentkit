@@ -48,8 +48,8 @@ def _mesh(points, triangles):
     return p, faces
 
 
-def projected_span(points, triangles, height, *, axis=0):
-    """Outer orthographic span in mm at a Z row, or None for no visible interval.
+def projected_bounds(points, triangles, height, *, axis=0):
+    """Outer orthographic bounds in mm at a Z row, or None for no visible interval.
 
     Use axis=0 for front X width, axis=1 for profile Y depth. Each projected
     triangle contributes its horizontal interval. This includes horizontal
@@ -58,7 +58,9 @@ def projected_span(points, triangles, height, *, axis=0):
     alone cannot establish which anatomical region they belong to.
     """
     p, faces = _mesh(points, triangles)
-    check(axis in (0, 1) and np.isfinite(height), "需要正面或侧面的有限投影高度")
+    check(type(axis) is int and axis in (0, 1) and not isinstance(height, (bool, np.bool_))
+          and isinstance(height, (float, int, np.floating, np.integer)) and np.isfinite(float(height)),
+          "需要正面或侧面的有限投影高度")
     z = p[:, 2][faces]
     cross = (z.min(1) <= height) & (z.max(1) >= height)
     z = z[cross]
@@ -66,6 +68,8 @@ def projected_span(points, triangles, height, *, axis=0):
     dz = np.roll(z, -1, axis=1) - z
     end = np.roll(x, -1, axis=1)
     t = np.divide(height-z, dz, out=np.full_like(z, np.inf), where=dz != 0)
+    # Every vertex on the slice is a hit, even on a wholly horizontal face.
+    t[z == height] = 0.
     hit = (t >= 0) & (t <= 1)
     # Reuse the exact endpoint on a vertex row. Rounding x+(end-x)
     # could turn a tangency into a sliver far outside the real span.
@@ -75,7 +79,13 @@ def projected_span(points, triangles, height, *, axis=0):
     spans = hi > lo
     if not spans.any():
         return None
-    return float(hi[spans].max() - lo[spans].min())
+    return float(lo[spans].min()), float(hi[spans].max())
+
+
+def projected_span(points, triangles, height, *, axis=0):
+    """Full width, not the cropped design gauge used by measure()."""
+    bounds = projected_bounds(points, triangles, height, axis=axis)
+    return None if bounds is None else bounds[1] - bounds[0]
 
 
 def segments(points, triangles):

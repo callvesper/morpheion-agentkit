@@ -55,6 +55,36 @@ Python 可调用 `morpheion_core.sections.fit_section_axes(stations, contours, p
 
 每段四等分，在所有内部站和站间四分点重切。主站峰差和全段峰差均按宽、深、宽向中心、深向中心排列，单位 mm。全段峰差只覆盖这些采样位置。用 `--verbose` 查看每站原面、目标和实测值。零增量可先读原面。多笔时每笔相对前一笔输入，后续修改仍需重新复测。当前只支持固定轴、单闭环带。弯曲中心线的随动截面、全表面自交和动作安全需另行核查。
 
+### 从正面可见边界生成截面笔
+
+先固定正交视图（从 −Y 看，画面向右 +X，向上 +Z），核对原图裁框、像素中心、毫米尺度以及装配变换。内部截面量规可能裁掉靠后的网格，不能直接代替投影全宽。先比较同一行的左右界、宽度和中心：两个边界同向偏移时先排除配准误差。只用拟合数据，不要把独立验收标注传回拟合器。
+
+在 `studio` 目录用带 NumPy 的 Python 运行。以下试片在 60 mm 高度目标为 [−18, 19]，只改全宽仍会偏左 0.5 mm。两个候选均从原件求解，不叠加限移额度。
+
+```python
+from contour_fit import fit_contour
+from morpheion_core.atelier import change
+from morpheion_core.loft import build
+from morpheion_core.json_io import public_dumps
+
+base = dict(截面=[[0, 40, 36], [60, 40, 36], [120, 40, 36]], 环点=32, 分段=48, 封口=True)
+mesh, _ = build(base)
+report, vertices = fit_contour(mesh, seed=1536, bounds=[20, 100],
+    targets=[[40, -19, 19], [60, -18, 19], [80, -19, 19]],
+    pins=[512, 2560], limit=2, tolerance=0.01)
+if report['status'] == 'fitted':
+    recipe = change(base, None, [('加笔', report['stroke'])])
+    print(public_dumps(recipe))  # 标准放样配方，可交给 loft 或 export
+else:
+    print(report['status'], report['reason'])
+```
+
+- `targets` 是 1–62 行递增的 `[高度, 左界, 右界]`，均为世界毫米，严格位于锁定的 `bounds` 之间。`seed` 是带内原点号。遮挡或不确定的边界写 `None`；不得用猜测值或零填充。算法只接受已隔离的单闭环带，不能从包络判断一个连通面上是否存在自遮挡。
+- 原件在容差内为 `unchanged`，缺测为 `missing`，两个候选都不满足限移、保护或误差要求为 `blocked`。三者都不出笔，返回原坐标副本。非法观测抛出 `ValueError`。`fitted` 才能取笔；若均通过，优先峰移较小的方案。仅在相同原网格上使用。撤回时移除新增的那一笔，不能对修后网格重复施加。
+- `before`、`trials.width` 和 `trials.joint` 区分原样、仅调宽和联调中心。`between_mm` 是原算子的四分点抽查；不能代替 `envelope.peak_mm`。后者按原面与修后面的顶点高度、轮廓换边以及增量测站分段，查左右界及全宽相对三次插值增量的端点和内部极值。它只保证单闭环三角网格相对这条拟合曲线的误差，不能推断未标注的原画细节。`independent_acceptance=false`：这不是冷开投影验收，不证明斜视外观或动态安全。
+- 上例总共 96 段，最大站间偏差约 0.00431 mm。若总共只有 48 段，虽然目标行和四分点都能命中，站间最大偏差仍有 0.01628 mm，应保留原件。不能通过改变容差或反复叠加笔触冒充达标。
+- 快检 `python3 -B -m unittest contour_fit_test.Contour`；设置 `BLENDER` 后用 `python3 -B -m unittest contour_fit_test.ColdContour` 导出到临时目录，在独立进程读取求值顶点并核对五道环的左右界和深度。
+
 ## 连雕与定形
 
 `连雕` 的笔序数组支持撤回、恢复和重放。`精修` 可选以下两种新方式。

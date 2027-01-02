@@ -244,7 +244,11 @@ def _single(text):
         return result
     if has("截面变形", "原网截面", "原网格截面"):
         result.update(建议="loft samples/section-fit.json --validate", 编辑入口="./cli help loft",
-                      复查入口="verify surface", 保护="按固定轴核对选区、两端、邻环和截面宽厚。")
+                      复查入口="verify surface", 保护="按固定轴核对选区、两端、邻环和截面宽厚。",
+                      流程=["先校准机位和尺度。区分裁切量规、装配后的投影和遮挡；缺测不试修。",
+                            "只有独立单闭环带才用 contour_fit.fit_contour，比较原样、仅改宽度和联调中心。",
+                            "用同一基底重放选中的截面笔，核对左右界、深度、保护区、冷开与撤回。"],
+                      参考="surface.md#从正面可见边界生成截面笔")
         return result
     if has("分角法线", "着色法线", "法线台阶", "明暗接缝", "明暗台阶", "法线接缝", "法线跳变"):
         result.update(
