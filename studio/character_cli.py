@@ -138,7 +138,10 @@ def options(opts):
     if "reuse" in opts:
         base = payload(Path(opts["reuse"])/"Character.json")
         check(base.get("format")==FORMAT,"--reuse 需要上次 generate character 输出目录")
-        check(not base.keys()-(allowed|{"format","style","study_suit","reference_review","multiplier","preset","cache_key","blank_sha256","contour"}),"角色配方含未知字段")
+        check(not base.keys()-(allowed|{"format","style","study_suit","reference_review","multiplier","preset",
+                                        "cache_key","blank_sha256","contour","body_provenance"}),"角色配方含未知字段")
+        check('body_provenance' not in base or ('body' in base and type(base['body_provenance']) is dict),
+              '测站来源必须对应身体配方')
         check('drop_contour' not in opts or 'contour' in base, '上次配方没有可撤回的轮廓修订')
         check('contour' not in base or type(base['contour']) is dict, '无效的轮廓修订')
         check('contour' not in base or 'front' not in opts or 'drop_contour' in opts,
@@ -330,7 +333,12 @@ def _body(opts,patch,old,pics,report):
     edits = patch.get("body",{})
     if "body" in old and "body_front" not in pics and "height" not in opts:
         report["reused_body"] = True
-        return body.revise(old["body"],edits),None,None
+        # The reused section arrays alone cannot tell us which inputs were
+        # observed. Older recipes have explicit unknowns, not invented readings.
+        revised, source = body.revise_with_provenance(old['body'], edits, old.get('body_provenance'))
+        report['standing'] = dict(provenance=source, images={}, reused=True,
+                                  warnings=old.get('reference_review',{}).get('body',[]))
+        return revised,None,None
     check("height" not in opts or "body" not in old or "body_front" in pics,
           "重新定身高请提供全身原画，以避免覆盖已反求的身体截面")
     front = pics["body_front"][1] if "body_front" in pics else None
@@ -449,6 +457,7 @@ def _work(opts,out):
         report["warnings"].extend(entries)
     if body is not None:
         recipe["body"] = body
+        recipe['body_provenance'] = report['standing']['provenance']
     suit = None
     if body:
         suit = old.get("study_suit",[.34,.37,.49])

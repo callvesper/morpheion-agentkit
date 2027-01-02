@@ -173,11 +173,19 @@ class CharacterWorkflow(unittest.TestCase):
         recipe = read(draft / 'Character.json')
         start = read(first / 'Character.json')
         self.assertEqual(recipe['pose'], edits['pose'])
+        sources = start['body_provenance']
+        self.assertEqual(sources, baseline['standing']['provenance'])
+        waist = start['body']['gauges']['waist']
+        self.assertEqual(sources['torso'][waist]['width']['status'], 'observed')
+        self.assertEqual(recipe['body_provenance']['torso'][waist]['width']['status'], 'manual')
+        self.assertEqual(recipe['body_provenance']['leg'], sources['leg'])
         for key in ('eyes', 'mouth', 'nose', 'ears', 'head', 'multiplier', 'preset'):
             self.assertEqual(recipe[key], start[key])
         for name in ('Head.json', 'Blank.json'):
             self.assertEqual(digest(draft / name), before[name])
         after = read(draft / 'Measurements.json')
+        self.assertEqual(after['standing']['provenance'], recipe['body_provenance'])
+        self.assertEqual(after['standing']['images'], {})
         self.assertEqual(after['generator_calls'], 0)
         for field in ('eyes', 'mouth', 'joint', 'measurements_mm'):
             self.assertEqual(after[field], baseline[field])

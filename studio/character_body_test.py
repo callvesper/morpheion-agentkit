@@ -1,4 +1,5 @@
 """Analytic standing figures and seam tests. Blender -P adds geometric BVH checks."""
+from copy import deepcopy
 import json
 import math
 from pathlib import Path
@@ -10,7 +11,8 @@ import numpy as np
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from character_body import build, measure, revise, solve
+import character_body
+from character_body import build, measure, revise, revise_provenance, solve
 
 
 def silhouette(angle=35., side=False, height=420):
@@ -43,6 +45,33 @@ def silhouette(angle=35., side=False, height=420):
         m |= (u > 0.) & (u < .426) & (abs(v) < arm)
         m |= oval(.096, .8, .079, .064) | oval(-.096, .8, .079, .064)
     return np.pad(m, ((10, 5), (60, 30)))
+
+
+def merged_silhouette():
+    """A front figure whose leg spans merge below the crotch."""
+    mask = silhouette()
+    rows = np.flatnonzero(mask.any(axis=1))
+    first, last = rows[0], rows[-1]
+    for z in np.linspace(.08, .38, 300):
+        y = int(round(first + (1 - z) * (last - first)))
+        occupied = np.flatnonzero(mask[y])
+        if len(occupied):
+            mask[y, occupied[0]:occupied[-1] + 1] = True
+    return mask
+
+
+def single_arm_silhouette():
+    """A front figure whose right arm is removed from the arm sampling band."""
+    mask = silhouette()
+    h = 420
+    center = 60 + int(h * 1.22) / 2
+    rows = np.arange(mask.shape[0])
+    z = 1 - (rows - 10 + .5) / h
+    columns = np.arange(mask.shape[1]) + .5
+    for row in rows:
+        if .38 < z[row] < .78:
+            mask[row, columns > center + .11 * h] = False
+    return mask
 
 
 class Body(unittest.TestCase):
@@ -204,6 +233,300 @@ class Body(unittest.TestCase):
         ring[[1, 2]] = ring[[2, 1]]
         with self.assertRaises(ValueError):
             build(recipe, {'ring': ring})
+
+    def test_station_sources_cover_groups_and_are_not_direct(self):
+        front = silhouette()
+        side = silhouette(side=True, height=500)
+        recipe, info = solve(front, side)
+        prov = info["provenance"]
+        self.assertEqual(set(prov), {"scalars", "torso", "leg", "arm", "shoulder_profile"})
+        self.assertEqual(set(info), {
+            "warnings", "symmetry", "observed_widths_mm", "head_height_mm",
+            "crotch_height_mm", "arm_angle_deg", "arm_length_mm",
+            "shoulder_width_mm", "provenance",
+        })
+        self.assertNotIn("provenance", recipe)
+        self.assertNotIn("body_provenance", recipe)
+        self.assertEqual(set(prov["scalars"]), {
+            "head_height_mm", "crotch_height_mm", "neck_width_mm",
+            "shoulder_width_mm", "shoulder_z_mm", "arm_angle_deg", "arm_length_mm",
+        })
+        fields = {
+            "torso": ("width", "depth", "center_x", "center_y"),
+            "leg": ("width", "depth", "center_x", "center_y"),
+            "arm": ("width", "depth", "center"),
+            "shoulder_profile": ("center_y", "depth"),
+        }
+        entries = list(prov["scalars"].values())
+        for group, names in fields.items():
+            self.assertEqual(len(prov[group]), len(recipe[group]) if group in recipe else 4)
+            for row in prov[group]:
+                self.assertEqual(set(row), set(names))
+                entries.extend(row[name] for name in names)
+        for entry in entries:
+            self.assertIn(entry["status"], {"observed", "estimated", "manual", "missing"})
+            self.assertFalse(entry["direct"])
+            self.assertIsInstance(entry["basis"], str)
+            self.assertTrue(entry["basis"])
+            self.assertTrue(entry["reason"] is None or isinstance(entry["reason"], str))
+        self.assertEqual(prov["torso"][0]["width"]["basis"], "front_band_median")
+        self.assertEqual(prov["torso"][0]["width"]["status"], "observed")
+        self.assertEqual(prov["torso"][0]["center_x"]["status"], "estimated")
+        self.assertEqual(prov["torso"][0]["center_x"]["basis"], "bilateral_symmetry")
+        self.assertEqual(prov["leg"][0]["width"]["basis"], "front_legs_median_bilateral_average")
+        self.assertEqual(prov["leg"][0]["center_x"]["basis"], "front_legs_bilateral_center")
+        self.assertEqual(prov["arm"][4]["width"]["status"], "observed")
+        self.assertEqual(prov["arm"][4]["width"]["basis"], "front_arm_width_bilateral_average")
+        self.assertEqual(prov["arm"][4]["depth"]["basis"], "width_ratio")
+        self.assertEqual(prov["arm"][4]["center"]["basis"], "arm_axis")
+        self.assertEqual(prov["arm"][-1]["width"]["basis"], "wrist_taper")
+        self.assertEqual(prov["scalars"]["arm_angle_deg"]["basis"],
+                         "front_arm_detection_bilateral_average")
+        self.assertEqual(prov["scalars"]["arm_length_mm"]["basis"],
+                         "front_arm_detection_bilateral_average")
+        self.assertEqual(prov["shoulder_profile"][0]["depth"]["basis"], "side_band_median")
+        for row in prov["leg"][-6:]:
+            for name in ("width", "depth", "center_x", "center_y"):
+                self.assertEqual(row[name]["status"], "estimated")
+                self.assertEqual(row[name]["basis"], "foot_fit")
+        json.dumps(recipe, allow_nan=False)
+        json.dumps(info, allow_nan=False)
+
+    def test_station_sources_mark_missing_views_and_fallback(self):
+        front = silhouette()
+        side = silhouette(side=True, height=500)
+        _, front_only = solve(front)
+        prov = front_only["provenance"]
+        for row in prov["torso"]:
+            self.assertEqual(row["depth"]["status"], "missing")
+            self.assertEqual(row["depth"]["basis"], "proportion")
+            self.assertEqual(row["depth"]["reason"], "side_missing")
+            self.assertEqual(row["center_y"]["reason"], "side_missing")
+        for row in prov["shoulder_profile"]:
+            self.assertEqual(row["depth"]["status"], "missing")
+            self.assertEqual(row["depth"]["basis"], "proportion")
+            self.assertEqual(row["depth"]["reason"], "side_missing")
+        self.assertEqual(prov["leg"][-1]["width"]["basis"], "foot_fit")
+        _, side_only = solve(side=side)
+        prov = side_only["provenance"]
+        for row in prov["torso"]:
+            self.assertEqual(row["width"]["status"], "missing")
+            self.assertEqual(row["width"]["basis"], "proportion")
+            self.assertEqual(row["width"]["reason"], "front_missing")
+            self.assertEqual(row["depth"]["status"], "observed")
+        self.assertEqual(prov["scalars"]["head_height_mm"]["status"], "missing")
+        self.assertEqual(prov["scalars"]["arm_angle_deg"]["reason"], "front_missing")
+        self.assertTrue(all(row["width"]["status"] == "missing" for row in prov["arm"]))
+        _, none = solve()
+        prov = none["provenance"]
+        self.assertEqual(prov["scalars"]["head_height_mm"]["reason"], "front_missing")
+        self.assertEqual(prov["torso"][0]["center_x"]["status"], "estimated")
+        self.assertEqual(prov["arm"][0]["depth"]["status"], "estimated")
+        self.assertEqual(prov["arm"][0]["center"]["status"], "estimated")
+        self.assertEqual(prov["leg"][-1]["width"]["status"], "missing")
+
+    def test_station_sources_mark_manual_options(self):
+        front = silhouette()
+        side = silhouette(side=True, height=500)
+        base_recipe, base_info = solve(front, side)
+        base = base_info["provenance"]
+        edits = dict(chest_width_mm=277., waist_width_mm=207., hip_width_mm=304.,
+                     arm_angle_deg=72., arm_length_mm=680., shoulder_width_mm=354.)
+        _, info = solve(front, side, options=edits)
+        prov = info["provenance"]
+        for key in ("arm_angle_deg", "arm_length_mm", "shoulder_width_mm"):
+            self.assertEqual(prov["scalars"][key]["status"], "manual")
+            self.assertEqual(prov["scalars"][key]["basis"], "manual_option")
+        revised = revise(base_recipe, edits)
+        changed = {i for i in range(len(base_recipe["torso"]))
+                   if abs(base_recipe["torso"][i][3] - revised["torso"][i][3]) > 1e-9}
+        self.assertTrue(changed)
+        for i, row in enumerate(prov["torso"]):
+            if i in (2, 6, 10):
+                self.assertEqual(row["width"]["status"], "manual")
+                self.assertEqual(row["width"]["basis"], "manual_gauge")
+            elif i in changed:
+                self.assertEqual(row["width"]["status"], "manual")
+                self.assertEqual(row["width"]["basis"], "manual_gauge_interpolation")
+            else:
+                self.assertEqual(row["width"], base["torso"][i]["width"])
+            for key in ("depth", "center_x", "center_y"):
+                self.assertEqual(row[key], base["torso"][i][key])
+        same = revise_provenance(base_recipe, {"waist_width_mm": base_recipe["torso"][6][3]},
+                                 previous=base)
+        self.assertEqual(same["torso"][6]["width"]["status"], "manual")
+        self.assertEqual(same["torso"][6]["width"]["basis"], "manual_gauge")
+        self.assertEqual(same["torso"][3]["width"], base["torso"][3]["width"])
+        same_angle = solve(front, side, options={"arm_angle_deg": base_recipe["arm_angle_deg"]})
+        self.assertEqual(same_angle[1]["provenance"]["scalars"]["arm_angle_deg"]["status"], "manual")
+        same_width = solve(front, side, options={"waist_width_mm": base_recipe["torso"][6][3]})
+        self.assertEqual(same_width[1]["provenance"]["torso"][6]["width"]["status"], "manual")
+        self.assertEqual(same_width[1]["provenance"]["torso"][6]["width"]["basis"], "manual_gauge")
+        _, landmarks = solve(options=dict(head_height_mm=210., crotch_height_mm=760., neck_width_mm=75.))
+        for key in ("head_height_mm", "crotch_height_mm", "neck_width_mm"):
+            self.assertEqual(landmarks["provenance"]["scalars"][key]["status"], "manual")
+            self.assertEqual(landmarks["provenance"]["scalars"][key]["basis"], "manual_option")
+
+    def test_revise_provenance_marks_edits_and_legacy(self):
+        front = silhouette()
+        side = silhouette(side=True, height=500)
+        settings, info = solve(front, side)
+        previous = info["provenance"]
+        previous_before = deepcopy(previous)
+        settings_before = deepcopy(settings)
+        edits = dict(waist_width_mm=219., arm_angle_deg=72., arm_length_mm=680.,
+                     shoulder_width_mm=354.)
+        revised = revise(settings, edits)
+        changed = {i for i in range(len(settings["torso"]))
+                   if abs(settings["torso"][i][3] - revised["torso"][i][3]) > 1e-9}
+        self.assertEqual(changed, {3, 4, 5, 6, 7, 8, 9})
+        marked = revise_provenance(settings, edits, previous=previous)
+        self.assertEqual(previous, previous_before)
+        self.assertEqual(settings, settings_before)
+        for i, row in enumerate(marked["torso"]):
+            expected = previous["torso"][i]["width"]
+            if i == 6:
+                self.assertEqual(row["width"]["status"], "manual")
+                self.assertEqual(row["width"]["basis"], "manual_gauge")
+            elif i in changed:
+                self.assertEqual(row["width"]["status"], "manual")
+                self.assertEqual(row["width"]["basis"], "manual_gauge_interpolation")
+            else:
+                self.assertEqual(row["width"], expected)
+            for key in ("depth", "center_x", "center_y"):
+                self.assertEqual(row[key], previous["torso"][i][key])
+        for key in ("arm_angle_deg", "arm_length_mm", "shoulder_width_mm"):
+            self.assertEqual(marked["scalars"][key]["status"], "manual")
+            self.assertEqual(marked["scalars"][key]["basis"], "manual_option")
+        for key in ("head_height_mm", "crotch_height_mm", "neck_width_mm", "shoulder_z_mm"):
+            self.assertEqual(marked["scalars"][key], previous["scalars"][key])
+        for group in ("leg", "arm", "shoulder_profile"):
+            self.assertEqual(marked[group], previous[group])
+        legacy = revise_provenance(settings, edits)
+        self.assertEqual(len(legacy["torso"]), 12)
+        self.assertEqual(len(legacy["leg"]), 21)
+        self.assertEqual(len(legacy["arm"]), 17)
+        self.assertEqual(len(legacy["shoulder_profile"]), 4)
+        for i, row in enumerate(legacy["torso"]):
+            expected = "manual" if i == 6 or i in changed else "missing"
+            self.assertEqual(row["width"]["status"], expected)
+            for key in ("depth", "center_x", "center_y"):
+                self.assertEqual(row[key]["status"], "missing")
+                self.assertEqual(row[key]["basis"], "not_recorded")
+                self.assertEqual(row[key]["reason"], "source_not_recorded")
+        for key in ("head_height_mm", "crotch_height_mm", "neck_width_mm", "shoulder_z_mm"):
+            self.assertEqual(legacy["scalars"][key]["status"], "missing")
+            self.assertEqual(legacy["scalars"][key]["reason"], "source_not_recorded")
+        for key in ("arm_angle_deg", "arm_length_mm", "shoulder_width_mm"):
+            self.assertEqual(legacy["scalars"][key]["status"], "manual")
+        for row in legacy["leg"]:
+            for key in ("width", "depth", "center_x", "center_y"):
+                self.assertEqual(row[key]["status"], "missing")
+        for row in legacy["arm"]:
+            for key in ("width", "depth", "center"):
+                self.assertEqual(row[key]["status"], "missing")
+        for bad in ({"unknown": 1}, {"waist_width_mm": 0}, {"arm_angle_deg": 10}):
+            with self.assertRaises(ValueError):
+                revise_provenance(settings, bad, previous=previous)
+        self.assertEqual(previous, previous_before)
+        self.assertEqual(settings, settings_before)
+
+    def test_revise_provenance_rejects_malformed_previous(self):
+        front = silhouette()
+        side = silhouette(side=True, height=500)
+        settings, info = solve(front, side)
+        valid = info["provenance"]
+
+        def changed(mutate):
+            value = deepcopy(valid)
+            mutate(value)
+            return value
+
+        bad = [
+            [], "previous", 7,
+            changed(lambda p: p.update(extra=1)),
+            changed(lambda p: p.pop("leg")),
+            changed(lambda p: p.__setitem__("scalars", None)),
+            changed(lambda p: p["scalars"].pop("head_height_mm")),
+            changed(lambda p: p["scalars"].__setitem__("head_height_mm", {
+                "status": "made_up", "basis": "front_chin_scan",
+                "direct": False, "reason": None})),
+            changed(lambda p: p["scalars"]["head_height_mm"].__setitem__("basis", "free/path")),
+            changed(lambda p: p["torso"][0]["width"].__setitem__("extra", 1)),
+            changed(lambda p: p["torso"][0]["width"].pop("reason")),
+            changed(lambda p: p["torso"][0].__setitem__("width", {
+                "status": ["observed"], "basis": "proportion",
+                "direct": False, "reason": None})),
+            changed(lambda p: p["torso"][0]["width"].__setitem__("direct", 1)),
+            changed(lambda p: p["torso"][0]["width"].__setitem__("direct", True)),
+            changed(lambda p: p["torso"][0]["width"].__setitem__("reason", {"nested": "bad"})),
+            changed(lambda p: p["torso"][0].__setitem__("width", [1, 2])),
+            changed(lambda p: p["torso"][0].__setitem__("extra", 1)),
+            changed(lambda p: p["torso"].pop()),
+            changed(lambda p: p["leg"].__setitem__(0, None)),
+            changed(lambda p: p.__setitem__("shoulder_profile", None)),
+            changed(lambda p: p["arm"][0].pop("center")),
+        ]
+        for index, previous in enumerate(bad):
+            with self.subTest(case=index):
+                with self.assertRaises(ValueError):
+                    revise_provenance(settings, {}, previous=previous)
+
+    def test_merged_legs_are_estimated_not_observed(self):
+        front = merged_silhouette()
+        _, info = solve(front)
+        self.assertIn("legs_merged", info["warnings"])
+        merged = [row for row in info["provenance"]["leg"]
+                  if row["width"]["basis"] == "front_legs_merged_half"]
+        self.assertTrue(merged)
+        for row in merged:
+            self.assertEqual(row["width"]["status"], "estimated")
+            self.assertEqual(row["width"]["reason"], "legs_merged")
+            self.assertEqual(row["center_x"]["status"], "estimated")
+            self.assertEqual(row["center_x"]["basis"],
+                             "front_legs_central_half+clearance_clamp")
+            self.assertFalse(row["width"]["direct"])
+
+    def test_arm_width_single_side_is_not_bilateral(self):
+        _, info = solve(single_arm_silhouette())
+        bases = {row["width"]["basis"] for row in info["provenance"]["arm"]}
+        self.assertIn("front_arm_width_single_side", bases)
+        self.assertNotIn("front_arm_width_bilateral_average", bases)
+        for row in info["provenance"]["arm"]:
+            if row["width"]["basis"] == "front_arm_width_single_side":
+                self.assertEqual(row["width"]["status"], "observed")
+                self.assertEqual(row["width"]["reason"], "arm_overlap_or_clipping")
+                self.assertFalse(row["width"]["direct"])
+
+    def test_shoulder_line_fit_requires_actual_change(self):
+        front = silhouette(90, height=520)
+        original = character_body._View.level_shoulders
+
+        def unchanged(view, width, z):
+            return width, z
+
+        character_body._View.level_shoulders = unchanged
+        try:
+            _, info = solve(front)
+        finally:
+            character_body._View.level_shoulders = original
+        scalars = info["provenance"]["scalars"]
+        self.assertNotEqual(scalars["shoulder_width_mm"]["basis"], "shoulder_line_fit")
+        self.assertEqual(scalars["shoulder_z_mm"]["status"], "estimated")
+        self.assertEqual(scalars["shoulder_z_mm"]["basis"], "neck_offset")
+
+        def changed(view, width, z):
+            return width * .9, z - 10.
+
+        character_body._View.level_shoulders = changed
+        try:
+            _, info = solve(front)
+        finally:
+            character_body._View.level_shoulders = original
+        scalars = info["provenance"]["scalars"]
+        self.assertEqual(scalars["shoulder_width_mm"]["status"], "observed")
+        self.assertEqual(scalars["shoulder_width_mm"]["basis"], "shoulder_line_fit")
+        self.assertEqual(scalars["shoulder_z_mm"]["basis"], "shoulder_line_fit")
 
     def test_invalid_inputs(self):
         for opt in ([], {'unknown': 3}, {'chest_width_mm': True}, {'arm_angle_deg': 14.9},

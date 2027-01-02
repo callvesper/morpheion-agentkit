@@ -9,10 +9,10 @@ QUICK = (
     'contour_fixture_test', 'contour_fit_test.Contour', 'contour_guard_test',
     'character_contour_test', 'character_observations_test', 'character_image_test',
     'character_projection_test', 'character_eye_test', 'character_mouth_test',
-    'character_body_test', 'character_view_test', 'projection_check_test.Samples',
+    'character_body_test', 'character_arm_test.ArmSections', 'character_view_test', 'projection_check_test.Samples',
     'projection_report_test', 'projection_capture_test.Camera',
 )
-COLD = ('contour_fit_test.ColdContour', 'character_integration_test',
+COLD = ('contour_fit_test.ColdContour', 'character_arm_test.ColdArm', 'character_integration_test',
         'projection_capture_test.ProjectionCapture', 'projection_check_test.Delivery')
 
 

@@ -27,6 +27,57 @@ def _number(value, key, lo, hi):
     return value
 
 
+def _src(status, basis, reason=None):
+    """Provenance of one stored value; direct is reserved for unaggregated readings."""
+    return {"status": status, "basis": basis, "direct": False, "reason": reason}
+
+
+_SOURCE_STATUSES = frozenset(('observed', 'estimated', 'manual', 'missing'))
+_SOURCE_BASES = frozenset((
+    'manual_option', 'front_chin_scan', 'proportion', 'front_inseam_scan',
+    'neck_offset', 'front_band_median', 'side_band_median', 'shoulder_line_fit',
+    'front_arm_detection_single_side', 'front_arm_detection_bilateral_average',
+    'front_arm_width_bilateral_average', 'front_arm_width_single_side',
+    'wrist_taper', 'width_ratio', 'arm_axis',
+    'front_legs_median_bilateral_average', 'front_legs_bilateral_center',
+    'front_legs_merged_half', 'front_legs_central_half', 'foot_fit',
+    'bilateral_symmetry', 'not_recorded', 'manual_gauge', 'manual_gauge_interpolation',
+    'front_legs_bilateral_center+clearance_clamp',
+    'front_legs_central_half+clearance_clamp', 'proportion+clearance_clamp',
+))
+_SOURCE_REASONS = frozenset((
+    'front_missing', 'chin_uncertain', 'crotch_occluded', 'front_neck_unobserved',
+    'front_shoulder_unobserved', 'arm_overlap_or_clipping', 'asymmetric_pose_averaged',
+    'front_arm_not_sampled', 'front_arm_sample_rejected', 'front_leg_sample_rejected',
+    'torso_overlap_or_clothing', 'profile_occluded', 'side_missing', 'legs_merged',
+    'derived_from_head', 'derived_from_width', 'derived_from_controls',
+    'derived_from_previous_width', 'derived_sole', 'symmetric_assumption',
+    'source_not_recorded',
+))
+_SOURCE_FIELDS = frozenset(('status', 'basis', 'direct', 'reason'))
+_SOURCE_SCALARS = ('head_height_mm', 'crotch_height_mm', 'neck_width_mm',
+                   'shoulder_width_mm', 'shoulder_z_mm', 'arm_angle_deg', 'arm_length_mm')
+_SOURCE_GROUPS = {
+    'torso': ('width', 'depth', 'center_x', 'center_y'),
+    'leg': ('width', 'depth', 'center_x', 'center_y'),
+    'arm': ('width', 'depth', 'center'),
+    'shoulder_profile': ('center_y', 'depth'),
+}
+
+
+def _arm_control_source(key, opt, f, detections, warnings):
+    if key in opt:
+        return _src('manual', 'manual_option')
+    if f is None:
+        return _src('missing', 'proportion', 'front_missing')
+    if detections == 0:
+        return _src('missing', 'proportion', 'arm_overlap_or_clipping')
+    if detections == 1:
+        return _src('observed', 'front_arm_detection_single_side', 'arm_overlap_or_clipping')
+    return _src('observed', 'front_arm_detection_bilateral_average',
+                'asymmetric_pose_averaged' if 'asymmetric_pose_averaged' in warnings else None)
+
+
 class _View:
     """Map occupied pixel intervals to world units. Pixel centres are i + 1/2."""
 
@@ -98,6 +149,7 @@ class _View:
             length = np.percentile(along, 99.9)
             if .26 * self.h <= length <= .56 * self.h:
                 detected.append((float(np.degrees(angle)), float(length)))
+        self.arm_detections = len(detected)
         if len(detected) != 2:
             warnings.append('arm_overlap_or_clipping')
         elif abs(detected[0][0] - detected[1][0]) > 9:
@@ -146,6 +198,7 @@ class _View:
         v = x + distance * sine + u * cosine
         y = np.floor((self.h - z + distance * cosine - u * sine) / self.mm).astype(int)
         widths = []
+        sides = set()
         for sign in (-1, 1):
             col = np.floor(self.x0 + sign * v / self.mm).astype(int)
             valid = (col >= 0) & (col < self.mask.shape[1]) & (y >= 0) & (y < self.rows)
@@ -162,6 +215,8 @@ class _View:
             for a, b in edges.reshape(-1, 2):
                 if a > 0 and b < len(u) and u[a] < self.mm and u[b - 1] > -self.mm:
                     widths.append((b - a) * self.mm)
+                    sides.add(sign)
+        self.arm_width_sides = len(sides)
         return float(np.mean(widths)) if widths else 0.
 
     def legs(self, z):
@@ -266,15 +321,47 @@ def solve(front=None, side=None, height_mm=1650., options=None):
     def dim(key, default, lo, hi):
         return _number(opt.get(key, default), key, lo * h, hi * h)
 
-    head = dim('head_height_mm', _chin(f, warnings) if f else h / 7, .09, .28)
-    crotch = dim('crotch_height_mm', _inseam(f, warnings) if f else h * .46, .33, .60)
+    head_default = _chin(f, warnings) if f else h / 7
+    if 'head_height_mm' in opt:
+        head_source = _src('manual', 'manual_option')
+    elif f is None:
+        head_source = _src('missing', 'proportion', 'front_missing')
+    elif 'chin_uncertain' in warnings:
+        head_source = _src('missing', 'proportion', 'chin_uncertain')
+    else:
+        head_source = _src('observed', 'front_chin_scan')
+    head = dim('head_height_mm', head_default, .09, .28)
+    crotch_default = _inseam(f, warnings) if f else h * .46
+    if 'crotch_height_mm' in opt:
+        crotch_source = _src('manual', 'manual_option')
+    elif f is None:
+        crotch_source = _src('missing', 'proportion', 'front_missing')
+    elif 'crotch_occluded' in warnings:
+        crotch_source = _src('missing', 'proportion', 'crotch_occluded')
+    else:
+        crotch_source = _src('observed', 'front_inseam_scan')
+    crotch = dim('crotch_height_mm', crotch_default, .33, .60)
     neck_z = h - head * 1.18
     shoulder_z = neck_z - h * .03
+    shoulder_z_source = _src('estimated', 'neck_offset', 'derived_from_head')
     if shoulder_z - crotch < .17 * h:
         raise ValueError('head and crotch leave insufficient length for torso')
-    neck_width = _observed(f.band(h - head * 1.09, True)[0], h * .057) if f else h * .057
+    neck_guess = h * .057
+    neck_sample = f.band(h - head * 1.09, True)[0] if f else 0.
+    neck_width = _observed(neck_sample, neck_guess) if f else neck_guess
+    neck_adopted = f is not None and .61 * neck_guess < neck_sample < 1.47 * neck_guess
+    if 'neck_width_mm' in opt:
+        neck_source = _src('manual', 'manual_option')
+    elif f is None:
+        neck_source = _src('missing', 'proportion', 'front_missing')
+    elif neck_adopted:
+        neck_source = _src('observed', 'front_band_median')
+    else:
+        neck_source = _src('missing', 'proportion', 'front_neck_unobserved')
     neck_width = dim('neck_width_mm', neck_width, .025, .115)
     shoulder = h * .208
+    shoulder_source = _src('missing', 'proportion',
+                           'front_missing' if f is None else 'front_shoulder_unobserved')
     # The highest row in which the neck has widened to the deltoid region.
     if f:
         found = [f.band(shoulder_z + t * h, True)[0]
@@ -282,17 +369,29 @@ def solve(front=None, side=None, height_mm=1650., options=None):
         candidates = [w for w in found if .175 * h < w < .235 * h]
         if candidates:
             shoulder = candidates[0]
+            shoulder_source = _src('observed', 'front_band_median')
+    if 'shoulder_width_mm' in opt:
+        shoulder_source = _src('manual', 'manual_option')
     shoulder = dim('shoulder_width_mm', shoulder, .133, .32)
     angle, length = f.arms(shoulder * .5, shoulder_z, 35., warnings) if f else (35., h * .42)
     if f and angle >= 80:
         breadth, z = f.level_shoulders(shoulder, shoulder_z)
         if crotch + .17 * h < z < neck_z - .028 * h:
+            old_shoulder, old_z = shoulder, shoulder_z
             shoulder = dim('shoulder_width_mm', breadth, .133, .32)
             shoulder_z = z
+            if 'shoulder_width_mm' not in opt and abs(breadth - old_shoulder) > 1e-9:
+                shoulder_source = _src('observed', 'shoulder_line_fit')
+            if abs(shoulder_z - old_z) > 1e-9:
+                shoulder_z_source = _src('observed', 'shoulder_line_fit')
             angle, length = f.arms(shoulder * .5, shoulder_z, angle, warnings)
+    arm_detections = int(getattr(f, 'arm_detections', 0)) if f else 0
+    arm_angle_source = _arm_control_source('arm_angle_deg', opt, f, arm_detections, warnings)
+    arm_length_source = _arm_control_source('arm_length_mm', opt, f, arm_detections, warnings)
     angle = _number(opt.get('arm_angle_deg', angle), 'arm_angle_deg', 15, 90)
     length = dim('arm_length_mm', length, .245, .56)
     arms = []
+    arm_sources = []
     # distance along arm, frontal width, ratio of sagittal to frontal diameter.
     for t, w, ratio in ((.04, .073, .94), (.105, .066, 1.), (.18, .059, 1.02),
                         (.27, .054, 1.06), (.343, .049, 1.03), (.40, .044, 1.00),
@@ -301,15 +400,31 @@ def solve(front=None, side=None, height_mm=1650., options=None):
                         (.845, .042, .95), (.905, .038, .90), (.96, .03, .80),
                         (.988, .021, .72), (1., .01, .70)):
         width = h * w
+        width_source = _src('missing', 'proportion',
+                            'front_missing' if f is None else 'front_arm_not_sampled')
         if f and t <= .96 and (t >= .095 or angle >= 80):
             sample = f.arm_width(shoulder * .5, shoulder_z, math.radians(angle), length * t)
-            width = _observed(sample, width, .27 if t > .755 else .53, 1.55)
+            low = .27 if t > .755 else .53
+            if low * width < sample < 1.55 * width:
+                width = sample
+                width_source = (_src('observed', 'front_arm_width_bilateral_average')
+                                if f.arm_width_sides == 2 else
+                                _src('observed', 'front_arm_width_single_side', 'arm_overlap_or_clipping'))
+            else:
+                width_source = _src('missing', 'proportion', 'front_arm_sample_rejected')
         if f and t > .96:
             width = min(width, arms[-1][1] * (.67 if t < 1. else .51))
+            width_source = _src('estimated', 'wrist_taper', 'derived_from_previous_width')
         arms.append([length * t, width, width * ratio])
+        arm_sources.append({
+            "width": width_source,
+            "depth": _src('estimated', 'width_ratio', 'derived_from_width'),
+            "center": _src('estimated', 'arm_axis', 'derived_from_controls'),
+        })
 
     # Anatomical levels are fractions of the detected crotch-to-shoulder span.
     torso = []
+    torso_sources = []
     gauges = {}
     observed = {}
     for level, w, d, shift, label in (
@@ -324,21 +439,43 @@ def solve(front=None, side=None, height_mm=1650., options=None):
         measured, dx = f.band(z, True) if f else (0., 0.)
         if f and .56 * width < measured < 1.33 * width and abs(dx) < width * .11:
             width = measured
+            width_source = _src('observed', 'front_band_median')
         elif f:
             warnings.append('torso_overlap_or_clothing')
             measured = 0.
-        depth, y = p.band(z) if p else (0., 0.)
-        if not .56 * h * d < depth < 1.56 * h * d or abs(y) > h * .065:
+            width_source = _src('missing', 'proportion', 'torso_overlap_or_clothing')
+        else:
+            width_source = _src('missing', 'proportion', 'front_missing')
+        if p:
+            depth, y = p.band(z)
+            side_ok = .56 * h * d < depth < 1.56 * h * d and abs(y) <= h * .065
+        else:
+            depth, y = 0., 0.
+            side_ok = False
+        if not side_ok:
             if p:
                 warnings.append('profile_occluded')
             depth, y = d * h, shift * h
+            reason = 'profile_occluded' if p else 'side_missing'
+            depth_source = _src('missing', 'proportion', reason)
+            center_y_source = _src('missing', 'proportion', reason)
+        else:
+            depth_source = _src('observed', 'side_band_median')
+            center_y_source = _src('observed', 'side_band_median')
         if label:
             gauges[label] = len(torso)
             if measured:
                 observed[label] = measured
         torso.append([z, 0., y, width, depth])
+        torso_sources.append({
+            "width": width_source,
+            "depth": depth_source,
+            "center_x": _src('estimated', 'bilateral_symmetry', 'symmetric_assumption'),
+            "center_y": center_y_source,
+        })
 
     legs = []
+    leg_sources = []
     # The ankle gives the foot a stable lateral anchor even on splayed feet.
     for t, w, d, x, sy in (
             (.995, .087, .108, .048, .004), (.944, .086, .105, .048, .003),
@@ -359,25 +496,64 @@ def solve(front=None, side=None, height_mm=1650., options=None):
             samples = [f.legs(row + offset * h) for offset in (-.002, 0, .002)]
             wx, cx, apart = np.median(samples, axis=0)
             wx, cx, separate = float(wx), float(cx), bool(apart)
-        if f and not separate and .1 < t < .9:
+        merged = bool(f and not separate and .1 < t < .9)
+        if merged:
             warnings.append('legs_merged')
         if .49 * w * h < wx < 1.55 * w * h and .018 * h < cx < .19 * h:
             width = wx
+            if separate:
+                width_source = _src('observed', 'front_legs_median_bilateral_average')
+                center_source = _src('observed', 'front_legs_bilateral_center')
+            else:
+                width_source = _src('estimated', 'front_legs_merged_half', 'legs_merged')
+                center_source = _src('estimated', 'front_legs_central_half', 'legs_merged')
         else:
             width, cx = w * h, x * h
+            reason = 'front_missing' if f is None else (
+                'legs_merged' if merged else 'front_leg_sample_rejected')
+            width_source = _src('missing', 'proportion', reason)
+            center_source = _src('missing', 'proportion', reason)
+        before_cx = cx
         cx = max(width * .5 + h * .0015, cx)
-        depth, cy = p.band(max(z, .5 * p.mm)) if p else (0., 0.)
-        if not .46 * d * h < depth < 1.74 * d * h or abs(cy) > h * .14:
+        if cx != before_cx:
+            center_source = dict(center_source, basis=center_source['basis'] + '+clearance_clamp')
+        if p:
+            depth, cy = p.band(max(z, .5 * p.mm))
+            side_ok = .46 * d * h < depth < 1.74 * d * h and abs(cy) <= h * .14
+        else:
+            depth, cy = 0., 0.
+            side_ok = False
+        if not side_ok:
             depth, cy = d * h, sy * h
+            reason = 'profile_occluded' if p else 'side_missing'
+            depth_source = _src('missing', 'proportion', reason)
+            center_y_source = _src('missing', 'proportion', reason)
+        else:
+            depth_source = _src('observed', 'side_band_median')
+            center_y_source = _src('observed', 'side_band_median')
         legs.append([z, cx, cy, width, depth])
+        leg_sources.append({
+            "width": width_source,
+            "depth": depth_source,
+            "center_x": center_source,
+            "center_y": center_y_source,
+        })
     if f or p:
         _foot(legs, h)
+        for source in leg_sources[-6:]:
+            source.update({
+                "width": _src('estimated', 'foot_fit', 'derived_sole'),
+                "depth": _src('estimated', 'foot_fit', 'derived_sole'),
+                "center_x": _src('estimated', 'foot_fit', 'derived_sole'),
+                "center_y": _src('estimated', 'foot_fit', 'derived_sole'),
+            })
     warnings = list(dict.fromkeys(warnings))
     recipe = dict(height_mm=h, head_height_mm=head, crotch_height_mm=crotch,
                   shoulder_z_mm=shoulder_z, shoulder_width_mm=shoulder,
                   neck_z_mm=neck_z, neck_width_mm=neck_width, side_facing=facing,
                   arm_angle_deg=angle, torso=torso, arm=arms, leg=legs,
                   gauges=gauges, observed_widths_mm=observed)
+    shoulder_sources = []
     if p:
         profile = []
         for frac, z, y, _, depth in shoulder_rows(recipe):
@@ -386,13 +562,45 @@ def solve(front=None, side=None, height_mm=1650., options=None):
             diameter, center = p.band(z)
             if .045 * h < diameter < .17 * h and abs(center) < .05 * h:
                 y, depth = center, diameter
+                shoulder_sources.append({
+                    "center_y": _src('observed', 'side_band_median'),
+                    "depth": _src('observed', 'side_band_median'),
+                })
+            else:
+                shoulder_sources.append({
+                    "center_y": _src('missing', 'proportion', 'profile_occluded'),
+                    "depth": _src('missing', 'proportion', 'profile_occluded'),
+                })
             profile.append([y, depth])
         recipe['shoulder_profile'] = profile
-    recipe = revise(recipe, {k: opt[k] for k in EDITABLE if k in opt})
+    else:
+        shoulder_sources = [
+            {"center_y": _src('missing', 'proportion', 'side_missing'),
+             "depth": _src('missing', 'proportion', 'side_missing')}
+            for _ in range(4)
+        ]
+    provenance = {
+        "scalars": {
+            "head_height_mm": head_source,
+            "crotch_height_mm": crotch_source,
+            "neck_width_mm": neck_source,
+            "shoulder_width_mm": shoulder_source,
+            "shoulder_z_mm": shoulder_z_source,
+            "arm_angle_deg": arm_angle_source,
+            "arm_length_mm": arm_length_source,
+        },
+        "torso": torso_sources,
+        "leg": leg_sources,
+        "arm": arm_sources,
+        "shoulder_profile": shoulder_sources,
+    }
+    edits = {k: opt[k] for k in EDITABLE if k in opt}
+    recipe, provenance = revise_with_provenance(recipe, edits, provenance)
     return recipe, dict(warnings=warnings, symmetry='bilateral_average',
                         observed_widths_mm=observed, head_height_mm=head,
                         crotch_height_mm=crotch, arm_angle_deg=angle,
-                        arm_length_mm=length, shoulder_width_mm=shoulder)
+                        arm_length_mm=length, shoulder_width_mm=shoulder,
+                        provenance=provenance)
 
 
 def _validate(settings):
@@ -469,6 +677,82 @@ def revise(settings, edits):
             raise ValueError('incompatible torso dimensions')
     _validate(out)
     return out
+
+
+def _blank_provenance(settings):
+    def rows(names, count):
+        return [{name: _src('missing', 'not_recorded', 'source_not_recorded')
+                 for name in names} for _ in range(count)]
+
+    return {
+        "scalars": {name: _src('missing', 'not_recorded', 'source_not_recorded') for name in _SOURCE_SCALARS},
+        **{group: rows(fields, 4 if group == 'shoulder_profile' else len(settings[group]))
+           for group, fields in _SOURCE_GROUPS.items()},
+    }
+
+
+def _valid_source_entry(value):
+    if not isinstance(value, dict) or set(value) != _SOURCE_FIELDS:
+        return False
+    status, basis, direct, reason = (value['status'], value['basis'],
+                                     value['direct'], value['reason'])
+    return (type(status) is str and status in _SOURCE_STATUSES
+            and type(basis) is str and basis in _SOURCE_BASES
+            and direct is False
+            and (reason is None or (type(reason) is str and reason in _SOURCE_REASONS)))
+
+
+def _check_provenance(previous, settings):
+    if not isinstance(previous, dict) or set(previous) != set(('scalars', *_SOURCE_GROUPS)):
+        raise ValueError('invalid body provenance groups')
+    scalars = previous['scalars']
+    if (not isinstance(scalars, dict) or set(scalars) != set(_SOURCE_SCALARS)
+            or not all(_valid_source_entry(value) for value in scalars.values())):
+        raise ValueError('invalid body provenance scalars')
+    for group, fields in _SOURCE_GROUPS.items():
+        rows = previous[group]
+        count = 4 if group == 'shoulder_profile' else len(settings[group])
+        if not isinstance(rows, list) or len(rows) != count:
+            raise ValueError('invalid body provenance length: ' + group)
+        for row in rows:
+            if (not isinstance(row, dict) or set(row) != set(fields)
+                    or not all(_valid_source_entry(row[field]) for field in fields)):
+                raise ValueError('invalid body provenance station: ' + group)
+
+
+def revise_provenance(settings, edits, previous=None):
+    """Return only the provenance of a prospective revision."""
+    return revise_with_provenance(settings, edits, previous)[1]
+
+
+def revise_with_provenance(settings, edits, previous=None):
+    """Mark body edits in a provenance copy, without geometry or previous-source guesses.
+
+    ``settings`` is the unedited body recipe passed to ``revise(settings, edits)``.
+    ``previous`` is the provenance mapping (``reading["provenance"]`` or a
+    recipe top-level ``body_provenance``), not a whole reading.  Without it,
+    old recipes without stored provenance are marked ``missing``/``not_recorded``
+    everywhere except the edited dimensions.  Torso
+    widths touched by gauge edits are marked manual, including same-value gauge
+    overrides and interpolated rows; edited scalar controls are marked manual even
+    when supplied unchanged.  ``previous`` must contain exactly the documented
+    groups, fields, list lengths, statuses/bases/reasons and plain scalar entries.
+    """
+    revised = revise(settings, edits)
+    if previous is None:
+        provenance = _blank_provenance(settings)
+    else:
+        _check_provenance(previous, settings)
+        provenance = deepcopy(previous)
+    for index, (before, after) in enumerate(zip(settings['torso'], revised['torso'])):
+        if any(row == index and name + '_width_mm' in edits for name, row in _GAUGES.items()):
+            provenance['torso'][index]['width'] = _src('manual', 'manual_gauge')
+        elif abs(before[3] - after[3]) > 1e-9:
+            provenance['torso'][index]['width'] = _src('manual', 'manual_gauge_interpolation')
+    for key in ('arm_angle_deg', 'arm_length_mm', 'shoulder_width_mm'):
+        if key in edits:
+            provenance['scalars'][key] = _src('manual', 'manual_option')
+    return revised, provenance
 
 
 def build(settings, neck=None):
