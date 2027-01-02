@@ -19,6 +19,7 @@ from morpheion_core.topology import Surface
 from morpheion_core.routes import canonical
 from topology_accept import grid, strip, example, torus
 from topology_cli import command
+from storage import canonical as public_recipe
 from pose_accept import example as blocks
 
 
@@ -327,11 +328,14 @@ class TestHistory(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, patch("topology_cli.HISTORY", Path(tmp)):
             ops = [dict(操作="环切", 边=[84, 85]), dict(操作="细分", 面=[14])]
-            raw = canonical(grid())
-            out, code = command([raw, canonical(ops), "--查", "175"])
+            raw = public_recipe(grid())
+            out, code = command([raw, public_recipe(ops), "--查", "175"])
             self.assertFalse(code)
             k = out["拓扑码"]
             self.assertEqual(len(out["查点"]["原点权重"]), 2)
+            # Both supported spellings must address the same published transaction.
+            legacy, code = command([canonical(grid()), canonical(ops), "--查", "175"])
+            self.assertEqual((code, legacy["拓扑码"]), (0, k))
             self.assertEqual(command(["--重放", k])[0]["拓扑码"], k)
             partial = command(["--重放", k, "--步", "1"])[0]
             self.assertEqual(partial["步数"], 1)
@@ -343,6 +347,29 @@ class TestHistory(unittest.TestCase):
                 command(["--重放", k])
             with self.assertRaises(ValueError):
                 command(["--撤回", "../伪记录"])
+
+    def test_control_replay_file_addresses(self):
+        from topology_cli import record, replay
+        from loft_payload import read
+
+        with tempfile.TemporaryDirectory() as tmp, patch("topology_cli.HISTORY", Path(tmp)):
+            doc, name, ops, pens, control = example("迁移")
+            d = Draft(doc, name).run(ops, pens, control)
+            key, history = record(d, control, pens)
+            restored = replay(key)
+            self.assertEqual(restored.after, read(history["结果"]))
+            self.assertEqual(restored.control, read(history["控制"]))
+            self.assertEqual(restored.control["来源"], stamp(restored.after))
+            # Even a correctly addressed record must reject changed outputs.
+            restored.control["来源"] = "0" * 64
+            altered, _ = record(restored, control, pens)
+            with self.assertRaisesRegex(ValueError, "原控制不一致"):
+                replay(altered)
+            restored.control = d.control
+            restored.after["部件"][0]["名称"] = "改名"
+            altered, _ = record(restored, control, pens)
+            with self.assertRaisesRegex(ValueError, "原拓扑记录不一致|原记录不一致"):
+                replay(altered)
 
     def test_options(self):
         from planning import plan as suggest

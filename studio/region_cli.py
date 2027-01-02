@@ -436,7 +436,9 @@ def command(args, verbose, quiet):
         check(hit, "找不到此编号，请查原索引")
     if repair or uv is not None:
         check(repair or axes, "指定 UV 时还需要 --半轴 横 纵")
-        pen = local_pen(hit, zones) if hit else dict(定位={"UV": uv}, 区域重建="邻域", 保护区=zones)
+        # Keep the same dynamic-field order as local_pen: public JSON stores
+        # these fields in a $named array, whose order affects the recipe ID.
+        pen = local_pen(hit, zones) if hit else dict(定位={"UV": uv}, 半轴=axes, 区域重建="邻域", 保护区=zones)
         if extra is not None:
             pen = expand(hit, zones, extra)
         if axes:

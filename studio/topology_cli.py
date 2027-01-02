@@ -1,7 +1,9 @@
 """Content-addressed topology edits and replay on explicit source material."""
 
-from morpheion_core import json_io as json
+from hashlib import sha256
 import re
+
+from morpheion_core import json_io as json
 
 from morpheion_core.core import check
 from morpheion_core.density import FACET_LIMIT_MM, failures_at
@@ -12,7 +14,7 @@ from loft_payload import path_for, publish, read, wire
 from region_cli import independent
 from session_client import study
 from station import read_recipe
-from storage import CACHE, atomic, digest
+from storage import CACHE, atomic, canonical, digest
 
 USAGE = "拓扑 配方 [操作数组] [--部件 名] [--笔 连雕数组] [--控制 controls.json [--扫段 N]] [--回装] [--形差上限 mm] [--法向上限 度] [--查 点号] [--测区 数组] [--明细]"
 HISTORY = CACHE / "topology"
@@ -184,13 +186,23 @@ def history_inputs(mode, key, flags):
     return h, source, ops, opts
 
 
+def _check_outputs(d, history, *, controls=True):
+    # History stores published file addresses. pose.stamp is a separate,
+    # private binding of the controls to their source, not a file address.
+    def address(raw):
+        return sha256(canonical(raw).encode()).hexdigest() if raw is not None else None
+
+    check(address(d.after) == history["结果"], "重放与原记录不一致")
+    if controls:
+        check(address(d.control) == history["控制"], "重放与原控制不一致")
+
+
 def replay(key, *, controls=True):
     """Reconstruct a complete source transaction, validating the original bindings."""
     h, doc, ops, opts = history_inputs("--重放", key, {})
     d = Draft(doc, h["部件"]).run(ops, opts.get("--笔"), opts.get("--控制") if controls else None)
-    check(d.mapping == h["映射"] and stamp(d.after) == h["结果"], "重放与原拓扑记录不一致")
-    if controls:
-        check((stamp(d.control) if d.control else None) == h["控制"], "重放与原控制不一致")
+    check(d.mapping == h["映射"], "重放与原拓扑记录不一致")
+    _check_outputs(d, h, controls=controls)
     return d
 
 
@@ -298,11 +310,7 @@ def command(args, verbose=False, quiet=True):
     if history and len(ops) == len(history["操作"]):
         check(d.mapping == history["映射"], "原拓扑权重已变，请重新布线")
         if mode != "--迁移":
-            check(
-                stamp(d.after) == history["结果"]
-                and (stamp(d.control) if d.control else None) == history["控制"],
-                "重放与原记录不一致",
-            )
+            _check_outputs(d, history)
     out = dict(
         部件=d.name,
         步数=len(ops),
