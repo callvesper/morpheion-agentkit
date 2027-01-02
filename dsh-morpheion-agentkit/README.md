@@ -4,14 +4,28 @@
 
 一个可直接交给 DSH Web 的 npm 组合包，包名 `@local/dsh-morpheion-agentkit`，预设 ID 为 `morpheion-agentkit`。内含造型台、建模技能、说明文档和通用样件。目标机无需克隆开发仓库，无需另装 npm 依赖。角色、历史任务、个人配置和 Blender 程序都不随包分发。分发及使用请遵守包内 `LICENSE`。
 
+## 正侧原画和表情
+
+`search` 可搜“原画拟合”“眼睑 表情键”“曲线编辑器”。`execute` 一次传一组 `argv`，给新的输出目录。内置示例只用于试做。
+
+```json
+{"argv":["generate","portrait","--example","front","--output","trial","--blend"]}
+```
+
+```json
+{"argv":["generate","portrait","Job.json","--body","body.json","--output","actor-01","--blend"]}
+```
+
+在 `editor_file` 拖点并另存标注后再求解。`result_file` 记录实际网格与审查文件，`review_required` 标明仍需复核。另需 Node 20+，读取原图需要 Python 3 和 Pillow。输入和限制见 `runtime/studio/portrait.md`。Face Lab 第三方软件适用 MIT，模板和数据适用 CC BY 4.0。分发采用该基底的模型时保留 `CREDITS.txt` 或等效署名。
+
 ## 在另一台机器安装
 
 1. 准备 DSH Web 和它使用的 pnpm、Bash、Python 3.11 或更新版本、Blender 4.5。Windows 需宿主提供 Bash 工具和 PATH 中可用的 python。Windows 独立进程模式及限制见包内 runtime/studio/windows.md。以下安装命令以 Linux 为例，Linux 实测环境为 DSH 0.4.0-rc.2、Node 24.23、pnpm 11、Python 3.12、Blender 4.5.16。按需使用的编译、隔离复验、稀疏求解和桌面功能另有系统依赖，见包内 `runtime/studio/README.md`。
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.11.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.11.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.12.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.12.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。

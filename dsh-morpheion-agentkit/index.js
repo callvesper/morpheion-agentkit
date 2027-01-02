@@ -128,7 +128,7 @@ const tools = {
     limit: {type:'integer', minimum:1, maximum:100, description:'每页条数，1–100。'},
     offset: {type:'integer', minimum:0, description:'结果偏移，第一页从 0 开始。'},
   }],
-  execute: ['生成头模用 action=generate 和 params，续雕用 model_id 和 adjust。也可给 argv 或 reuse_report，三种方式任选其一。小鼻浅颏形检用 --style stylized，下唇下方用 --smooth below-lip。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
+  execute: ['原画拟合用 argv 的 generate portrait，配合 --output 新目录。生成头模用 action=generate 和 params，续雕用 model_id 和 adjust。也可给 argv 或 reuse_report，三种方式任选其一。小鼻浅颏形检用 --style stylized，下唇下方用 --smooth below-lip。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
     ...headRequest,
     argv: array('CLI 参数，首项为英文命令，如 ["loft","knob.json","--validate","--next"]。不含 shell 或 cli 前缀。'),
     reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item、items 或 bind_spec。'),
@@ -262,10 +262,11 @@ async function dispatch(ctx, action, args, exec) {
   if (windows && input.length > 26000) throw Error('Windows 命令过长，请改用文件')
   const command = [windows ? 'python' : 'python3', '-I', '-X', 'utf8', '-B',
     windows ? bridge.replaceAll('\\', '/') : bridge, action, 'session-' + id, input].map(quote).join(' ')
+  const portrait = action === 'execute' && args.argv?.[0] === 'generate' && args.argv[1] === 'portrait'
   const batch = await ctx.tools.execute({
     agent: exec.agent, signal: exec.signal, toolStep: exec.toolStep,
     calls: [{type:'tool-call', id:'morpheion-agentkit-' + randomUUID(), name:'bash',
-      arguments: JSON.stringify({command, description:'morpheion-agentkit ' + action + ' · 造型台', timeoutMs:120000})}],
+      arguments: JSON.stringify({command, description:'morpheion-agentkit ' + action + ' · 造型台', timeoutMs:portrait ? 600000 : 120000})}],
   })
   for (const context of batch.additionalContexts) exec.deferContext(context)
   if (batch.concluded) exec.concludeTurn()

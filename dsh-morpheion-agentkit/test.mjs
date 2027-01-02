@@ -172,6 +172,15 @@ try {
     assert.ok(entry.model_tools['surface-scan'])
   }
   await assert.rejects(call('morpheion_agentkit_execute',{argv:['sculpt','','head']}),/exit_code.*1/)
+  for(const query of ['原画拟合','眼睑 表情键','下颌双环','曲线编辑器']){
+    const row=await call('morpheion_agentkit_search',{query})
+    assert.equal(row.recommended_tool,'generate portrait',query)
+    const help=await call('morpheion_agentkit_search',{query,help:true})
+    assert.equal(help.tool,'generate portrait')
+  }
+  const editing=await call('morpheion_agentkit_execute',{argv:['generate','portrait','--editor','--output','portrait-editor']})
+  assert.equal(editing.exit_code,0)
+  assert.ok(editing.model_results.editor_file.endsWith('index.html'))
   const earHelp=await call('morpheion_agentkit_search',{query:'精灵耳',help:true})
   assert.ok(earHelp.ear_controls.includes('--ear-outline'))
   const earSearch=await call('morpheion_agentkit_search',{query:'飞机耳'})

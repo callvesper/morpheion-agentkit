@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import re
+import json as wire
 import hashlib, os, subprocess, tempfile, zipfile
 from morpheion_core import json_io as json
 from runtime_paths import resolve
@@ -27,6 +28,10 @@ def inputs():
         "LICENSE",
         "cli",
         "cli.cmd",
+        "face_lab/LICENSE", "face_lab/LICENSING.md", "face_lab/CREDITS.txt", "face_lab/upstream.json",
+        "face_lab/*.cjs", "face_lab/editor.html",
+        "face_lab/Engine/*.js", "face_lab/Engine/*.cjs", "face_lab/Engine/*.json",
+        "face_lab/Wrap/*.js", "face_lab/Wrap/*.cjs", "face_lab/Wrap/*.json",
         "gallery.html",
         "quickview.html",
         "playback.html",
@@ -58,6 +63,15 @@ def inputs():
             data = item.read_bytes()
             check_member(key, data)
             result[key] = data
+    policy = wire.loads(result["face_lab/upstream.json"])
+    copied = {name[9:]:hashlib.sha256(content).hexdigest() for name,content in result.items()
+              if name.startswith(("face_lab/Engine/", "face_lab/Wrap/"))}
+    if copied != {name:row["sha256"] for name,row in policy["files"].items()}:
+        raise ValueError("Face Lab 上游文件与固定版本清单不符")
+    for name in ("LICENSE", "LICENSING.md", "CREDITS.txt", "editor.html", "portrait.cjs",
+                 "glb.cjs", "expressions.cjs", "body_job.cjs"):
+        if not result.get("face_lab/" + name):
+            raise ValueError("缺少 portrait 组件 " + name)
     return result
 
 

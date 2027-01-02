@@ -124,7 +124,7 @@ def verify(path, *, root=HERE):
             require(data == (root / rel).read_bytes(), "打包内容不一致 " + rel)
             if rel.startswith("runtime/studio/"):
                 require(digest(data) == manifest["files"][rel[15:]], "工具摘要不符 " + rel)
-            if rel.endswith((".md",".py",".js",".mjs",".json",".yml",".sh")) or rel.endswith("/cli"):
+            if rel.endswith((".md",".py",".js",".mjs",".cjs",".html",".txt",".json",".yml",".sh")) or rel.endswith("/cli"):
                 require(os.fsencode(str(HERE.parent)) not in data and not re.search(rb"/home" rb"/[^/\s]+/", data),
                         "发现本机绝对路径 " + rel)
         require(expected == seen, "缺少文件 " + str(sorted(expected-seen)[:4]))

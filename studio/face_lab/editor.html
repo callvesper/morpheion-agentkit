@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Morpheion · 轮廓工作台</title>
+<style>
+:root{color-scheme:dark;--ink:#eef1f1;--muted:#a4b1bf;--accent:#78e6c3;--warm:#ffae7b;--line:#36404b;--bg:#10151c}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,"Noto Sans CJK SC",sans-serif}
+header,nav,.row,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{padding:16px 24px;border-bottom:1px solid var(--line)}header b{color:var(--accent);letter-spacing:.16em;font-size:14px}header strong{margin-left:8px;font-size:17px;font-weight:540}
+button,label.pick,select{font:inherit;color:inherit;background:#222a35;padding:7px 13px;border:1px solid #414c59;border-radius:7px;cursor:pointer}
+input[type=file]{display:none}button:hover,label.pick:hover{border-color:var(--accent)}button:disabled{opacity:.4;cursor:default}
+button.active,button.main{background:var(--accent);color:#092b22;border-color:var(--accent);font-weight:630}
+.spacer{flex:auto}main{display:grid;grid-template-columns:minmax(340px,1fr) minmax(320px,1fr) 272px;gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+section,aside{background:#151c25;min-width:0;display:flex;flex-direction:column}nav,.row{padding:12px 15px;border-bottom:1px solid var(--line)}
+nav>strong{font-weight:530;margin-right:auto}small,.muted,footer{color:var(--muted);font-size:12px}
+.viewport{height:clamp(380px,63vh,940px);position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#293442,#151b23)}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;outline:none}
+canvas:focus-visible{box-shadow:inset 0 0 0 1px var(--accent)}#mesh{cursor:grab}
+.tag{position:absolute;top:13px;left:15px;background:#0d141cbd;padding:4px 9px;color:#cedde2;font:11px/1.45 monospace;pointer-events:none;border-radius:5px}
+#tip{position:absolute;bottom:14px;left:14px;right:14px;background:#10151ce0;padding:10px;border-radius:8px;font-size:13px;pointer-events:none}
+aside{padding:18px;gap:15px;overflow:auto}h2{font-size:14px;margin:0;font-weight:650}
+.metric{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.metric b{font:15px/1.6 monospace;color:var(--accent)}#point,#review{font-size:13px;overflow-wrap:anywhere}
+#status{color:var(--warm);font-size:13px}input[type=range]{min-width:60px;width:85px;accent-color:var(--accent)}
+.row{min-height:63px;gap:9px}.row button{font-size:13px;padding:5px 10px}
+select{max-width:100%;padding:6px}.dot{display:inline-block;border-radius:50%;width:8px;height:8px;margin-right:6px}
+footer{padding:15px 22px}a{color:var(--accent)}details{font-size:12px;color:var(--muted)}summary{cursor:pointer}
+#baseview{object-fit:contain;max-width:100%;height:100%;width:100%;position:absolute;inset:0}
+[hidden]{display:none!important} .hint{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:12%}
+@media(max-width:1120px){main{grid-template-columns:1fr 1fr}aside{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr)}}@media(max-width:760px){main{display:block}.viewport{height:52vh}aside{display:flex}header{padding:13px}nav{padding:9px}}
+</style>
+<header><b>MORPHEION</b><strong>轮廓工作台</strong><div class="spacer"></div><span id="status" role="status"></span>
+<label class="pick">打开标点<input type="file" id="job" accept=".json"></label>
+<button id="undo" disabled>撤回</button><button id="save" class="main">保存 Job.json</button></header>
+<main>
+<section>
+<nav><strong>原画与拟合</strong><button id="front" class="active">正面</button><button id="side">侧面</button><label class="pick">选图<input type="file" id="image" accept="image/png,image/jpeg,image/webp"></label></nav>
+<div class="viewport"><canvas id="curve" tabindex="0" aria-label="特征点和可编辑曲线"></canvas><div class="tag" id="zoom"></div><div id="tip">拖动标点或曲线手柄，滚轮缩放，拖动空白平移。</div></div>
+<div class="row"><select id="group" aria-label="编辑分组"></select><button id="crop">框选面部</button><button id="trace">描线</button><button id="home">居中</button><label><input type="checkbox" id="all" checked>其他曲线</label></div>
+</section>
+<section>
+<nav><strong>求解时的模型</strong><button id="zero">正面</button><button id="three">斜侧</button><button id="profile">侧面</button></nav>
+<div class="viewport"><canvas id="mesh" aria-label="旋转预览区"></canvas><img id="baseview" hidden alt="上次拟合的预览"><div class="tag" id="meshInfo">3D</div><div id="notYet" class="hint" hidden>导出标点后运行 generate portrait<br>在新输出目录打开 index.html 查看结果</div></div>
+<div class="row" id="modes"><select id="shape" aria-label="表情"><option value="">基础形态</option></select><input id="strength" type="range" min="0" max="100" value="100" aria-label="表情混合"><output id="power">100%</output><label><input type="checkbox" id="wire">布线</label></div>
+</section>
+<aside>
+<div><h2>拟合误差 · 像素</h2><div id="metrics"></div><small>仅统计有标注的有效样本。修改后需重新求解。</small></div>
+<div><h2>编辑选点</h2><p id="point"></p><p><i class="dot" style="background:#78e6c3"></i>参考标点　<i class="dot" style="background:#ffae7b"></i>求解投影</p>
+<small>方向键微调 0.5 px，按住 Shift 调整 4 px。侧面三点依次为眼高鼻梁、虹膜中心和颏尖。</small></div>
+<div><h2>复核</h2><p id="review"></p><details><summary>使用说明与许可</summary><p>选图只在本机浏览器显示。正面框取略高于眉毛至下巴，两侧贴紧皮肤。弱对比与遮挡须手校。不要将参考图和求解后网格混作同一证据。</p><p>保存后执行 generate portrait Job.json --output next --blend。角色网格和预设源自 toyxyz，发布时保留 CREDITS.txt。</p></details></div>
+</aside></main>
+<footer>离线编辑　·　保存的 JSON 不含原图。模型和误差对应上一次求解，身体轮廓见 body 目录。<span class="spacer"></span><a href="CREDITS.txt">toyxyz · Face Lab / CC BY 4.0</a><a href="LICENSE">Face Lab 许可</a><a href="MORPHEION-LICENSE.txt">编辑器许可</a></footer>
+<script>
+/*MODEL*/
+/*FIT*/
+</script>
+<script>
+'use strict'
+const source=/*DATA*/
+const $=id=>document.getElementById(id), c=$('curve'), ctx=c.getContext('2d')
+const F=FaceFit(SurfaceLab(source.prior)),copy=x=>JSON.parse(JSON.stringify(x))
+let job=copy(source.job),view='front',active=0,mode='points',drag=null,historyStack=[],selectROI=false
+let scale=1,offset=[0,0],fresh=true
+const refs={front:null,side:null},mint='#78e6c3',peach='#ffae7b'
+const titles=['左脸缘','右脸缘','颏尖','下颌','内眼角','外眼角','上睑','下睑','虹膜中心','虹膜边缘','眉弓','鼻尖','唇中','嘴角']
+const groupNames={points:'面部标点',jawline:'下颌轮廓',eyeControls:'眼睑六段',mouthControls:'唇线六段',earControls:'耳廓六段',profile:'侧面校准',silhouette:'侧面轮廓'}
+const links=[[0,1],[1,2],[2,3],[0,4],[4,5],[5,3]]
+const note=x=>{$('tip').textContent=x}
+// Create editable handles from observations, retaining the original scoring paths.
+function prepareCurves(v){
+ if(!v.points)return
+ const p=v.points
+ for(const key of ['eyeControls','mouthControls']){
+  if(v[key])continue
+  const eye=key==='eyeControls',arcs=eye?v.eyelids:v.mouthPaths
+  let controls
+  if(arcs?.length===6){
+   const knots=[arcs[0][0],arcs[1][0],arcs[2][0],arcs[2].at(-1),arcs[4][0],arcs[5][0]]
+   const handles=arcs.map(t=>[0,1].map(k=>{
+    const i=(t.length-1)/2
+    return t[Math.floor(i)][k]+t[Math.ceil(i)][k]-.5*(t[0][k]+t.at(-1)[k])
+   }))
+   controls=[...knots,...handles]
+  }else{
+   const start=eye?p.inner:[2*p.lip[0]-p.mouth[0],p.mouth[1]],end=eye?p.outer:p.mouth
+   const arc=(bottom,t)=>start.map((x,i)=>{
+    const mid=eye?(bottom?p.lower:p.upper):p.lip
+    return (1-t)*x+t*end[i]+4*t*(1-t)*(mid[i]-.5*(x+end[i]))
+   })
+   const knots=[start,arc(false,1/3),arc(false,2/3),end,arc(true,1/3),arc(true,2/3)]
+   const handles=links.map(([a,b],j)=>arc(j>=3,(j%3+.5)/3).map((v,i)=>2*v-.5*(knots[a][i]+knots[b][i])))
+   controls=[...knots,...handles]
+  }
+  v[key]=copy(controls)
+  ;(v.editDefaults??={})[key]=copy(controls)
+ }
+}
+function movePoint(q){
+ const p=selected()[active]
+ if(mode.startsWith('arc ')){
+  const siblings=Object.values(job.profileArcs).flat().filter(v=>v[0]===p[0]&&v[1]===p[1])
+  for(const v of siblings)v.splice(0,2,...q)
+ }else p.splice(0,2,...q)
+}
+function rows(){
+ const r={}
+ if(view==='side'){
+  for(const k of ['profile','silhouette']) if(job[k])r[k]=job[k]
+  for(const [k,v] of Object.entries(job.profileArcs||{})) if(Array.isArray(v))r['arc '+k]=v
+ }else{
+  if(job.points)r.points=F.keys.map(k=>job.points[k])
+  for(const k of ['eyeControls','mouthControls','jawline'])if(job[k])r[k]=job[k]
+ }
+ if(job.earControls&&view===(job.earView||'front'))r.earControls=job.earControls
+ return r
+}
+function selected(){return rows()[mode]||[]}
+function size(canvas){
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,2)
+ if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
+ canvas.getContext('2d').setTransform(d,0,0,d,0,0)
+ return [w,h]
+}
+function reset(){
+ const [w,h]=size(c),image=refs[view],p=Object.values(rows()).flat()
+ let bounds=[0,0,600,500]
+ if(image)bounds=[0,0,image.width,image.height]
+ else if(p.length){
+  const x=p.map(t=>t[0]),y=p.map(t=>t[1])
+  bounds=[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]
+ }
+ const [x,y,X,Y]=bounds
+ scale=Math.min(.83*w/Math.max(4,X-x),.73*h/Math.max(4,Y-y))
+ offset=[w/2-scale*(x+X)/2,.47*h-scale*(y+Y)/2]
+ draw()
+}
+let tracing=null
+$('trace').onclick=()=>{
+ const name=view==='front'?'jawline':'silhouette'
+ if(!tracing){
+  tracing=[]
+  $('trace').textContent='完成描线'
+  note((name==='jawline'?'从图右眼高以下，沿脸缘至颏尖上方':'从眉弓沿鼻、唇到下巴上方')+'逐点单击。按退格删点，Esc 取消。')
+  c.focus();draw();return
+ }
+ const min=name==='jawline'?2:4
+ if(tracing.length<min){c.focus();return note('需要至少 '+min+' 个点。按 Esc 取消。')}
+ push();job[name]=tracing;mode=name;refresh()
+ note(name==='jawline'?'下颌线已记录，重新求解后查看误差。':'侧面轮廓已记录，完整轮廓约束需另设 profileMode 为 exact。')
+}
+
+function refresh(){
+ tracing=null;$('trace').textContent='描线'
+ $('trace').hidden=view==='front'?!job.points:!job.profile
+
+ prepareCurves(job)
+ const box=$('group')
+ box.replaceChildren(...Object.keys(rows()).map(k=>new Option(groupNames[k]||k,k)))
+ if(!rows()[mode])mode=box.value
+ box.value=mode
+ active=0;drag=null;selectROI=false
+ $('crop').hidden=view!=='front'
+ $('front').classList.toggle('active',view==='front')
+ $('side').classList.toggle('active',view==='side')
+ $('undo').disabled=!historyStack.length
+ $('save').disabled=job.format==='face-lab/v1'
+ $('status').textContent=fresh?'':'标点已变 · 需重新求解'
+ reset()
+}
+const world=([x,y])=>[(x-offset[0])/scale,(y-offset[1])/scale]
+const screen=([x,y])=>[x*scale+offset[0],y*scale+offset[1]]
+const pos=e=>{const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+function path(points,color,width=1.5,dashed=false){
+ ctx.beginPath();let start=true
+ for(const p of points){if(!p){start=true;continue}ctx[start?'moveTo':'lineTo'](...screen(p));start=false}
+ ctx.setLineDash(dashed?[4,4]:[]);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();ctx.setLineDash([])
+}
+function dot(p,color,r,ring=false){
+ const [x,y]=screen(p)
+ ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI)
+ ctx.fillStyle=ring?'#10151c':color;ctx.fill();ctx.strokeStyle=ring?color:'#10151c';ctx.lineWidth=1.7;ctx.stroke()
+}
+function draw(){
+ const [w,h]=size(c),image=refs[view]
+ ctx.clearRect(0,0,w,h)
+ if(image)ctx.drawImage(image,...offset,image.width*scale,image.height*scale)
+ else {
+  ctx.beginPath()
+  for(let i=0;i<w;i+=28){ctx.moveTo(i,0);ctx.lineTo(i,h)}
+  for(let i=0;i<h;i+=28){ctx.moveTo(0,i);ctx.lineTo(w,i)}
+  ctx.lineWidth=1;ctx.strokeStyle='#ffffff0b';ctx.stroke()
+ }
+ const ref=source.overlay
+ const ear=source.report.ear
+ if(ear?.view===view&&ear.rim?.length)path([...ear.rim,ear.rim[0]],peach,2)
+ if(view==='front'){
+  for(const p of Object.values(ref.points||{}))dot(p,peach,3.6,true)
+  for(const obj of Object.values(ref.lines||{}))for(const arc of obj.actual||[])path(arc,peach,2.2)
+  if(ref.jaw)path(ref.jaw,peach,2)
+ }else if(ref.profile)path(ref.profile,peach,2)
+ for(const [name,pts] of Object.entries(rows())){
+  const current=name===mode
+  if(!current&&!$('all').checked)continue
+  ctx.globalAlpha=current?1:.58
+  if(name.endsWith('Controls')){
+   const chords=name==='earControls'?Array.from({length:6},(_,i)=>[i,(i+1)%6]):links
+   chords.forEach(([a,b],i)=>{
+    const l=pts[a],r=pts[b],c=pts[6+i]
+    if(current)path([l,c,r],'#91a3be',1,true)
+    ctx.beginPath();ctx.moveTo(...screen(l));ctx.quadraticCurveTo(...screen(c),...screen(r))
+    ctx.strokeStyle=mint;ctx.lineWidth=1.8;ctx.stroke()
+   })
+  }else if(name!=='points'&&name!=='profile')path(pts,mint)
+  pts.forEach((p,i)=>dot(p,current&&i===active?'#fff':mint,current&&i===active?6:current?4.4:2.6,name.endsWith('Controls')&&i>=6))
+  ctx.globalAlpha=1
+ }
+ const p=selected()[active]
+ const nm=mode==='points'?titles[active]:mode==='profile'?['眼高鼻梁','虹膜中心','颏尖'][active]:'点 '+(active+1)
+ $('point').textContent=p?nm+' · '+p.map(x=>x.toFixed(2)).join(', ')+' px':'本视图无标点'
+ $('zoom').textContent=Math.round(scale*100)+'% · '+(view==='front'?'FRONT':'PROFILE')
+ if(tracing){path(tracing,'#fbea98',2);tracing.forEach(p=>dot(p,'#fbea98',4.5))}
+ if(drag?.calibrate)drag.calibrate.forEach(p=>dot(p,mint,5))
+ if(selectROI&&drag){ctx.strokeStyle=mint;ctx.lineWidth=1.5;ctx.strokeRect(...drag.start,drag.now[0]-drag.start[0],drag.now[1]-drag.start[1])}
+}
+function push(){historyStack.push(copy(job));if(historyStack.length>60)historyStack.shift();$('undo').disabled=false;fresh=false;$('status').textContent='标点已变 · 需重新求解'}
+$('undo').onclick=()=>{if(historyStack.length){job=historyStack.pop();refresh()}}
+$('group').onchange=e=>{mode=e.target.value;active=0;draw()}
+$('home').onclick=reset;$('all').onchange=draw
+for(const k of ['front','side'])$(k).onclick=()=>{
+ view=k;refresh()
+ if(k==='side'&&!job.profile)note('载入侧面图后，依次点击鼻梁、虹膜中心和下巴最低点。')
+}
+$('crop').onclick=()=>{if(tracing)return note('请先完成描线，或按 Esc 取消。');if(!refs.front)return note('请先载入正面图');selectROI=true;note('拖出眼眉至下巴的皮肤范围，重新估计标点。此操作可撤回。')}
+c.onpointerdown=e=>{
+ const p=pos(e);c.setPointerCapture(e.pointerId);c.focus()
+ if(tracing){
+  const q=world(p)
+  if(tracing.length>=128)return note('最多 128 个点，请完成描线。')
+  if(tracing.length&&q[1]<=tracing.at(-1)[1])return note('请从上向下取点，按退格删除上一个点。')
+  tracing.push(q);draw();return
+ }
+ if(view==='side'&&refs.side&&!job.profile&&job.points){
+  const q=world(p)
+  if(!drag?.calibrate)drag={calibrate:[]}
+  drag.calibrate.push(q);dot(q,mint,5)
+  if(drag.calibrate.length===3){push();job.profile=drag.calibrate;job.format='face-pair/v1';refresh();note('校准已记录，可拖动校正。')}
+  else note('请选择'+['鼻梁','虹膜中心','颏尖'][drag.calibrate.length])
+  return
+ }
+ const distances=selected().map(t=>Math.hypot(...screen(t).map((x,i)=>x-p[i])))
+ const nearest=distances.indexOf(Math.min(...distances))
+ drag={start:p,now:p,offset,point:!selectROI&&distances[nearest]<=12}
+ if(drag.point){active=nearest;push()}
+ draw()
+}
+c.onpointermove=e=>{
+ if(!drag||drag.calibrate)return
+ const p=drag.now=pos(e)
+ if(drag.point)movePoint(world(p))
+ else if(!selectROI)offset=p.map((x,i)=>drag.offset[i]+x-drag.start[i])
+ draw()
+}
+c.onpointercancel=()=>{drag=null;selectROI=false;draw()}
+c.onpointerup=()=>{
+ if(!drag||drag.calibrate)return
+ if(selectROI){
+  const im=refs.front,a=world(drag.start),b=world(drag.now),x=Math.max(0,Math.min(a[0],b[0])),y=Math.max(0,Math.min(a[1],b[1]))
+  const roi={x,y,w:Math.min(im.width,Math.max(a[0],b[0]))-x,h:Math.min(im.height,Math.max(a[1],b[1]))-y}
+  if(roi.w>=32&&roi.h>=32&&roi.h/roi.w<4){
+   const tmp=document.createElement('canvas');tmp.width=384;tmp.height=Math.min(1500,Math.max(42,Math.round(384*roi.h/roi.w)))
+   const g=tmp.getContext('2d');g.drawImage(im,x,y,roi.w,roi.h,0,0,tmp.width,tmp.height)
+   const estimate=F.estimate(g.getImageData(0,0,tmp.width,tmp.height),roi)
+   push();job={format:'face-landmarks/v1',points:estimate.pts,palette:estimate.palette};mode='points'
+   note('已估算 14 个正面点，请手动复核被遮挡的眼、眉、鼻和下颌。')
+  }else note('裁框过小或过窄，请重试。')
+ }
+ if(selectROI)refresh();else{drag=null;draw()}
+}
+c.onwheel=e=>{e.preventDefault();const p=pos(e),q=world(p);scale=Math.max(.01,Math.min(350,scale*Math.exp(-e.deltaY*.001)));offset=p.map((x,i)=>x-scale*q[i]);draw()}
+c.onkeydown=e=>{
+ if(e.key==='Escape'){refresh();note('已取消当前操作。');return}
+ if(tracing){
+  if(e.key==='Backspace'){e.preventDefault();tracing.pop();draw()}
+  if(e.key==='Enter')$('trace').click()
+  return
+ }
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click();return}
+ const axis={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
+ if(!axis||!selected()[active])return
+ e.preventDefault();push();movePoint(axis.map((k,i)=>selected()[active][i]+k*(e.shiftKey?4:.5)));draw()
+}
+$('image').onchange=async e=>{
+ const file=e.target.files[0],which=view;if(!file)return
+ try{const im=await createImageBitmap(file);refs[which]?.close();refs[which]=im;if(view===which)reset();note('已在本机载入图像。正面可框选估算，侧面用三点校准。')}
+ catch{note('图像读取失败。请选择 PNG、JPEG 或 WebP。')}e.target.value=''
+}
+$('job').onchange=async e=>{
+ try{
+  const file=e.target.files[0];if(!file||file.size>2097152)throw Error()
+  const v=JSON.parse(await file.text()),ok=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)
+  if(!['face-pair/v1','face-landmarks/v1','face-lines/v1'].includes(v.format))throw Error()
+  if((v.format!=='face-lines/v1'&&!v.points)||v.editDefaults&&typeof v.editDefaults!=='object')throw Error()
+  if(v.points&&!F.keys.every(k=>ok(v.points[k])))throw Error()
+  for(const [name,list] of Object.entries({profile:v.profile,silhouette:v.silhouette,eyeControls:v.eyeControls,mouthControls:v.mouthControls,earControls:v.earControls,jawline:v.jawline,...v.profileArcs})){
+   if(list!==undefined&&(!Array.isArray(list)||!list.every(ok)||(name.endsWith('Controls')&&list.length!==12)))throw Error()
+  }
+  for(const k of ['eyelids','mouthPaths'])if(v[k]&&(!Array.isArray(v[k])||v[k].length!==6||!v[k].every(t=>Array.isArray(t)&&t.length>=3&&t.every(ok))))throw Error()
+  prepareCurves(v);push();job=v;refresh();note('已载入标点。橙线仍为上一次求解结果。')
+ }catch{note('无法读取这份标点，请检查 Job.json 或 Edit.json。')}e.target.value=''
+}
+$('save').onclick=()=>{
+ if(tracing)return note('请先完成描线，再保存。')
+ const saved=copy(job)
+ for(const [k,v] of Object.entries(saved.editDefaults||{}))if(!source.job[k]&&JSON.stringify(saved[k])===JSON.stringify(v)){
+  delete saved[k];delete saved.editDefaults[k]
+ }
+ if(!Object.keys(saved.editDefaults||{}).length)delete saved.editDefaults
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(saved,null,2)],{type:'application/json'}));a.download='Job.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+const label={irisGapErrorPx:'虹膜间距差',frontRmsPx:'正面 RMS',profileRmsPx:'侧面 RMS',jawRmsPx:'下颌 RMS',jawMaxPx:'下颌峰值',profileMaxPx:'侧面峰值',frontMaxPx:'正面峰值'}
+function metric(title,value){
+ const row=document.createElement('div'),b=document.createElement('b')
+ row.className='metric';row.textContent=title;b.textContent=value.toFixed(2);row.append(b);$('metrics').append(row)
+}
+const report=source.report
+for(const [k,v] of Object.entries(report.after||{}))if(Number.isFinite(v)&&k.endsWith('Px'))metric(label[k]||k,v)
+for(const [name,obj] of Object.entries(report.lines||{}))if(obj.segments?.length)metric(name==='eye'?'眼睑峰值':'唇线峰值',Math.max(...obj.segments.map(s=>s.maxPx)))
+const earResidual=(report.ear?.segments||[]).filter(Boolean).map(x=>x.maxPx)
+if(earResidual.length)metric('耳廓峰值',Math.max(...earResidual))
+if(!$('metrics').childNodes.length)$('metrics').textContent='无对照读数'
+const warnings=[...(report.warnings||[])]
+if(report.estimated?.length)warnings.push('估计项 · '+report.estimated.map(x=>titles[F.keys.indexOf(x)]||(x==='profile'?'侧面':x)).join('、'))
+if(report.profileMode==='features')warnings.push('侧面读数仅供参照')
+$('review').textContent=warnings.join(' / ')||(source.objects?'请复查眼睑、嘴角和侧面。':'先选正面参考图，再框选面部。')
+const mesh=$('mesh'),pen=mesh.getContext('2d'),objects=source.objects||[]
+let yaw=-.42,pitch=.06,zoom3d=1,turn=null,scheduled=false
+const low=[Infinity,Infinity,Infinity],high=low.map(x=>-x)
+for(const o of objects)for(const p of o.v)for(let i=0;i<3;i++){low[i]=Math.min(low[i],p[i]);high[i]=Math.max(high[i],p[i])}
+const center=low.map((x,i)=>(x+high[i])/2),extent=low.map((x,i)=>high[i]-x)
+function spin(){
+ if(!objects.length||scheduled)return
+ scheduled=true;requestAnimationFrame(render)
+}
+function render(){
+ scheduled=false
+ const [w,h]=size(mesh),key=$('shape').value,t=+$('strength').value/100,wire=$('wire').checked
+ const a=Math.cos(yaw),b=Math.sin(yaw),d=Math.cos(pitch),e=Math.sin(pitch)
+ const z=zoom3d*.87*Math.min(w/Math.max(extent[0],extent[2]),h/extent[1])
+ // Offline depth buffer. Interpolate pigment and normals without moving the cage.
+ const W=mesh.width,H=mesh.height
+ if(!W||!H)return
+ const image=pen.createImageData(W,H),pixels=image.data,depth=new Float32Array(W*H).fill(-Infinity)
+ function triangle(p,q,r,first,last){
+  const x0=Math.max(0,Math.floor(Math.min(p[0],q[0],r[0]))),x1=Math.min(W-1,Math.ceil(Math.max(p[0],q[0],r[0])))
+  const y0=Math.max(0,Math.floor(Math.min(p[1],q[1],r[1]))),y1=Math.min(H-1,Math.ceil(Math.max(p[1],q[1],r[1])))
+  if(x0>x1||y0>y1)return
+  const u=q[0]-p[0],v=q[1]-p[1],U=r[0]-p[0],V=r[1]-p[1],det=u*V-v*U
+  if(Math.abs(det)<1e-7)return
+  const edge=.57*W/w/Math.abs(det),A=edge*Math.hypot(U-u,V-v),B=last?edge*Math.hypot(U,V):0,C=first?edge*Math.hypot(u,v):0
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const g=((x-p[0])*V-(y-p[1])*U)/det,h=((y-p[1])*u-(x-p[0])*v)/det,f=1-g-h
+   if(f<-1e-7||g<-1e-7||h<-1e-7)continue
+   const dz=f*p[2]+g*q[2]+h*r[2],i=y*W+x
+   if(dz<depth[i])continue
+   depth[i]=dz
+   const gain=wire&&(f<A||g<B||h<C)?.41:1
+   for(let k=0;k<3;k++)pixels[i*4+k]=gain*(f*p[k+3]+g*q[k+3]+h*r[k+3])
+   pixels[i*4+3]=255
+  }
+ }
+ for(const o of objects){
+  const target=o.shapes?.[key]
+  const points=o.v.map((p,i)=>{
+   const q=target?.[i]||p
+   const x=p[0]+t*(q[0]-p[0])-center[0],y=p[1]+t*(q[1]-p[1])-center[1],v=p[2]+t*(q[2]-p[2])-center[2],r=a*v-b*x
+   return [(w*.5+z*(a*x+b*v))*W/w,(h*.5-z*(d*y-e*r))*H/h,z*(e*y+d*r)*W/w,0,0,0]
+  })
+  for(const face of o.f){
+   const p=points[face[0]],q=points[face[1]],r=points[face[face.length-1]]
+   const u=q[0]-p[0],v=q[1]-p[1],l=q[2]-p[2],U=r[0]-p[0],V=r[1]-p[1],L=r[2]-p[2]
+   const nx=l*V-v*L,ny=u*L-l*U,nz=v*U-u*V,m=Math.hypot(nx,ny,nz)||1
+   for(const i of face){const n=points[i];n[3]+=nx/m;n[4]+=ny/m;n[5]+=nz/m}
+  }
+  for(let i=0;i<points.length;i++){
+   const n=points[i],rgb=o.c[i]
+   const light=.56+.47*Math.max(0,(-.36*n[3]-.50*n[4]+.79*n[5])/(Math.hypot(n[3],n[4],n[5])||1))
+   for(let j=0;j<3;j++)n[3+j]=255*light*rgb[j]
+  }
+  for(const face of o.f)for(let i=2;i<face.length;i++)
+   triangle(points[face[0]],points[face[i-1]],points[face[i]],i===2,i===face.length-1)
+ }
+ pen.putImageData(image,0,0)
+ $('meshInfo').textContent='3D　'+objects[0].f.length+' QUADS　·　'+Math.round(zoom3d*100)+'%'
+ $('power').textContent=Math.round(t*100)+'%'
+}
+const emotions={Eyes_Open:'睁眼',Smile:'微笑',Blink:'眨眼',Mouth_Open:'张嘴',Mouth_Close:'闭嘴',Mouth_Corner_L:'左嘴角',Mouth_Corner_R:'右嘴角'}
+for(const name of source.keys||[])$('shape').add(new Option(emotions[name]||name,name))
+for(const k of ['shape','strength','wire'])$(k).oninput=spin
+for(const [k,angle] of [['zero',0],['three',-.72],['profile',-Math.PI/2]])$(k).onclick=()=>{yaw=angle;pitch=0;zoom3d=1;spin()}
+mesh.onpointerdown=event=>{mesh.setPointerCapture(event.pointerId);turn=[event.clientX,event.clientY,yaw,pitch]}
+mesh.onpointerup=mesh.onpointercancel=()=>turn=null
+mesh.onpointermove=event=>{
+ if(!turn)return
+ yaw=turn[2]+(event.clientX-turn[0])*.009;pitch=Math.max(-1.5,Math.min(1.5,turn[3]+(event.clientY-turn[1])*.009));spin()
+}
+mesh.onwheel=e=>{e.preventDefault();zoom3d=Math.max(.4,Math.min(12,zoom3d*Math.exp(-e.deltaY*.001)));spin()}
+if(!objects.length){
+ $('notYet').hidden=false;$('meshInfo').hidden=true
+ for(const id of ['zero','three','profile','wire','shape','strength'])$(id).disabled=true
+}
+if(!source.keys?.length)$('shape').disabled=$('strength').disabled=true
+if(!source.objects)note('当前是示例标点。选图后请框选面部，或直接打开自己的标点文件。')
+refresh()
+const watch=new ResizeObserver(()=>{reset();spin()})
+watch.observe(c);watch.observe(mesh)
+</script>
+</html>

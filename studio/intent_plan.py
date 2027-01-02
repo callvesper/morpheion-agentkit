@@ -57,7 +57,7 @@ KEYS = (*TOOLS, *MODES)
 GROUP = {key: name for name, ids in GROUPS.items() for key in ids}
 # Public template placeholders. Output directories and --write destinations are not inputs.
 OUTPUTS = {"output-dir", "output.blend", "cuts", "capture"}
-OUTPUT_FILES = {"surface-scan": ["json", "images_optional"], "views --quick": ["json", "images"], "loft --quick": ["json", "images"],
+OUTPUT_FILES = {"generate portrait": ["json", "html", "glb", "obj", "blend_optional"], "surface-scan": ["json", "images_optional"], "views --quick": ["json", "images"], "loft --quick": ["json", "images"],
                 "export": ["blend"], "contact": ["json"], "contact --balance": ["json"],
                 "sections": ["json", "html"], "preview --fit": ["json", "blend_optional"],
                 "inspect --delivery": ["json"], "dataset render": ["json", "images"]}

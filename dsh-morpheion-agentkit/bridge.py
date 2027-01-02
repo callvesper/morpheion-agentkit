@@ -104,7 +104,9 @@ def command(argv, stdin=None, *, worker=False):
     p = subprocess.run([sys.executable, "-I", "-X", "utf8", "-B", str(entry), *argv],
                        input=stdin or "", encoding="utf-8", capture_output=True, env=env)
     try:
-        if (argv[0] == "report" and p.returncode == 0
+        if argv[:2] == ["generate", "portrait"] and p.returncode in (0, 2):
+            data = json.RawReport(wire.loads(p.stdout))
+        elif (argv[0] == "report" and p.returncode == 0
                 and any(a == "--level" and b == "raw" for a, b in zip(argv, argv[1:]))):
             data = json.RawReport(wire.loads(p.stdout))
         else:
@@ -126,6 +128,8 @@ def command(argv, stdin=None, *, worker=False):
     return p.returncode, data, p.stdout
 
 
+PORTRAIT_TERMS = frozenset("generate portrait face lab toyxyz face-lab 原画拟合 原画 特征点 五官拟合 角色拓扑 下颌双环 拟合误差 "
+                           "口腔 眼睑 眼球 唇线 曲线编辑器 轮廓反求 身体轮廓 眨眼 张嘴 表情键 回贴 landmarks blink refit wrap".split())
 SURFACE_TERMS = frozenset("曲面 光顺 曲面折痕 曲率 折痕 曲率图 斑马纹 curvature zebra crease heatmap smoothness inspect_surface.scan".split())
 HEAD_TERMS = frozenset("头坯 底坯 脸型 头模 颅面 参数化头坯 参数化 脸型预设 head parametric "
                        "耳型 耳朵 耳根 耳廓 精灵耳 横展耳 飞机耳 自定义轮廓 ear ears elf airplane horizontal "
@@ -141,6 +145,10 @@ def search(args):
         for k in options:
             if k in args:
                 argv.extend(["--" + k, str(args[k])])
+    elif args.get("help") and word and word.casefold() != "generate" and all(
+        term in PORTRAIT_TERMS for term in word.casefold().split()
+    ):
+        argv = ["help", "generate portrait"]
     elif args.get("help") and word and all(term in SURFACE_TERMS for term in word.casefold().split()):
         argv = ["help", "--index", word] if len(word.split()) > 1 else ["help", "surface-scan"]
     elif args.get("help") and word and word.casefold() != "head" and all(
@@ -743,6 +751,7 @@ def execute(folder, args, diagnose=False):
         argv[0] in ("start", "stop", "refresh", "plugins", "help", "init", "status", "plan", "audit", "report")
         or any(flag in argv for flag in ("--help", "--report", "--status", "--stop"))
         or ("--quick" in argv and argv[0] not in ("generate", "sculpt"))
+        or (argv[:2] == ["generate", "portrait"] and ("--schema" in argv or "--editor" in argv))
         or (argv[:2] in (["inspect", "--delivery"], ["generate", "head"]) and "--list" in argv)
         or argv in (["generate", "head", "--list-ears"], ["sculpt", "--list-ears"])
         or argv[:3] == ["detail", "--surface", "--check"]
@@ -924,11 +933,17 @@ def inventory_summary(data):
 
 def continuation(data):
     """Retain machine-readable handles in their original positions, even on the second size cut."""
-    if type(data) is not dict:
+    if not isinstance(data, dict):
         return {}
     kept = {}
     if data.get("inventory") and isinstance(data.get("mesh_inventory"), list):
         return inventory_summary(data)
+    if "portrait_dir" in data:
+        for key in ("result_file", "editor_file", "review_required", "fit_warnings", "project", "verified", "sha256",
+                    "portrait_glb", "fit_metrics", "edit_file", "portrait_preview", "body_report", "stage", "scope", "expression_keys",
+                    "portrait_dir", "credits"):
+            if key in data and len(dump({**kept, key:data[key]})) <= 1680:
+                kept[key] = data[key]
     if "surface_metrics" in data:
         for key in ("版本", "覆盖", "surface_metrics", "roi_box_mm", "view_axis", "候选数", "两档一致点数"):
             if key in data and len(dump(data[key])) < 360:
