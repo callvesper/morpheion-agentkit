@@ -9,7 +9,7 @@ from morpheion_core.core import check
 FLAGS = pairs("""
     lower-face-height:下脸高度 chin-length:颏部长度 chin-width:颏部宽度 chin-roundness:颏部圆度 chin-support:颏部支撑
     jaw-width:颌宽 mouth-height:口位高度 nose-height:鼻突高度
-    smooth:区域平滑 soften-crease:局部去褶 reshape:区域重塑 passes:轮次 style:风格 reanchor:重定位
+    smooth:区域平滑 soften-crease:局部去褶 reshape:区域重塑 passes:轮次 style:风格 reanchor:重定位 form:塑形
     roi-box:范围框 maps:诊断图 reference-object:对照对象
     quick:快览 device:渲染设备 samples:渲染采样
     resume:续测 log:日志 days:天数 isolated:独立进程 status:后台状态 stop:停试修

@@ -8,7 +8,9 @@ from .core import check,distances,risk
 
 
 @measured
-def evaluate(p,q,f,g,k,radius,protected,*,base=None,repair=True,outline=False,volume=False,limit=1.0,smoothing=False):
+def evaluate(p,q,f,g,k,radius,protected,*,base=None,repair=True,outline=False,volume=False,limit=1.0,
+             smoothing=False,form=False):
+    check(not form or not (repair or smoothing), '主动塑形不能用于修复或平滑')
     check(p.shape==q.shape and f.shape==g.shape,"前后拓扑不可比")
     if base is None:base=scan(p,f,fields=True)
     old,a=base
@@ -64,13 +66,42 @@ def evaluate(p,q,f,g,k,radius,protected,*,base=None,repair=True,outline=False,vo
     require(not ((~valid)&moved).any(),"作用区有缺测点")
     require(rise is not None and rise<=2.,"同边增角超限")
     crossed = valid & (before <= LIMIT) & (after > LIMIT)
-    require(not crossed.any(), "出现新增超限点")
-    require(not (valid&~zone&(after>LIMIT)&(diff>.05)).any(),"邻区折角增加")
+    neighbor = valid & ~zone & (after > LIMIT) & (diff > .05)
+    extra = {}
+    advisory = []
+    if form:
+        # Absolute surface diagnoses are still reported. Intentional relief
+        # is judged on the actual increment, on BOTH material triangulations,
+        # not by subtracting independently selected peak axes/conic fits.
+        from .brush_form import measure_increment
+        trials = [measure_increment(p, q, tri, moved, radius, limit)
+                  for tri in ([f] if np.array_equal(f, g) else [f, g])]
+        stable = valid & ~a['stable'] & b['stable']
+        witnesses = []
+        for kind, mask, label in (('crossing', crossed, '曲面新增超限点'),
+                                  ('stable', stable, '新增双尺度一致点'),
+                                  ('neighbor', neighbor, '邻区原曲面增角')):
+            ix = np.flatnonzero(mask)
+            if len(ix):
+                i = int(ix[diff[ix].argmax()])
+                advisory.append(f'{label} {len(ix)} 处，请复核点 {i}')
+                witnesses.append(dict(kind=kind, vertex_index=i, at_mm=p[i].round(5).tolist(),
+                                      angles_deg=pair(before[i], after[i]), moved=bool(moved[i])))
+        extra['material_form'] = dict(
+            measurements=trials, surface_crossings=int(crossed.sum()),
+            surface_neighbor_rises=int(neighbor.sum()),
+            new_stable_sites=int(stable.sum()), witnesses=witnesses,
+            review_required=True)
+        if not advisory:
+            advisory.append('主动塑形仅通过增量检查，需复核外观')
+    else:
+        require(not crossed.any(), "出现新增超限点")
+        require(not neighbor.any(),"邻区折角增加")
     if repair:
         require(valid[k] and after[k]<before[k],"原峰未降")
         require(regions["全窗"]["可比点"] and after[near&valid].max()<=LIMIT,"全窗仍超限")
         require(regions["邻区"]["可比点"]>0,"邻区缺测")
-    else:
+    elif not form:
         require(not (moved&valid&(diff>2.)).any(),"局部新增折角")
     # Signed trace of the fitted curvature tensor on identical, valid material samples.
     def curvature(mask):
@@ -82,7 +113,6 @@ def evaluate(p,q,f,g,k,radius,protected,*,base=None,repair=True,outline=False,vo
                     peak_abs_per_mm=pair(np.max(abs(x)), np.max(abs(y))),
                     max_delta_per_mm=round(float(np.max(abs(y-x))), 7))
     comparison = dict(window=curvature(zone), neighbor=curvature(near & ~zone))
-    extra = {}
     if smoothing:
         # Smoothing has a narrower remit than a deliberate reshape. Never
         # accept a newly corroborated crease, even at a previously flagged
@@ -96,7 +126,7 @@ def evaluate(p,q,f,g,k,radius,protected,*,base=None,repair=True,outline=False,vo
             require(after[now] <= before[peak] + 1e-4, "平滑后全窗峰增大")
         extra["smooth_measurement"] = smooth_measurement(
             p, q, k, window, before, after, valid, crossed, corroborated, comparison)
-    return dict(通过=not alerts,curvature_comparison=comparison,需复核=list(dict.fromkeys(alerts)),原峰点=k,原峰同位度=pair(before[k],after[k]) if valid[k] else None, **extra,
+    return dict(通过=not alerts,curvature_comparison=comparison,需复核=list(dict.fromkeys(alerts+advisory)),原峰点=k,原峰同位度=pair(before[k],after[k]) if valid[k] else None, **extra,
                 分区=regions,现峰点=regions['全窗'].get('现峰点'),同边复核=tests,同边最大增角度=rise,
                 最大位移mm=round(float(jump.max()),7),保护点数=int(protected.sum()),保护最大偏差mm=round(protected_shift,8),
                 轮廓支持差mm=round(support,8),体量变化mm3=round(dv,8),等效厚度mm=round(h,9),
@@ -155,7 +185,7 @@ def preview(m, p, f, k, mode, radius, value, opts, base, locked, *, auto=False, 
         locked = locked | (brush.guard_weight(p, opts["face_guard"]) == 0)
     row = evaluate(p, p+(q-m["v"]), f, f, k, radius, locked, base=base, repair=auto,
                    outline=opts.get("保持轮廓"), volume=opts.get("保持体量"),
-                   limit=opts.get("限移", 1.), smoothing=smoothing)
+                   limit=opts.get("限移", 1.), smoothing=smoothing, form='form_profile' in pen)
     return pen, row
 
 

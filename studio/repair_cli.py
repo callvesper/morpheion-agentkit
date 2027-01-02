@@ -34,7 +34,7 @@ def layers(raw):
 
 
 def face_details(row):
-    return {key: row[key] for key in ("inspection_style", "style_readings", "guarded_vertices") if key in row}
+    return {key: row[key] for key in ("inspection_style", "style_readings", "guarded_vertices", "material_form") if key in row}
 
 
 def compact(row):
@@ -81,7 +81,7 @@ def review(raw,trial,pen,quiet,*,state=None,auto=False,inspect_name=None,mesh=No
         protected |= brush.guard_weight(p, updated) == 0
     row = recheck.evaluate(p,q,f,g,k,pen["半径"],protected,base=base,repair=auto,
                             outline=pen.get('保持轮廓'),volume=pen.get('保持体量'),limit=pen.get('限移',1.),
-                            smoothing=smoothing)
+                            smoothing=smoothing,form='form_profile' in pen)
 
     if "face_guard" in pen:
         row["guarded_vertices"] = int(protected.sum())
@@ -163,7 +163,10 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None,
         pen=layers(raw)[-1]
         check(change(prior,None,[("加笔",pen)])==raw,"当前版本不是对上一步直接加笔")
         row=review(prior,raw,pen,quiet,auto=pen.get('层名')=='自动试修')
-        return (row if verbose else compact(row)),0 if row["通过"] else 2
+        result = row if verbose else compact(row)
+        if 'form_profile' in pen:
+            result.update(form_profile=pen['form_profile'], review_required=True)
+        return result,0 if row["通过"] else 2
     raw,parent=read(path)
     if op=="分层":return history(raw,parent,flags,quiet,verbose)
     auto=op=='试修'
@@ -188,6 +191,10 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None,
     while flags:
         flag=flags.pop(0)
         if flag in ('--保持体量','--保持轮廓','--对称') and flag[2:] not in opts: opts[flag[2:]]=True
+        elif flag == '--塑形' and 'form_profile' not in opts:
+            from morpheion_core.brush_form import PROFILE, MODES
+            check(not auto and not face and mode in MODES, '--form 仅用于 brush push/grab/inflate/shrink')
+            opts['form_profile'] = PROFILE
         elif flag=="--限移" and flags and "限移" not in opts:opts["限移"]=float(flags.pop(0))
         elif flag == "--轮次":
             check(not auto and mode == "平滑" and "smooth_passes" not in opts and flags
@@ -236,6 +243,8 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None,
     else:
         options,rejected=recheck.rank(m,p,f,k,choices,opts,base,auto)
         info=dict(候选=len(choices),初筛合格=len(options))
+        if 'form_profile' in opts:
+            info.update(form_profile=opts['form_profile'], review_required=True)
         if "smooth_passes" in opts:
             info.update(smooth_passes=opts["smooth_passes"])
     if face:
@@ -277,6 +286,11 @@ def command(op,args,verbose,quiet, *, face=False, peak=False, inspect_name=None,
             info["applied_strength"] = pen["幅度"]
         return dict(**info,雕刻码=key,笔=pen["约束笔"],半径mm=pen["半径"],**(dict(复核=row,排除=rejected) if verbose else compact(row))),0
     info.update(last_check)
+    if not auto and not face and mode in ('推拉','抓取','膨胀','收缩'):
+        if 'form_profile' not in opts:
+            info['form_hint'] = '若目的是主动增加起伏而非修复，请核对笔心及半径后显式用 --form；保留原件和保护项'
+        else:
+            info['form_hint'] = '先查保护点、轮廓和同边增角；改用更平缓的幅度或更宽的作用区，不叠笔绕过保护'
     return dict(**info,保留原件=True,resume_sculpt_id=parent,排除=rejected if verbose else sorted({a[-1] for a in rejected}) or ["无可用半径"]),2
 
 

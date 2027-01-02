@@ -75,9 +75,27 @@
 
 轮廓结果是拟合诊断，不是人工接受。`./cli test character` 用合成输入快检，`./cli verify character` 另验工程冷开、修订重放和独立投影的成功与拒收路径。实际交付仍按[独立投影验收](projection.md)执行。
 
+## 从雕刻稿继续生成角色
+
+`--base` 接受原生头坯的同版本 D 码或完整被动配方。例中 `8469` 仅对应**下列一倍采样、带耳圆脸**的右侧画面脸颊；其他头稿必须重新选点。取第一条返回的 `model_id` 替换 `D_HEAD`，第二条成功的 `sculpt_id` 替换 `D_EDIT`。失败时先查原因，不要使用失败回执。
+
+```sh
+./cli generate head --preset round --features on --strength 眉弓 0.7
+./cli brush D_HEAD push 8469 16 0.25 --form
+./cli review D_EDIT --region
+./cli generate character --base D_EDIT --style anime --output smile \
+  --params '{"eyes":{"iris_blue":1},"pose":{"Smile":0.6,"Mouth_Open":0.5}}'
+./cli generate character --reuse smile --params '{"pose":{"Blink_L":0.5}}' --output blink --draft
+```
+
+- `sculpt_base.mode=sculpted`：已有头面层或已有耳状态，直接沿用切眼口前的完整形体，不再叠加风格鼻、颊、颏或第二对耳。`brush_then_features`：原生裸坯上仅有 UV 约束笔，保留原笔序后补鼻耳，不额外改变颊和颏。只接收同源、同采样的原生单件头坯及其头面层和约束笔，不能导入外部人脸网格。
+- 角色要重新开眼口、加牙舌和表情，开孔内的原浮雕会被替换。`Head.json` 是切口前的底稿；`Blank.json` 是未雕刻函数面。`Measurements.json` 的 `sculpt_transfer` 记录切口与装配前后原顶点的保留数、移除数及保留点最大位移。眼窝内移或接身也可能改变保留点。`sculpt_base_eye_mouth_cut` 提醒核对眼口交界、眉唇层及动作。出现 `sculpt_form_review` 时，另查原笔 `review` 的 `review_reasons` 和 `material_form.witnesses`，尤其检查邻区新增的峰点；冷开成功不代表这些疑点已消失。
+- 雕刻稿冻结大形、采样与鼻耳。可调眼、口、表情或接身体；不与 `--front`、`--fit`、改倍率或 `head/nose/ears` 重设合用。原生函数面、网格或复用缓存不匹配时拒绝，不退回裸坯。需要改大形时回到原雕刻流程另存版本，再用新 `--base`。
+- D 码绑定安装和算法版本。升级或跨安装前，在原版本用 `./cli sculpt D_EDIT --recipe > edited-head.json` 导出完整配方（或保留已经导出的配方文件）；再用 `--base edited-head.json`。不要改写旧码、摘要或手工复制点号。
+
 ## 调参和复用
 
-`--style neutral` 为常规初值，`portrait` 用偏长眼形与更明显的唇色，`anime` 使用大眼短脸。脸型由 `--preset` 指定。也能用 `--base D_ID` 或本工具的裸坯 JSON。三者中 `--preset`、`--base` 和 `--reuse` 只能选一项。切换风格从原画或裸坯重新开始。输出目录必须尚未存在，父目录须已存在。
+`--style neutral` 为常规初值，`portrait` 用偏长眼形与更明显的唇色，`anime` 使用大眼短脸。脸型由 `--preset` 指定。也能用 `--base D_ID` 或本工具的头坯、雕刻配方 JSON。三者中 `--preset`、`--base` 和 `--reuse` 只能选一项。切换风格从原画或底稿重新开始。输出目录必须尚未存在，父目录须已存在。
 
 ```sh
 ./cli generate character --schema

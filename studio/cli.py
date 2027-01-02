@@ -386,7 +386,7 @@ def main(argv):
     if len(args) == 2 and args[0] == "帮助" and args[1] in ("试修", "笔刷", "复核", "分层", "组检"):
         entries = {
             "试修": "preview --rank job.json output-dir [--visual] [--validate] 对显式面部、衣片批量排序并保留原样，见 rank.md。preview --fit --example sample 或 preview --fit job.json output-dir [--resume] [--numeric | --visual] [--rebuild] [--project] [--isolated]。默认只复验数值，--visual 补三向对照。preview --fit --status output-dir 查看试修后台，preview --fit --stop output-dir 停止该后台。显式网格分区试修见 local_fit.md。原函数面用 试修 D码/配方 求值版本/J1 或 --唯一 [--半径 mm] [--保持轮廓] [--保持体量] [--保护球 X Y Z R] [--对称] [--限移 mm]。编号从相同保护球的诊断 --回装取得。候选全拒时返回 2，不生成新码。",
-            "笔刷": "笔刷 D码/配方 推拉/抓取/膨胀/收缩/平滑/重塑 点号 半径mm 幅度 [同试修保护项]。推拉给有符号 mm，抓取给 dX dY dZ，膨胀收缩给正 mm，平滑重塑给 0–1 强度。仅单件未加厚函数面。",
+            "笔刷": "brush D_ID push/grab/inflate/shrink/smooth/reshape 点号 半径mm 幅度 [--form] [同试修保护项]。推拉给有符号 mm，抓取给 dX dY dZ，膨胀收缩给正 mm，平滑重塑给 0–1 强度。前四种可显式用 --form 主动塑形：按材料增量和同边转角保护，原曲面诊断另报，须人工复核。仅单件未加厚函数面。",
             "复核": "复核 D码 --邻区 [--明细]。重新求值本次约束笔和上一步，检查原峰、新峰、邻区、同边、保护和缺测。",
             "分层": "分层 D码 [--撤层 N | --对照 D码 | --重放 | --迁移 新配方]。以 1 为首层，撤层后逐笔复验。迁移仅同源同参数 UV 约束层。撤回整个操作用 雕刻 D码 --撤。",
             "组检": "组检 独立配方 [--对照 配方] [--部件 名] [--邻件 名] [--护硬边] [--保护球 X Y Z R] [--视向 -Y] [--层距 最大射程mm] [--查 版本/J号]。按独立配方序列核对点号与接触。",

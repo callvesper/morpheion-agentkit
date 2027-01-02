@@ -122,7 +122,7 @@ def ring(nbr, prev, centers):
     return out
 
 
-def fit(p, ids, near, normal, reference):
+def fit(p, ids, near, normal, reference, *, increment=None):
     """Residualize both height and hinge regressors against the same smooth patch."""
     n = len(p)
     keep = near != n
@@ -133,6 +133,11 @@ def fit(p, ids, near, normal, reference):
     b = np.cross(normal, t)
     frame = np.stack((t, b, normal), 2)
     xyh = q @ frame
+    if increment is not None:
+        # In form mode the independent variables are still the OLD tangent
+        # coordinates. Only the added normal height is a regression target.
+        dq = increment[np.where(keep, near, ids[:, None])] - increment[ids, None]
+        xyh[:, :, 2] = np.einsum('ijk,ik->ij', dq, normal)
     reach = np.linalg.norm(xyh[:, :, :2], axis=2).max(1)
     scale = np.maximum(reach, 1e-12)
     x, y, z = (xyh / scale[:, None, None]).transpose(2, 0, 1)
@@ -158,6 +163,8 @@ def fit(p, ids, near, normal, reference):
     split = np.hypot(adjusted[:,2]-adjusted[:,4],adjusted[:,3])
     dominant = (trace+np.copysign(split,trace))*.5
     usable = (squared>1.e-17)&(factor*dominant>0)&(abs(factor)<=2.2*abs(dominant))&(abs(2*factor)*np.max(abs(z),axis=1)<=1.9)
+    if increment is not None:
+        usable[:] = False  # A displacement is not a sampled conic surface.
     height=height-np.where(usable,factor,0.)[:,None]*square
     norm = np.einsum("ijk,ijk->ik", hinge, hinge)
     product = np.einsum("ij,ijk->ik", height, hinge)

@@ -39,7 +39,7 @@ def description():
                "generate character --reuse actor --params edits.json --output actor-02",
                "generate character --base D_ID --params '{\"pose\":{\"Smile\":0.6}}' --output posed"],
         reference="正面头像配可选侧面。--roi 和 --side-roi 按 X Y 宽 高裁框。全身图用 --body-front / --body-side，单人近正交 A 或 T 姿、透明或纯色底。--body 按参数生成全身。",
-        native="--style neutral / portrait / anime 提供起始参数，显式参数优先。--preset 六种脸型，--base 使用本工具裸坯，--multiplier 1 或 2。--fit 使用 generate head 的八项毫米标尺。",
+        native="--style neutral / portrait / anime 提供起始参数。--base 接收原生裸坯或同源雕刻 D 码/配方；雕刻稿锁定头形、采样、鼻耳，不与头像重拟合或 --fit 合用。可调眼口及表情。--multiplier 1 或 2。",
         edit="--params 支持 head、eyes、mouth、nose、ears、body、pose。--reuse 给上次输出目录。--schema 查键。",
         observations="--observations 接收相对原始裁框的像素标注，替代头像自动识别。contour.target 默认 outline；仅对整带独立的前环用 front、排除独立耳廓环用 face。先看分环与位移下界。--reuse 时用 --drop-contour 单独撤回。独立验收标注不能作为拟合输入。",
         delivery="输出为可编辑素体初稿。另用 inspect --projection 做独立投影验收。默认给 Blender 工程、参数、测量和表情预览。--draft 只求解预览，--glb 另存 GLB，--strict 将待复核项标为退出码 2。详见 character.md。")
@@ -141,7 +141,14 @@ def options(opts):
         base = payload(Path(opts["reuse"])/"Character.json")
         check(base.get("format")==FORMAT,"--reuse 需要上次 generate character 输出目录")
         check(not base.keys()-(allowed|{"format","style","study_suit","reference_review","multiplier","preset",
-                                        "cache_key","blank_sha256","contour","body_provenance"}),"角色配方含未知字段")
+                                        "cache_key","blank_sha256","contour","body_provenance","sculpt_base"}),"角色配方含未知字段")
+        check(isinstance(base.get('cache_key', ''), str) and
+              base.get('cache_key', '').startswith('sculpt/') == ('sculpt_base' in base),
+              '雕刻底稿的来源记录与缓存不符')
+        if 'sculpt_base' in base:
+            from character_sculpt import validate_record
+            validate_record(base['sculpt_base'])
+            check({'nose','ears','blank_sha256'} <= base.keys(), '雕刻底稿复用信息缺失')
         check('body_provenance' not in base or ('body' in base and type(base['body_provenance']) is dict),
               '测站来源必须对应身体配方')
         check('drop_contour' not in opts or 'contour' in base, '上次配方没有可撤回的轮廓修订')
@@ -200,12 +207,18 @@ def _native(opts,patch,old,pics,out,report):
             params.update(face_height_scale=.96,face_width_scale=1.04,chin_width_offset=0.,
                           jaw_offset=0.,chin_arc=0.,cheek_offset=0.,asymmetry=0.)
         params = {wire.FIELDS.get(k,k):v for k,v in params.items()}
+    source = None
     if "base" in opts:
         params,parts,sampling = resume(opts["base"],code)
         check_blank(params)
-        check(all(not item["形体"].get("修形") and "立耳" not in item["形体"] for item in parts.values()),
-              "--base 请给加五官和耳前的原生头坯")
         density = int(opts.get("multiplier",sampling[0]))
+        from character_sculpt import sculpt_source
+        source = sculpt_source(parts, density, sampling)
+    if source is not None or 'sculpt_base' in old:
+        check(not {'front','fit'}.intersection(opts) and not set(patch).intersection({'head','nose','ears'}),
+              '雕刻底稿锁定头形、鼻耳和材料点，不与头像、--fit 或 head/nose/ears 重设合用；请先改原雕刻稿')
+        check(density == old.get('multiplier',density), '雕刻底稿不能更换采样倍率')
+        pics.pop('front', None)  # A standing-image crop must not refit a frozen head.
     if old:
         params["试验"] = 0
         params.update({wire.FIELDS.get(k,k):v for k,v in old["head"].items()})
@@ -225,6 +238,7 @@ def _native(opts,patch,old,pics,out,report):
                 from morpheion_core.function_mesh import unpack
                 unpack(form)
                 first = (raw,dict(参数=params,求值秒=0.),{})
+    check(first is not None or 'sculpt_base' not in old, '雕刻底稿的原生头坯缓存缺失或不符，请重新指定 --base')
     if first is None or "front" in pics or "fit" in opts:
         first = generate(code,params,density)
         calls += 1
@@ -284,12 +298,24 @@ def _native(opts,patch,old,pics,out,report):
     report["generator_calls"] = calls
     report["warnings"].extend("blank/"+k for k in inspection["failed"])
     (out/"Blank.json").write_text(wire.public_dumps(chosen[0],ensure_ascii=False),encoding="utf-8")
-    return chosen[0],measures,density,preset
+    if source is not None:
+        from character_sculpt import restore
+        source = restore(chosen[0], source)
+    return chosen[0],measures,density,preset,source
 
 
-def _head(raw,nose,ears,opts,old,out,report):
+def _head(raw,nose,ears,opts,old,out,report,source):
     from head_options import generation_details
-    key = sha256(json.dumps([sha(out/"Blank.json"),nose,ears,opts["style"]],sort_keys=True).encode()).hexdigest()
+    from character_sculpt import describe, frozen
+    inherited = old.get('sculpt_base')
+    if source is not None:
+        inherited = describe(source)
+    identity = [sha(out/"Blank.json"),nose,ears,opts["style"]]
+    if inherited:
+        identity.append({k:inherited[k] for k in ('source_sha256','mode','strokes')})
+    key = sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()
+    if inherited:
+        key = 'sculpt/' + key
     cache = out/"Head.json"
     old_cache = Path(opts.get("reuse","."))/"Head.json"
     hit = False
@@ -301,7 +327,10 @@ def _head(raw,nose,ears,opts,old,out,report):
             form = component(candidate)["形体"]["函数面"]
             check(form==component(raw)["形体"]["函数面"],"复用底稿与头坯不符")
             hit = True
-    if not hit:
+    check(hit or 'sculpt_base' not in old, '雕刻底稿缓存缺失或不符，拒绝退回未雕刻的头坯，请重新指定 --base')
+    if not hit and source is not None and frozen(source):
+        candidate = source  # Already sculpted: do not superimpose a second nose or ear patch.
+    elif not hit:
         gain = nose.get("nose_gain",.48)
         check(type(gain) in (int,float) and 0<=gain<=1.6,"nose_gain 需要 0–1.6")
         values = {k:v for k,v in ears.items() if k!="enabled"}
@@ -313,14 +342,27 @@ def _head(raw,nose,ears,opts,old,out,report):
         flags = []
         for label in ("鼻梁","鼻翼","鼻尖"):
             flags.extend(["--强度",label,str(gain)])
-        if opts["style"]=="portrait":
+        if source is not None:
+            # A UV-brushed blank still needs the nose and ears, not another
+            # stylistic cheek/chin pass over the user's existing strokes.
+            flags.extend(['--强度','颧颊','0','--强度','下巴','0'])
+        elif opts["style"]=="portrait":
             for label,strength in (("颧颊",.44),("下巴",.34)):
                 flags.extend(["--强度",label,str(strength)])
         decorate = generation_details(flags,controls)
         check(not controls and not flags,"未识别的鼻部或耳型参数 "+str(list(controls)))
-        candidate = decorate(raw)
+        candidate = decorate(source if source is not None else raw)
     mesh,notes = build(component(candidate)["形体"])
     check(not notes["提示"],"母体检查存在未解决问题 "+str(notes["提示"])[:280])
+    if inherited:
+        from character_contour import _digest
+        record = dict(inherited, mesh_sha256=_digest(mesh))
+        check(not old or old['sculpt_base'] == record, '雕刻底稿的求值几何或点序已经变化，拒绝输出')
+        report['sculpt_base'] = record
+        report['warnings'].append('sculpt_base_eye_mouth_cut')
+        strokes = component(candidate)['形体'].get('修形', [])
+        if any('form_profile' in s for s in (strokes if isinstance(strokes, list) else [strokes])):
+            report['warnings'].append('sculpt_form_review')
     cache.write_text(wire.public_dumps(candidate,ensure_ascii=False),encoding="utf8")
     report["reused_head"] = hit
     return mesh,key+"/"+sha(cache)
@@ -368,7 +410,7 @@ def _work(opts,out):
     pics = _images(opts)
     report = dict(deliverable="editable_blockout",independent_acceptance=False,warnings=[],timing_ms={})
     body,front,side = _body(opts,patch,old,pics,report)
-    raw,metrics,density,preset = _native(opts,patch,old,pics,out,report)
+    raw,metrics,density,preset,source = _native(opts,patch,old,pics,out,report)
     form = component(raw)["形体"]["函数面"]
     params = form["参数"]
     ez,mz,nz = anchors(metrics,params)
@@ -421,12 +463,18 @@ def _work(opts,out):
     mouth = values("mouth",mouth if ref else old.get("mouth",{}))
     nose = values("nose",nose if ref else old.get("nose",{}))
     ears = values("ears",old.get("ears",{}))
+    if source is not None or 'sculpt_base' in old:
+        from character_sculpt import frozen
+        if source is not None and frozen(source):
+            nose, ears = {}, {'enabled': '立耳' in component(source)['形体']}
+        elif old:
+            nose, ears = old['nose'], old['ears']
     if ears.get("enabled") is False:
         check(set(patch.get("ears",{}))<={"enabled"},"开启耳朵后再给耳型参数")
         ears = {"enabled":False}
     pose = patch.get("pose",old.get("pose",{}))
     check(all(0<=x<=1 for x in pose.values()),"形态键权重需要 0–1")
-    mesh,key = _head(raw,nose,ears,opts,old,out,report)
+    mesh,key = _head(raw,nose,ears,opts,old,out,report,source)
     # Estimate on the unedited base so dropping a stroke cannot retain its
     # influence on orbital depth. A side iris alone is not a frontal eye chart.
     if ref and 'eye_center' in ref['features_px'] and "recess" not in patch.get("eyes",{}):
@@ -445,6 +493,8 @@ def _work(opts,out):
                   head={k:v for k,v in wire.external(params).items() if k in HEAD_OPTIONS.values()})
     if revision is not None:
         recipe['contour'] = revision
+    if 'sculpt_base' in report:
+        recipe['sculpt_base'] = report['sculpt_base']
     # Retain visibility limitations during local edits. Geometry is always
     # remeasured; a cached fit must never imply that an occlusion disappeared.
     notes = dict(old.get("reference_review",{}))
@@ -481,6 +531,9 @@ def _work(opts,out):
     parts,measured = assemble(mesh,form["格数"],metrics,eye_options,mouth_options,body,front,side,style,suit)
     check(set(parts[0]["shapes"])==set(KEYS),"缺少角色表情键")
     report.update(measured)
+    if 'sculpt_base' in report:
+        from character_sculpt import transfer_report
+        report['sculpt_transfer'] = transfer_report(mesh, parts[0], report)
     if revision is not None:
         from character_contour import verify_assembly
         if not verify_assembly(parts, report, revision, mesh, eye_options):
@@ -501,6 +554,8 @@ def _work(opts,out):
                   draft=bool(opts.get("draft")),verified=False)
     if revision is not None:
         result['contour'] = {k:report['contour'][k] for k in ('status','target','assembled_peak_mm','replayed','budget')}
+    if 'sculpt_base' in report:
+        result['sculpt_base'] = report['sculpt_base']
     if body is not None:
         result.update(body_metrics=measured["body"],reused_body=report["reused_body"])
     if not opts.get("draft"):

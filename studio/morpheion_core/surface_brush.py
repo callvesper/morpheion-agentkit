@@ -141,10 +141,14 @@ def smooth_delta(p, edges, normals, weights, value, passes, protect, budget):
 
 def apply(mesh,pen):
     keys={"约束笔","定位","半径","幅度","锚点mm","拓扑","保护球","限移","保持轮廓","保持体量","对称","层名"}
-    keys.update(("smooth_passes", "face_guard", "face_region"))
+    keys.update(("smooth_passes", "face_guard", "face_region", "form_profile"))
     check(set(pen)<=keys and {"约束笔","定位","半径","幅度","锚点mm"}<=set(pen),"约束笔字段错误")
     mode=pen["约束笔"]
     check(mode in MODES,"未知约束笔")
+    if 'form_profile' in pen:
+        from . import brush_form
+        check(pen['form_profile'] == brush_form.PROFILE and mode in brush_form.MODES,
+              '--form 仅用于推拉、抓取、膨胀或收缩')
     passes = pen.get("smooth_passes", 1)
     check(("smooth_passes" not in pen or mode == "平滑") and type(passes) is int and 1 <= passes <= 24,
           "--passes 仅用于平滑，需为 1–24 的整数")
@@ -179,7 +183,8 @@ def apply(mesh,pen):
         centers.append(opposite)
     q=p.copy()
     dist=np.full(len(p),np.inf)
-    patch=radial(p,edges,vn)
+    walk = brush_form.walk_edges(mesh, edges) if 'form_profile' in pen else edges
+    patch=radial(p,walk,vn)
     for j,center in enumerate(centers):
         check(not protect[center],"落点受保护或采样不足")
         d=patch(center,1.35*radius if mode=="重塑" else radius)
@@ -220,6 +225,8 @@ def apply(mesh,pen):
     check(abs(thickness)<=(1e-7 if pen.get("保持体量") else .3),"超出体量保护")
     same=hinges(p,q,f,dist,.73*radius,radius)
     check(same and same.get("邻区",{}).get("最大增角度",0)<=2.,"邻区新增折角")
+    if 'form_profile' in pen:
+        out['material_form'] = brush_form.measure_increment(p, q, f, jump > 1.e-7, radius, budget)
     out.update(距离="连通局部",约束笔=mode,层名=pen.get("层名",mode),保护点=[],保护落点=[],
         保护点数=int(locked.sum()),保护位移mm=0.,轮廓支持差mm=round(outline,8),体量变化mm3=round(dv,8),
         等效厚度mm=round(thickness,9),同边复核=same,锚点差mm=round(snap_gap,8),
