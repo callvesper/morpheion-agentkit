@@ -9,6 +9,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from character_eye import build, _globe, _socket, validate_aperture
+from character_lids import LID_KEYS
 from cpp_cli import SAMPLES, head_presets
 from cpp_runner import generate, load_source
 from head_options import generation_details
@@ -23,6 +24,39 @@ def head(basis):
     source = generation_details(flags, {})(raw)
     mesh = loft(component(source)["形体"])[0]
     return dict(name="Skin", v=mesh["v"], f=mesh["faces"])
+
+
+STYLE_EYES = {
+    "anime": dict(eye_width=40., eye_height=26., eye_tip=2., iris_radius=13.,
+                  roundness=1., lash=.97),
+    "portrait": dict(eye_width=34., eye_height=14., eye_tip=2., iris_radius=7.6,
+                     roundness=.08, lash=.67),
+}
+
+
+def _lid_socket(options, side, closed, offsets):
+    a, b = options["eye_width"] * .5, options["eye_height"] * .5
+    slope = side * options["eye_tip"] / (2 * a)
+    orb = (a + 2.25, max(b + 2.9, options["iris_radius"] * 1.16 +
+                         abs(slope) * options["iris_radius"]))
+
+    def plane(x, z):
+        return np.zeros_like(x)
+
+    return _socket((0., 0.), (a, b), orb, slope, side, plane, plane,
+                   options["roundness"], options["lash"],
+                   np.asarray(offsets, float), closed)
+
+
+def _socket_min_turn(points):
+    ids = np.arange(7*64)
+    other = np.roll(ids.reshape(7, 64), -1, axis=1).ravel()
+    quads = np.column_stack((ids, other, other+64, ids+64))
+    q = points[quads][:, :, [0, 2]]
+    edges = np.roll(q, -1, axis=1) - q
+    nxt = np.roll(edges, -1, axis=1)
+    return float((edges[:, :, 0] * nxt[:, :, 1] -
+                  edges[:, :, 1] * nxt[:, :, 0]).min())
 
 
 class Controls(unittest.TestCase):
@@ -87,6 +121,84 @@ class Controls(unittest.TestCase):
                     dict(pupil_width_ratio=.14), dict(pupil_height_ratio=.66), dict(pupil_glint_deg=181)):
             with self.subTest(options=bad), self.assertRaises(ValueError):
                 build({}, bad)
+
+
+class LidLimits(unittest.TestCase):
+    def test_zero_offsets_are_continuous_for_both_styles_and_eyes(self):
+        zero = np.zeros(len(LID_KEYS))
+        for style, options in STYLE_EYES.items():
+            for side in (-1, 1):
+                base_open = _lid_socket(options, side, False, zero)
+                base_closed = _lid_socket(options, side, True, zero)
+                for index, key in enumerate(LID_KEYS):
+                    for delta in (-1e-6, 1e-6):
+                        offsets = np.zeros(len(LID_KEYS))
+                        offsets[index] = delta
+                        current_open = _lid_socket(options, side, False, offsets)
+                        current_closed = _lid_socket(options, side, True, offsets)
+                        for weight in (0., .5, 1.):
+                            before = (1 - weight) * base_open + weight * base_closed
+                            after = (1 - weight) * current_open + weight * current_closed
+                            with self.subTest(style=style, side=side, key=key,
+                                              delta=delta, weight=weight):
+                                self.assertTrue(np.isfinite(after).all())
+                                self.assertLess(np.max(np.abs(after - before)), 2e-6)
+
+    def test_upper_adjustment_preserves_lower_rim_and_closure_height(self):
+        for options in STYLE_EYES.values():
+            for side in (-1, 1):
+                for lift in (-1.5, -.2, 1.5):
+                    change = [lift, 0., 0., 0., 0.]
+                    seam = slice(7*64, 8*64)
+                    opened = _lid_socket(options, side, False, change)[seam]
+                    baseline = _lid_socket(options, side, False, np.zeros(5))[seam]
+                    np.testing.assert_array_equal(opened[32:], baseline[32:])
+                    np.testing.assert_array_equal(opened[0], baseline[0])
+                    closed = _lid_socket(options, side, True, change)[seam]
+                    self.assertAlmostEqual(closed[[16, 48], 2].mean(),
+                                           -.49*options['eye_height']/2+.255*lift)
+
+    def test_shaped_lids_keep_open_half_and_closed_geometry(self):
+        configs = {
+            "zero": {},
+            "upper_minus_0.2": {"upper_lid_z": -.2},
+            "lower_plus_0.2": {"lower_lid_z": .2},
+            "mild": {"upper_lid_z": -.6, "lower_lid_z": .1, "lid_corner_z": -.4},
+            "docs": {"upper_lid_z": -1.5, "lower_lid_z": .2, "lid_corner_z": -1.,
+                     "lower_lid_sweep": -.4, "lid_taper": .3},
+        }
+        for key in LID_KEYS:
+            for value in (-1.5, 1.5):
+                configs[f"{key}_{value:+.1f}"] = {key: value}
+        for style, options in STYLE_EYES.items():
+            for name, lid in configs.items():
+                with self.subTest(style=style, case=name):
+                    validate_aperture({**options, **lid})
+                    offsets = np.array([lid.get(key, 0.) for key in LID_KEYS])
+                    for side in (-1, 1):
+                        opened = _lid_socket(options, side, False, offsets)
+                        closed = _lid_socket(options, side, True, offsets)
+                        for weight in (0., .5, .975, 1.):
+                            points = (1 - weight) * opened + weight * closed
+                            self.assertTrue(np.isfinite(points).all(), (side, weight))
+                            self.assertGreater(_socket_min_turn(points), 0., (side, weight))
+
+    def test_real_folds_are_still_rejected_on_both_eyes(self):
+        cases = (("lid_taper", 7., "相交"),
+                 ("lid_corner_z", 7., "翻折"),
+                 ("lower_lid_sweep", 7., "翻折"))
+        for style, options in STYLE_EYES.items():
+            for key, value, pattern in cases:
+                with self.subTest(style=style, key=key):
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        validate_aperture({**options, key: value})
+                    offsets = np.zeros(len(LID_KEYS))
+                    offsets[LID_KEYS.index(key)] = value
+                    for side in (-1, 1):
+                        for closed in (False, True):
+                            with self.subTest(side=side, closed=closed):
+                                with self.assertRaisesRegex(ValueError, pattern):
+                                    _lid_socket(options, side, closed, offsets)
 
 
 @unittest.skipUnless(sys.platform == "linux", "Native C++ head generator")

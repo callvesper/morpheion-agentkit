@@ -137,11 +137,20 @@ def _socket(center, extent, orb, slope, side, field, sample, roundness, lash, ad
     lift, floor, corner, sweep, _ = adjust
     arch = .49*b
     skew = 0.
+    rise = 0.
+
+    def smooth(u):
+        t = np.clip(u, 0., 1.)
+        return t*t*(3.-2.*t)
+
     if np.any(adjust):
+        # The rounded open rim has a static corner rise which the legacy
+        # closed seam does not. Ease only that part into the blink; changing
+        # one lid must not reshape the opposite open rim or shift its centre.
+        rise = smooth(np.max(abs(adjust)))*lid[0]
         lid += modes(lateral, upper) @ adjust
         # At full closure, meet about a quarter of the way up from the
         # lower rim. The angles at each end still share one corner.
-        corner = lid[0]
         arch += corner-(.255*lift+.745*floor)
         # Share the odd displacement equally to keep the blink line
         # between the two rims near a swept-up inner corner.
@@ -150,7 +159,9 @@ def _socket(center, extent, orb, slope, side, field, sample, roundness, lash, ad
     if closed:
         # A hairline clearance avoids welding opposite vertices. The dark
         # return keeps the sclera occluded at the contact line.
-        lid = corner+(skew*lateral-arch)*s**2 + .012*s
+        # 1 - (1 - t²)² vanishes at the centre and is flat at the corners.
+        # A quadratic rise alone steepens the seam through the last strips.
+        lid = corner+(skew*lateral-arch)*s**2 + .012*s + rise*(1.-s**4)
     rows = []
 
     def ring(u, v, relief=0., blend=0., arc=0., shift=0.):
@@ -160,6 +171,7 @@ def _socket(center, extent, orb, slope, side, field, sample, roundness, lash, ad
         if closed and arc:
             u = dx/a
             v = v + arch*arc*(u**2-t*t) + skew*arc*side*(u*(1-u*u)-t*(1-t*t))
+            v += rise*arc*((1.-t*t)**2-(1.-u*u)**2)
         dz = v + slope*dx
         y = field(dx, dz) + relief
         if blend:
@@ -179,10 +191,6 @@ def _socket(center, extent, orb, slope, side, field, sample, roundness, lash, ad
     # Restrict this correction to the ends of the stroke, preserving
     # the central half and the transition onto the cheek. Ease in with
     # edit size so untouched legacy sockets are unchanged.
-    def smooth(u):
-        t = np.clip(u, 0., 1.)
-        return t*t*(3.-2.*t)
-
     breadth = np.hypot(width*t, ink*s)
     fade = (1.-smooth(breadth))*smooth(2.*abs(t)-1.)*min(1., np.max(abs(adjust)))
 
@@ -192,8 +200,8 @@ def _socket(center, extent, orb, slope, side, field, sample, roundness, lash, ad
     # Slide the outer samples along the same cut ellipse. Connecting a
     # lowered corner to the old angular samples would shear the last
     # strips through one another when blinking. The remap is monotone
-    # because |corner| < b+5.4. Use the same X for both blink endpoints.
-    rotation = adjust[2]*t/(b+5.4)
+    # because |corner + rise| < b+5.4. The two endpoints use the same X.
+    rotation = (corner+rise)*t/(b+5.4)
     shifted = s*np.cos(rotation)+t*np.sin(rotation)
     spread = (a+4.)*(t*np.cos(rotation)-s*np.sin(rotation)-t)
     for f, relief, blend in ((1., 0., 1.), (.73, .1, .76), (.45, .16, .33),

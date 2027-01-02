@@ -195,6 +195,25 @@ class CharacterWorkflow(unittest.TestCase):
         self.assertIn('--output', error['error_message'])
         self.assertEqual({p.name: digest(p) for p in first.iterdir()}, before)
 
+    def test_anime_lids_from_draft_to_cold_blinks(self):
+        base, posed = self.work/'study', self.work/'eye-study'
+        self.generate('--style', 'anime', '--draft', '--output', base)
+        eyes = dict(upper_lid_z=-1.5, lower_lid_z=.2, lid_corner_z=-1., lower_lid_sweep=-.4,
+                    lid_taper=.3, pupil_width_ratio=.28, pupil_height_ratio=.38, pupil_glint_deg=90.)
+        result = self.generate('--reuse', base, '--params', json.dumps(dict(eyes=eyes)), '--output', posed)
+        self.assertTrue(result['verified'] and result['reused_head'])
+        cold = read(posed/'Blender.json')
+        self.assertEqual(cold['issues'], [])
+        self.assertEqual(cold['cold_processes'], 2)
+        states = cold['states']
+        self.assertEqual(len(states), 11)
+        for side in ('L', 'R'):
+            gap = 'eye_'+side
+            self.assertAlmostEqual(states['Basis']['gaps_mm'][gap], 24.3, delta=.001)
+            self.assertAlmostEqual(states['Blink_'+side]['gaps_mm'][gap], .024, delta=.001)
+        for state in states.values():
+            self.assertFalse(state['contacts'] or state['intersections'] or state['degenerate'])
+
     def test_explicit_cold_generation_repeat_and_revoke(self):
         from character_image_test import portrait
         pixels, mask, _ = portrait()

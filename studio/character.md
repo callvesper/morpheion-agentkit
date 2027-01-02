@@ -111,6 +111,8 @@
 
 `--style portrait --front` 能识别一对红色或蓝色虹膜时，会在正面图上逐列找上眼线的下缘、下睑与眼白的交界，再对双眼拟合一套镜像参数。估计眼角和睑缘时保持眶位、眼球和眉位不变。瞳宽取两眼中央多行的暗芯宽度，瞳高保留默认值。只有双眼都测到方向一致的近瞳高光时才采用单高光。保留前一版目录可以复测旧造型。对同一张图重新生成时，眼形和瞳孔可能变化。
 
+以下组合可在无图 `anime` 或 `portrait` 初稿上复测。零偏移保持原有形状；非零时闭眼角点从旧基线连续过渡，闭眼中央不随眼角圆度抬高。只调上睑不会连带改变开眼的下睑线。要检查三维穿插，请去掉 `--draft` 正式冷开，不能把参数通过当成验收通过。
+
 ```sh
 ./cli generate character --reuse first --output eye-study --draft \
   --params '{"eyes":{"upper_lid_z":-1.5,"lower_lid_z":0.2,"lid_corner_z":-1,"lower_lid_sweep":-0.4,"lid_taper":0.3,"pupil_width_ratio":0.28,"pupil_height_ratio":0.38,"pupil_glint_deg":90}}'
