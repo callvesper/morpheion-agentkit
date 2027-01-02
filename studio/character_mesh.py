@@ -33,6 +33,9 @@ def _compact(part, loops=()):
     flat = np.fromiter((i for a in f for i in a),np.int64)
     check(flat.min()>=0 and flat.max()<len(v),"角色面索引越界")
     ids,back = np.unique(flat,return_inverse=True)
+    if loops:
+        # Internal material map for verifying a protected native contour.
+        part['_source_ids'] = ids
     for entry in loops:
         row = np.asarray(entry["seam_ids"],dtype=int)
         mapped = np.searchsorted(ids,row)

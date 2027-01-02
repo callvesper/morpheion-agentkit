@@ -214,6 +214,76 @@ class CharacterWorkflow(unittest.TestCase):
         for state in states.values():
             self.assertFalse(state['contacts'] or state['intersections'] or state['degenerate'])
 
+    def test_partial_contours_keep_ears_and_replay_the_selected_sheet(self):
+        from character_image_test import portrait
+        from character_contour import revise
+        png(self.work/'front.png', portrait()[0])
+        (self.work/'STATIC_ACCEPTANCE_STATUS.json').write_text(json.dumps(dict(
+            pixel_provenance='FITTED', source='Analytic face fixture',
+            files={'front.png': digest(self.work/'front.png')})), encoding='utf-8')
+        front = dict(size_px=[400,500], center_x=200, crown_y=30, chin_y=470,
+                     eyes=[[104,250,164,280],[236,250,296,280]], mouth=[176,365,224])
+
+        def generate(name, style, contour, *args, code=0):
+            marks = dict(format='morpheion/observations/1', front=front, contour=contour)
+            return self.generate('--front', 'front.png', '--observations', json.dumps(marks),
+                                 '--style', style, '--output', self.work/name, *args, code=code)['contour']
+
+        # These targets refer to the full envelope, not the isolated cheek.
+        old = dict(bounds_y_px=[330,417], rows_px=[[363,76,326.5],[374,83.25,319.25],
+                   [385,91.75,311]], tolerance_mm=.13)
+        failed = generate('refuse', 'neutral', old, '--draft', code=2)
+        self.assertEqual(failed['status'], 'blocked')
+        self.assertFalse((self.work/'refuse').exists())
+        self.assertEqual(failed['trials'], {})
+        self.assertTrue(failed['budget']['exceeded'])
+        self.assertEqual(failed['budget']['scope'], 'outline')
+        self.assertEqual({r['role'] for row in failed['sections']['multiple'] for r in row['rings']},
+                         {'surface', 'ear_L', 'ear_R'})
+        # Different measurements: move the lower cheek only, leaving stationary
+        # knots below both welded roots; separately select a chin below its merger.
+        for style, target, bounds, rows in (
+                ('neutral', 'face', [358,427], [[363,74.745,327.113],[374,81.899,319.926],
+                                               [386,91.019,311.067],[400,102.975,299.095]]),
+                ('anime', 'front', [454,468], [[458,169.708,230.292],[462,176.948,223.052],
+                                               [466,184.093,215.907]])):
+            with self.subTest(target=target):
+                folder = self.work/target
+                result = generate(target, style, dict(target=target, bounds_y_px=bounds,
+                                  rows_px=rows, limit_mm=2., tolerance_mm=.13))
+                self.assertEqual((result['target'], result['status']), (target, 'fitted'))
+                self.assertLess(result['assembled_peak_mm'], .13)
+                self.assertTrue(read(folder/'Blender.json')['verified'])
+                self.assertIn('contour_partial_target', read(folder/'Result.json')['warnings'])
+                evidence = read(folder/'Measurements.json')['contour']
+                self.assertGreater(evidence['ear_guard_vertices'], 0)
+                self.assertEqual(evidence['trials'][evidence['mode']]['guard_motion_mm'], 0.)
+                full = evidence['assembled'][-1]['outline_mm']
+                self.assertGreater(full[1]-evidence['targets_mm'][-1][2], 5.)
+                # Verify ear, root and incident polygons by native ID, independently
+                # of the masks emitted by the contour fitter.
+                mesh = build(component(json_io.loads((folder/'Head.json').read_bytes()))['形体'])[0]
+                recipe = read(folder/'Character.json')
+                fitted, _, _ = revise(mesh, None, recipe['contour'])
+                for ear in mesh['函数网格']['耳廓']:
+                    root = set(ear['根环'])
+                    guard = list(range(ear['首点'], ear['末点']+1))
+                    guard.extend(i for face in mesh['faces'] if root.intersection(face) for i in face)
+                    np.testing.assert_array_equal(fitted['v'][guard], mesh['v'][guard])
+                if target == 'face':
+                    # Selecting the face never grants permission to drag the seam.
+                    request = recipe['contour']['request']
+                    request['targets'][-1][1] += .5
+                    kept, record, refusal = revise(mesh, request, None)
+                    self.assertIsNone(record)
+                    self.assertIs(kept, mesh)
+                    self.assertEqual(refusal['status'], 'blocked')
+                    self.assertGreater(refusal['trials']['joint']['guard_motion_mm'], 0.)
+                replay = self.work/(target+'-again')
+                repeated = self.generate('--reuse', folder, '--output', replay, '--draft')
+                self.assertTrue(repeated['contour']['replayed'])
+                self.assertEqual(digest(replay/'Character.json'), digest(folder/'Character.json'))
+
     def test_explicit_cold_generation_repeat_and_revoke(self):
         from character_image_test import portrait
         pixels, mask, _ = portrait()

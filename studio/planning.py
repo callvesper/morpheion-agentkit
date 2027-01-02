@@ -246,7 +246,7 @@ def _single(text):
         result.update(建议="loft samples/section-fit.json --validate", 编辑入口="./cli help loft",
                       复查入口="verify surface", 保护="按固定轴核对选区、两端、邻环和截面宽厚。",
                       流程=["先校准机位和尺度。区分裁切量规、装配后的投影和遮挡；缺测不试修。",
-                            "只有独立单闭环带才用 contour_fit.fit_contour，比较原样、仅改宽度和联调中心。",
+                            "用 contour_fit.fit_contour 查分环和位移下界。仅对整带独立且明确标注的闭环比较原样、改宽和联调中心；不删耳或放宽限移。",
                             "用同一基底重放选中的截面笔，核对左右界、深度、保护区、冷开与撤回。"],
                       参考="surface.md#从正面可见边界生成截面笔")
         return result

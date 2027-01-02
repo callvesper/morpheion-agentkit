@@ -41,7 +41,7 @@ def description():
         reference="正面头像配可选侧面。--roi 和 --side-roi 按 X Y 宽 高裁框。全身图用 --body-front / --body-side，单人近正交 A 或 T 姿、透明或纯色底。--body 按参数生成全身。",
         native="--style neutral / portrait / anime 提供起始参数，显式参数优先。--preset 六种脸型，--base 使用本工具裸坯，--multiplier 1 或 2。--fit 使用 generate head 的八项毫米标尺。",
         edit="--params 支持 head、eyes、mouth、nose、ears、body、pose。--reuse 给上次输出目录。--schema 查键。",
-        observations="--observations 接收相对原始裁框的像素标注，替代头像自动识别；另可指定正面轮廓带。--reuse 时用 --drop-contour 单独撤回该带。独立验收标注不能作为拟合输入。",
+        observations="--observations 接收相对原始裁框的像素标注，替代头像自动识别。contour.target 默认 outline；仅对整带独立的前环用 front、排除独立耳廓环用 face。先看分环与位移下界。--reuse 时用 --drop-contour 单独撤回。独立验收标注不能作为拟合输入。",
         delivery="输出为可编辑素体初稿。另用 inspect --projection 做独立投影验收。默认给 Blender 工程、参数、测量和表情预览。--draft 只求解预览，--glb 另存 GLB，--strict 将待复核项标为退出码 2。详见 character.md。")
 
 
@@ -53,6 +53,8 @@ def schema():
     return dict(**GROUPS,styles=["neutral","portrait","anime"],head=list(HEAD_OPTIONS.values()),targets=list(AXES),
                 ears=["enabled","ear_preset",*EAR_KEYS,*EAR_DATA],
                 body=sorted(OPTIONS),body_reuse=sorted(EDITABLE),
+                contour=dict(required=['bounds_y_px','rows_px'], optional=['limit_mm','tolerance_mm','pins','target'],
+                             target=['outline','front','face'], default_target='outline'),
                 observations=dict(format='morpheion/observations/1',
                     front=dict(size_px=[400,500],center_x=200,crown_y=30,chin_y=470,
                                eyes=[[100,245,168,277],[232,245,300,277]],mouth=[170,390,230],nose_y=338)),
@@ -481,8 +483,10 @@ def _work(opts,out):
     report.update(measured)
     if revision is not None:
         from character_contour import verify_assembly
-        if not verify_assembly(parts, report, revision):
+        if not verify_assembly(parts, report, revision, mesh, eye_options):
             return dict(contour=report['contour'], verified=False, review_required=True, independent_acceptance=False)
+        if report['contour']['target'] != 'outline':
+            report['warnings'].append('contour_partial_target')
     if body is not None:
         report["warnings"].extend(measured["body"]["warnings"])
     if ref:
@@ -496,7 +500,7 @@ def _work(opts,out):
                   expression_keys=list(parts[0]["shapes"]),full_body=body is not None,
                   draft=bool(opts.get("draft")),verified=False)
     if revision is not None:
-        result['contour'] = {k:report['contour'][k] for k in ('status','assembled_peak_mm','replayed')}
+        result['contour'] = {k:report['contour'][k] for k in ('status','target','assembled_peak_mm','replayed','budget')}
     if body is not None:
         result.update(body_metrics=measured["body"],reused_body=report["reused_body"])
     if not opts.get("draft"):

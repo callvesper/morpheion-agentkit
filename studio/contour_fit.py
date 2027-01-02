@@ -6,8 +6,9 @@ The result is an ordinary section-deformation stroke, not a second mesh solver.
 import numpy as np
 
 from head_sections import projected_bounds
-from contour_envelope import envelope_error
-from morpheion_core.core import check, components
+from contour_bands import check_ear_clearance, ear_regions, in_band, isolate, survey
+from contour_envelope import envelope_error, outline_trace
+from morpheion_core.core import check
 from morpheion_core.forms import deform_sections
 from morpheion_core.routes import number, vec
 
@@ -44,11 +45,27 @@ def _peak(result):
     return max(max(abs(row['width_error_mm']), *map(abs, row['edge_error_mm'])) for row in result)
 
 
-def fit_contour(mesh, *, seed, bounds, targets, limit=3., pins=None, tolerance=.01):
+def _budget(before, limit, tolerance, scope):
+    # Z and the material triangles are fixed. Each intersection is a convex
+    # combination of two vertices, so either extremum moves at most M, even
+    # when the winning edge changes. Full width can change by at most 2M.
+    def constraints(row):
+        dl, dr = row['edge_error_mm']
+        for metric, bound in (('left', abs(dl)-tolerance), ('right', abs(dr)-tolerance),
+                              ('width', (abs(dr-dl)-tolerance)/2)):
+            yield max(0., bound), row['z_mm'], metric
+
+    minimum, z, metric = max((item for r in before for item in constraints(r)), key=lambda item: item[0])
+    return dict(scope=scope, lower_bound_mm=minimum, limit_mm=limit, exceeded=minimum > limit + 1e-9,
+                z_mm=z if minimum else None, metric=metric if minimum else None)
+
+
+def fit_contour(mesh, *, seed, bounds, targets, limit=3., pins=None, tolerance=.01, target='outline'):
     """Compare unchanged, width-only and width+centre strokes from the SAME base.
 
     World mm, Z up, X right. Each target is [z, left, right]; mark an obscured
-    edge with None. Non-fitted outcomes return a copy of the original vertices.
+    edge with None. Opt in to a depth-separated front sheet or a face without
+    independent ear loops. Non-fitted outcomes return a copy of the original.
     """
     start, end, rows = _observations(bounds, targets)
     limit = number(limit, 1e-7, 1e5, '限移')
@@ -60,7 +77,8 @@ def fit_contour(mesh, *, seed, bounds, targets, limit=3., pins=None, tolerance=.
     check(type(seed) is int and 0 <= seed < len(p) and start < p[seed, 2] < end, '选点须在截面带内')
     pins = [] if pins is None else pins
     check(type(pins) is list and all(type(i) is int and 0 <= i < len(p) for i in pins), '保护点号无效')
-    report = dict(independent_acceptance=False, tolerance_mm=tolerance, trials={},
+    check(target in ('outline', 'front', 'face'), '轮廓目标须为 outline、front 或 face')
+    report = dict(independent_acceptance=False, tolerance_mm=tolerance, trials={}, target=target,
                   bounds_mm=[start, end], targets_mm=[list(row) for row in rows], protected_ids=pins.copy())
 
     def retain(status, reason):
@@ -70,18 +88,46 @@ def fit_contour(mesh, *, seed, bounds, targets, limit=3., pins=None, tolerance=.
     if missing:
         report['missing_z_mm'] = missing
         return retain('missing', '轮廓边界缺测或被遮挡')
-    # Never use a second component's silhouette to shrink the selected one.
-    heights = p[f, 2]
-    band = f[(heights.min(1) < end) & (heights.max(1) > start)]
-    labels = components(len(p), band.ravel(), band[:, [1, 2, 0]].ravel())
-    if not len(band) or (labels[band[:, 0]] != labels[seed]).any():
-        return retain('missing', '截面带不是单一目标，请先隔离遮挡与邻件')
-    if (np.ptp(p[band, 2], axis=1) == 0).any():
-        return retain('blocked', '截面带包含水平三角面，请先隔离目标表面')
-    before = _measure(p, f, rows)
+    ear, locked = ear_regions(mesh)
+    report['ear_guard_vertices'] = int(locked.sum())
+    band = in_band(p, f, start, end)
+    keep, ambiguity = isolate(p, band, ear, target)
+    levels = [start, *(r[0] for r in rows), end]
+    report['sections'], issue = survey(p, band, ear, keep, levels)
+    if ambiguity and target != 'outline':
+        # Do not price an unidentified target as the full outer envelope.
+        return retain('blocked', '；'.join(filter(None, (issue, ambiguity))))
+    if not len(band):
+        return retain('missing', ambiguity)
+    if keep is not None:
+        excluded = band[~keep]
+        band = band[keep]
+        if not np.any(band == seed):
+            return retain('missing', '选点不属于指定的截面环')
+    before = _measure(p, band, rows)
     if before is None:
         return retain('missing', '测站没有投影区间')
     report.update(before=before, peak_before_mm=_peak(before))
+    budget = report['budget'] = _budget(before, limit, tolerance, target)
+    if report['sections']['multiple']:
+        budget['note'] = '下界仅针对当前包络，更换目标环后须重新测量'
+    reasons = [msg for msg in (issue, ambiguity) if msg]
+    if budget['exceeded']:
+        reasons.append(f"最低位移下界 {budget['lower_bound_mm']:.4f} mm 超过限移 {limit:g} mm，"
+                       '请核对定标和边界归属，不要放宽限移或分笔累加')
+    if reasons:
+        return retain('missing' if ambiguity and not issue else 'blocked', '；'.join(reasons))
+    if target == 'face':
+        try:
+            check_ear_clearance(outline_trace(p, band, (start, end)), p, ear, excluded)
+        except ValueError as exc:
+            return retain('blocked', str(exc))
+    # Use the complete original mesh for the actual stroke, including polygon
+    # boundary locks, explicit pins, and the operator's own connectivity check.
+    if target != 'outline':
+        outside = np.ones(len(p), bool)
+        outside[band] = False
+        locked |= outside
     operator_mesh = dict(mesh, v=p, f=f)
     # Keep a single target for all three comparisons. Width-only must not
     # silently discard a small centre error from the continuous acceptance gate.
@@ -90,7 +136,7 @@ def fit_contour(mesh, *, seed, bounds, targets, limit=3., pins=None, tolerance=.
     goal.append([end, 0., 0., 0., 0.])
     if report['peak_before_mm'] <= tolerance:
         # A matching outline does not prove the band is closed and unbranched.
-        zero = [[z, 0., 0., 0., 0.] for z in [start, *(r[0] for r in rows), end]]
+        zero = [[z, 0., 0., 0., 0.] for z in levels]
         try:
             deform_sections(operator_mesh, dict(选点=seed, 增量=zero, 保护=pins, 限移=limit))
             report['original_envelope'] = envelope_error(p, p, band, goal)
@@ -99,9 +145,16 @@ def fit_contour(mesh, *, seed, bounds, targets, limit=3., pins=None, tolerance=.
         if report['original_envelope']['peak_mm'] <= tolerance:
             return retain('unchanged', '原样已达标')
 
+    # A pixel round-trip need not give identical floats. On a face band, use
+    # already-satisfied rows as stationary knots so the stroke can ease to
+    # zero below a welded ear. Keep the ORIGINAL goal for every error check.
+    stroke = goal
+    if target == 'face':
+        stroke = [goal[0], *(row if _peak([measured]) > tolerance else [row[0], 0., 0., 0., 0.]
+                             for row, measured in zip(goal[1:-1], before)), goal[-1]]
     accepted = []
     for mode in ('width', 'joint'):
-        delta = goal if mode == 'joint' else [[z, w, 0., 0., 0.] for z, w, *_ in goal]
+        delta = stroke if mode == 'joint' else [[z, w, 0., 0., 0.] for z, w, *_ in stroke]
         spec = dict(选点=seed, 增量=delta, 保护=pins.copy(), 限移=limit)
         trial = report['trials'][mode] = dict(passed=False)
         try:
@@ -109,7 +162,12 @@ def fit_contour(mesh, *, seed, bounds, targets, limit=3., pins=None, tolerance=.
         except ValueError as exc:
             trial['reason'] = str(exc)
             continue
-        after = _measure(q, f, rows)
+        guard_motion = float(np.linalg.norm(q[locked]-p[locked], axis=1).max(initial=0))
+        trial['guard_motion_mm'] = guard_motion
+        if guard_motion != 0.:
+            trial['reason'] = '截面变形牵动耳廓、耳根邻面或非目标环，请缩小高度带'
+            continue
+        after = _measure(q, band, rows)
         if after is None:
             trial['reason'] = '修后轮廓缺测'
             continue
@@ -123,6 +181,8 @@ def fit_contour(mesh, *, seed, bounds, targets, limit=3., pins=None, tolerance=.
             continue
         try:
             trial['envelope'] = envelope_error(p, q, band, goal)
+            if target == 'face':
+                check_ear_clearance(outline_trace(q, band, (start, end)), q, ear, excluded)
         except ValueError as exc:
             trial['reason'] = str(exc)
             continue

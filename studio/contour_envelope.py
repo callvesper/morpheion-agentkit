@@ -31,8 +31,10 @@ def _switches(left, right):
 
 
 def _outline_pieces(p, q, faces, stations):
-    # Edges are shared by the two meshes: section deformation never moves Z.
-    check(np.array_equal(p[:, 2], q[:, 2]), '轮廓校验需要相同高度')
+    # With a second mesh, return the change in the two envelopes; without
+    # one, keep the actual left/right traces for assembly ownership tests.
+    if q is not None:
+        check(np.array_equal(p[:, 2], q[:, 2]), '轮廓校验需要相同高度')
     z = p[:, 2]
     edges = np.stack([faces.ravel(), faces[:, [1, 2, 0]].ravel()], axis=1)
     # Keep one copy per undirected edge, including inconsistent face windings.
@@ -43,7 +45,7 @@ def _outline_pieces(p, q, faces, stations):
     low, high = z[lo], z[hi]
     events = np.unique(np.r_[low, high, stations])
     events = events[(events >= stations[0]) & (events <= stations[-1])]
-    x = np.column_stack((p[:, 0], q[:, 0]))
+    x = p[:, :1] if q is None else np.column_stack((p[:, 0], q[:, 0]))
     a, b = x[lo], x[hi]
     # Split at changes of the extremal edge even when neither end is a vertex.
     pieces = []
@@ -60,11 +62,58 @@ def _outline_pieces(p, q, faces, stations):
             cuts.update(_switches(-u, -v))
         knots = np.array(sorted(cuts))
         values = left[None, :, :] + knots[:, None, None]*(right-left)[None, :, :]
-        dl, dr = (np.diff(extreme(values, axis=1), axis=1).ravel() for extreme in (np.min, np.max))
-        change = np.column_stack((dl, dr, dr-dl))
+        low_x, high_x = values.min(1), values.max(1)
+        if q is None:
+            trace = np.column_stack((low_x, high_x))
+        else:
+            dl, dr = np.diff(low_x, axis=1), np.diff(high_x, axis=1)
+            trace = np.column_stack((dl, dr, dr-dl))
         heights = start+(stop-start)*knots
-        pieces.append(np.column_stack((heights[:-1], heights[1:], change[:-1], change[1:])))
+        pieces.append(np.column_stack((heights[:-1], heights[1:], trace[:-1], trace[1:])))
     return np.vstack(pieces)
+
+
+def outline_trace(points, faces, bounds):
+    return _outline_pieces(points, None, faces, bounds)
+
+
+def intrusion(trace, triangles, side=0):
+    """Find a row where another triangle can redefine the reference outline.
+
+    New interior geometry must stay strictly inside. Explicitly separated
+    ears must stay strictly outside on their own side. On each trace piece
+    differences are affine along each clipped edge: test both endpoints,
+    including horizontal edges and contacts between observation rows.
+    """
+    if not len(triangles):
+        return None
+    a = triangles.reshape(-1, 3)[:, [0, 2]]
+    b = np.roll(triangles, -1, axis=1).reshape(-1, 3)[:, [0, 2]]
+    flip = a[:, 1] > b[:, 1]
+    a[flip], b[flip] = b[flip], a[flip]
+    xmin, xmax = triangles[:, :, 0].min(), triangles[:, :, 0].max()
+    for start, end, l0, r0, l1, r1 in trace:
+        if end <= start:
+            continue
+        if not side and xmin > max(l0, l1) and xmax < min(r0, r1):
+            continue
+        hit = (a[:, 1] <= end) & (b[:, 1] >= start)
+        if not hit.any():
+            continue
+        p, q = a[hit], b[hit]
+        dz = q[:, 1]-p[:, 1]
+        for z, t in ((start, 0.), (end, 1.)):
+            w = np.clip(np.divide(z-p[:, 1], dz, out=np.full_like(dz, t), where=dz != 0), 0., 1.)
+            x, height = (p+(q-p)*w[:, None]).T
+            u = (height-start)/(end-start)
+            left, right = l0+u*(l1-l0), r0+u*(r1-r0)
+            if side:
+                bad = x <= right if side > 0 else x >= left
+            else:
+                bad = (x <= left) | (x >= right)
+            if bad.any():
+                return float(height[bad][0])
+    return None
 
 
 def envelope_error(p, q, faces, delta):

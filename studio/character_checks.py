@@ -7,6 +7,7 @@ from morpheion_core.json_io import RawReport
 
 QUICK = (
     'contour_fixture_test', 'contour_fit_test.Contour', 'contour_guard_test',
+    'contour_budget_test', 'contour_bands_test',
     'character_contour_test', 'character_observations_test', 'character_image_test',
     'character_projection_test', 'character_eye_test', 'character_mouth_test',
     'character_body_test', 'character_arm_test.ArmSections', 'character_view_test', 'projection_check_test.Samples',
