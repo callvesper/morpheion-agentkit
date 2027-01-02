@@ -14,6 +14,10 @@
 
 有正侧图时可用 [角色拟合](../../../../studio/character.md) 的 `generate character --front face.png --side side.png --body-front standing.png --body-side profile.png --output first`。用 `--draft` 快速检查，再用 `--reuse first --params edits.json --output second` 复验。分开看原画缺测、轮廓差与回装抽测。简化手足和未绑定的站姿仍需继续建模。
 
+## 从拟合转到验收
+
+`generate character` 的交付范围是可编辑素体初稿。先冻结正面参考标注和相机，再以侧面约束深度。用 `inspect --projection --example` 建规格，正面眼睑必须从原画独立标注。专门留出未拟合的斜侧面或背面，最终工程用 `inspect --projection model.blend --spec checks.json --output audit-01`。人工意见须与本次 evidence_id 对应。数值通过、用户接受与发布授权分别核对。见[独立投影验收](../../../../studio/projection.md)。
+
 ## 分开检查五官和耳廓
 
 需要同时定多项尺寸时，用 `generate head --preset round --jaw-follow 1 --fit-view first.html` 查八项裸坯标尺。把毫米目标写入 JSON，再用同一初值和 `--fit targets.json --fit-view next.html --inspect head-blank --validate` 求解。`chin_z`、`crown_z` 是绝对高度。看 `head_fit.evaluated_error_mm` 和 `surface_failures`。先测裸坯，再添加五官并重新验收。详见 `studio/head_blank.md`。

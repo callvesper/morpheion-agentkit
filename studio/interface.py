@@ -155,6 +155,9 @@ def help_topic(words, verbose):
     if key == "generate head":
         from recipes import head_help
         row.update(head_help())
+    if key == "inspect --projection":
+        from projection_check import description
+        row.update(description())
     if key == "inspect --delivery":
         from delivery_check import USAGE
         row["usage"] = USAGE
@@ -258,7 +261,7 @@ def dispatch(argv, run):
     else:
         op = COMMANDS.get(name) or SESSION.get(name)
         check(op is not None, "Unknown command. Use ./cli help")
-    if name == "generate" and args[:1]==["character"]:
+    if (name == "generate" and args[:1]==["character"]) or (name=="inspect" and args[:1]==["--projection"]):
         return run([op,*args])
     if name == "plan":
         topic = " ".join(args)

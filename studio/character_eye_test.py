@@ -8,7 +8,7 @@ import numpy as np
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from character_eye import build
+from character_eye import build, _globe, _socket, validate_aperture
 from cpp_cli import SAMPLES, head_presets
 from cpp_runner import generate, load_source
 from head_options import generation_details
@@ -35,11 +35,56 @@ class Controls(unittest.TestCase):
         p[:,0] = 0
         np.testing.assert_array_equal(orbit_offset(p,34.,142.),np.zeros_like(y))
 
+    def test_narrow_inner_stroke_follows_the_seam_depth(self):
+        def plane(x, z):
+            return np.zeros_like(x)
+
+        geometry = ((0., 0.), (16., 6.), (18., 10.), .14, 1, plane, plane, .08, .67)
+        for closed in (False, True):
+            base = _socket(*geometry, np.zeros(5), closed)
+            shaped = _socket(*geometry, np.array([-3., -.4, -3., -1.4, .83]), closed)
+            # One row into the stroke at the inner corner. A fixed .5 mm
+            # bulge on this sub-.3 mm ribbon produced a sharp ridge.
+            at, rim = 5*64+34, 7*64+34
+            self.assertAlmostEqual(base[rim, 1]-base[at, 1], .5)
+            self.assertGreater(shaped[rim, 1]-shaped[at, 1], 0.)
+            self.assertLess(shaped[rim, 1]-shaped[at, 1], .15)
+            for sample in (16, 44, 48, 52):
+                self.assertEqual(shaped[5*64+sample, 1], base[5*64+sample, 1])
+
+    def test_lids_guard_crossing_and_fold(self):
+        base = dict(eye_width=30., eye_height=11., eye_tip=0., iris_radius=6.5, roundness=.1, lash=.6)
+        for key, message in (("lid_taper", "相交"), ("lid_corner_z", "翻折")):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, message):
+                validate_aperture(dict(base, **{key: 7.}))
+
+    def test_pupil_limits_do_not_fold_or_move_the_limbus(self):
+        def globe(params):
+            return _globe("L", (0., 0.), (19., 12.), .15, 8., lambda x, z: np.zeros_like(x),
+                          0., 1., params)
+        original = globe((.4, .4, None))
+        for w, h, angle in ((.15, .65, 90), (.65, .15, -180), (.23, .4, 0), (.28, .38, None)):
+            with self.subTest(width=w, height=h, angle=angle):
+                obj = globe((w, h, angle))
+                self.assertEqual(obj["f"], original["f"])
+                self.assertIn(16, obj["materials"])
+                p = obj["v"]
+                rim = p[1+2*72:1+3*72]
+                np.testing.assert_allclose(np.ptp(rim[:, [0, 2]], axis=0), [16*w, 16*h])
+                np.testing.assert_array_equal(p[1+14*72:], original["v"][1+14*72:])
+                faces = np.array(obj["f"][72:15*72])
+                chart = p[faces][:, :, [0, 2]]
+                edge = np.roll(chart, -1, axis=1)-chart
+                nxt = np.roll(edge, -1, axis=1)
+                self.assertTrue((edge[:, :, 0]*nxt[:, :, 1] > edge[:, :, 1]*nxt[:, :, 0]).all())
+
     def test_invalid_inputs(self):
         for bad in ([], dict(width=36), dict(recess=16.01), dict(blink=True), dict(blink=1.001),
                     dict(eye_x=23, eye_width=43), dict(eye_width=24, iris_radius=13),
                     dict(brow_z=145), dict(eye_tip=np.nan), dict(lash=1.01),
-                    dict(roundness=-.1), dict(iris_blue=True), dict(eye_height=28.1)):
+                    dict(roundness=-.1), dict(iris_blue=True), dict(eye_height=28.1),
+                    dict(upper_lid_z=8.1), dict(lower_lid_z=-8.1), dict(lid_taper=True),
+                    dict(pupil_width_ratio=.14), dict(pupil_height_ratio=.66), dict(pupil_glint_deg=181)):
             with self.subTest(options=bad), self.assertRaises(ValueError):
                 build({}, bad)
 
@@ -102,6 +147,28 @@ class EyeGeometry(unittest.TestCase):
                 for name, t in trees.items():
                     self.assertFalse(t.overlap(current), (obj["name"], name, left, right))
                 trees[obj["name"]] = current
+
+    def test_tapered_opening_on_both_bases(self):
+        controls = dict(eye_x=31., eye_z=140., eye_width=32., eye_height=12., eye_tip=4.5,
+                        iris_radius=7.7, lash=.67, iris_red=1., roundness=.08,
+                        upper_lid_z=-3.2, lower_lid_z=-.4, lid_corner_z=-3.3,
+                        lower_lid_sweep=-1.45, lid_taper=.88, pupil_width_ratio=.23, pupil_glint_deg=90.)
+        for basis in (0, 1):
+            with self.subTest(head_basis=basis):
+                skin = head(basis)
+                original = skin["v"].copy()
+                others, report = build(skin, controls)
+                np.testing.assert_array_equal(skin["v"][:len(original)], original)
+                self.check_lids(skin, report, 9.2)
+                for side in ("L", "R"):
+                    ids = report[side]["seam_ids"]
+                    travel = skin["shapes"]["Blink_"+side][ids, 2]-skin["v"][ids, 2]
+                    self.assertTrue((travel[1:32] <= 0.).all() and (travel[33:] >= 0.).all())
+                    np.testing.assert_array_equal(travel[[0, 32]], [0., 0.])
+                for obj in [skin, *others]:
+                    self.check_closed(obj)
+                if "bpy" in sys.modules:
+                    self.check_blender(skin, others)
 
     def test_blue_iris_and_animated_lashes(self):
         for basis, height in ((0, 25), (1, 28)):

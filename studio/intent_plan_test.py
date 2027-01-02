@@ -22,6 +22,18 @@ def plan(doc, *extra):
 
 
 class IntentPlan(unittest.TestCase):
+    def test_independent_projection(self):
+        key = "inspect --projection"
+        info = query("help","inspect","--projection")
+        self.assertEqual(info["tool"],key)
+        self.assertIn(key,query("help","--index","独立验收")["model_tools"])
+        result = plan(dict(goal="visual_comparison",inputs=["model.blend","check.json"]))
+        row = result["entries"][0]
+        self.assertEqual(row["tool"],key)
+        self.assertIn("holdout_passed",row["required_evidence"])
+        self.assertIn("human_review",row["required_evidence"])
+        self.assertNotIn("coverage_warning",row)
+
     def test_large_spec(self):
         from itertools import combinations, islice
         objects = [dict(object=f"part{i}", geometry=dict(loose_edges=0),

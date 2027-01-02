@@ -1,9 +1,10 @@
-"""Orthographic rulers for a bare studio head, before relief and ears.
+"""Internal design gauges for a native blank and uncropped projection of a mesh.
 
-World millimetres, Z up, -Y forward. Widths are X spans and depth a Y
-span on the actual triangulation. The front three sections are clipped
-in Y to keep the neck and rear cranium out of the facial measurements.
-They are design stations on the native blank, not anatomical landmarks.
+World millimetres, Z up, -Y forward. The eight legacy rulers returned by
+segments() and measure() are used by generate head to control the blank.
+Three use a Y cutoff to avoid the neck and rear cranium. Keep them separate
+from visible widths: projected_span() measures the actual projected envelope
+at one row, including anything extending beyond the face in that view.
 """
 
 import numpy as np
@@ -36,18 +37,54 @@ def _section(points, faces, height, limit_y):
     return np.concatenate((hits[keep], cut))
 
 
-def segments(points, triangles):
-    """Return {dimension: [[x,y,z], [x,y,z]]} for drawing front/side rulers.
-
-    Both absolute heights start at Z=0. All other endpoints are actual
-    surface contacts in ascending order along the measured axis.
-    """
+def _mesh(points, triangles):
+    """Validate input shared by the rulers and projection routine."""
     p = np.asarray(points, dtype=float)
     faces = np.asarray(triangles)
     check(p.ndim == 2 and p.shape[1] == 3 and np.isfinite(p).all(), "头坯需要有限的三维毫米坐标")
     check(faces.ndim == 2 and faces.shape[1] == 3 and faces.size
           and faces.dtype.kind in "iu" and faces.min() >= 0 and faces.max() < len(p),
           "头坯需要从零开始的有效三角面索引")
+    return p, faces
+
+
+def projected_span(points, triangles, height, *, axis=0):
+    """Outer orthographic span in mm at a Z row, or None for no visible interval.
+
+    Use axis=0 for front X width, axis=1 for profile Y depth. Each projected
+    triangle contributes its horizontal interval. This includes horizontal
+    boundary edges on either end of the mesh. A point contact has zero width.
+    The envelope includes disconnected parts, ears and neck. Its outer pixels
+    alone cannot establish which anatomical region they belong to.
+    """
+    p, faces = _mesh(points, triangles)
+    check(axis in (0, 1) and np.isfinite(height), "需要正面或侧面的有限投影高度")
+    z = p[:, 2][faces]
+    cross = (z.min(1) <= height) & (z.max(1) >= height)
+    z = z[cross]
+    x = p[:, axis][faces[cross]]
+    dz = np.roll(z, -1, axis=1) - z
+    end = np.roll(x, -1, axis=1)
+    t = np.divide(height-z, dz, out=np.full_like(z, np.inf), where=dz != 0)
+    hit = (t >= 0) & (t <= 1)
+    # Reuse the exact endpoint on a vertex row. Rounding x+(end-x)
+    # could turn a tangency into a sliver far outside the real span.
+    ends = np.where(t == 1., end, x + np.where(hit, t, 0.) * (end-x))
+    lo = np.where(hit, ends, np.inf).min(1)
+    hi = np.where(hit, ends, -np.inf).max(1)
+    spans = hi > lo
+    if not spans.any():
+        return None
+    return float(hi[spans].max() - lo[spans].min())
+
+
+def segments(points, triangles):
+    """Internal blank gauges, returned as {dimension: [[x,y,z], [x,y,z]]}.
+
+    Both absolute heights start at Z=0. All other endpoints are actual
+    surface contacts in ascending order along the measured axis.
+    """
+    p, faces = _mesh(points, triangles)
     x, y, z = p.T
     used = np.zeros(len(p), dtype=bool)
     used[faces] = True
@@ -86,7 +123,7 @@ def segments(points, triangles):
 
 
 def measure(points, triangles):
-    """Read the eight rulers in mm without rounding, for inverse fitting."""
+    """Read the eight internal blank gauges in mm without rounding for inverse fitting."""
     values = {}
     for key, (a, b) in segments(points, triangles).items():
         axis = 2 if key.endswith("_z") else 1 if key == "skull_depth" else 0

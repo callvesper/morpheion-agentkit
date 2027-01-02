@@ -4,7 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 import numpy as np
-from character_cli import options,parse
+from character_cli import options,parse,schema
+from character_lids import LID_KEYS, PUPIL_KEYS, estimate
 from character_image import foreground, image, locate, observe
 from quickview import png
 
@@ -23,6 +24,60 @@ def portrait():
     rgb[363:368,176:225] = [195,33,34]
     rgb[470,:] = 50
     return rgb,mask,{}
+
+
+def drawing(radius, blue=False):
+    """Two painted almond openings defined independently of the lid chart."""
+    y, x = np.ogrid[:100, :220]
+    rgb = np.full((100, 220, 3), [231, 205, 199], np.uint8)
+    for cx in (50, 170):
+        curve = np.maximum(0., 1.-((x-cx)/30.)**2)
+        top, bottom = 53.-10.*curve**.6, 53.+8.*curve**.7
+        opening = (curve > 0) & (y >= top) & (y <= bottom)
+        rgb[(curve > 0) & (y >= top-5) & (y <= bottom+2)] = [18, 12, 28]
+        rgb[opening] = 225
+        rgb[opening & (np.hypot(x-cx, y-50) <= 13)] = [45, 97, 188] if blue else [158, 50, 47]
+        rgb[opening & (abs(x-cx) <= radius) & (abs(y-50) <= 5)] = [43, 28, 36]
+        rgb[46:48, cx-1:cx+2] = 224
+    f = dict(eye_width=60., eye_ink_height=26., eye_tip=0., eye_center=50.,
+             iris_points=[[50., 50.], [170., 50.]], iris_radius=13.)
+    eyes = dict(eye_width=30., eye_height=11., eye_tip=0., iris_radius=6.5, roundness=.1, lash=.6)
+    return rgb, dict(features_px=f, mm_per_pixel=.5), eyes
+
+class LidFit(unittest.TestCase):
+    def test_painted_aperture_and_pupil(self):
+        for radius, blue in ((2, True), (3, False), (5, True)):
+            with self.subTest(radius=radius):
+                rgb, ref, eyes = drawing(radius, blue)
+                result, evidence, review = estimate(rgb, ref, eyes, {})
+                self.assertFalse(review)
+                self.assertFalse(evidence["independent_acceptance"])
+                self.assertTrue(set(LID_KEYS) <= result.keys())
+                self.assertLess(result["upper_lid_z"], -1.)
+                self.assertAlmostEqual(result["pupil_width_ratio"]*26., radius*2+1, places=2)
+                self.assertNotIn("pupil_height_ratio", result)
+                self.assertEqual(result["pupil_glint_deg"], 90.)
+                self.assertAlmostEqual(evidence["central_rims_px"][0], 43., delta=.5)
+                self.assertAlmostEqual(evidence["central_rims_px"][1], 61., delta=1.)
+                self.assertTrue(set(LID_KEYS+PUPIL_KEYS) <= set(schema()["eyes"]))
+
+    def test_one_eye_or_too_few_pixels_does_not_invent_evidence(self):
+        rgb, ref, eyes = drawing(3)
+        for hidden in (rgb[:, :120], np.zeros_like(rgb), rgb[:58, :]):
+            result, _, review = estimate(hidden, ref, eyes, {})
+            self.assertFalse(result)
+            self.assertEqual(review, ["lids_unobserved", "pupil_unobserved"])
+        ref["features_px"].update(eye_width=18., iris_radius=5.)
+        self.assertEqual(estimate(rgb, ref, eyes, {})[0], {})
+
+    def test_manual_edits_and_missing_glints(self):
+        rgb, ref, eyes = drawing(3)
+        rgb[46:48, 169:172] = [43, 28, 36]
+        edits, _, _ = estimate(rgb, ref, eyes, {"upper_lid_z": 0})
+        self.assertEqual(set(edits), {"pupil_width_ratio"})
+        edits, _, _ = estimate(rgb, ref, eyes, {"pupil_width_ratio": .38})
+        self.assertEqual(set(edits), set(LID_KEYS))
+        self.assertEqual(estimate(rgb, ref, eyes, {"eye_height": 15, "iris_radius": 7})[0], {})
 
 
 class Analysis(unittest.TestCase):

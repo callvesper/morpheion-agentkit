@@ -276,6 +276,11 @@ MODES = {
     ),
     "views --quick": Tool("工程 CPU 多角度快览", "model.blend --output output-dir", "查看轮廓与遮挡，材质和透明另验", words="快渲 无显卡"),
     "loft --quick": Tool("放样 CPU 多角度快览", "recipe.json --output output-dir", "核对形体，正式光影用 --render", words="快渲 无显卡"),
+    "inspect --projection": Tool(
+        "独立投影验收，核对最终网格与原画", "model.blend --spec check.json --output output-dir",
+        "分开看正面、侧面和留出视角。记录人工接受或退回决定。", "曲面",
+        "独立验收 留出视角 正交投影 轮廓误差 眼睑曲线 唇线 眼睑验收 人工接受 原图对比 projection holdout silhouette"
+    ),
     "inspect --delivery": Tool(
         "冷开验收工程尺寸与拓扑", "input.blend --spec spec.json", "核对实际场景单位、世界坐标、量测范围和偏差",
         words="交付 单位 尺寸精度 包围盒 网格清单 网格名称 --list inventory dimensions_mm bounds_mm"
@@ -386,6 +391,8 @@ def card(key):
         result["blank_argv"] = ["inspect", "FILE", "head-blank", "--validate"]
     if key == "loft":
         result["zebra_render"] = "loft D_ID --render --zebra"
+    if key == "inspect --projection":
+        result.update(example_argv=["inspect","--projection","--example"],documentation="projection.md")
     if key == "inspect --delivery":
         result.update(inventory_argv=["inspect", "--delivery", "model.blend", "--list"],
                       inventory_help="mesh_inventory 按名称列出世界毫米尺寸 dimensions_mm 和包围盒 bounds_mm。")
@@ -473,7 +480,7 @@ def lookup(words, verbose=False):
                 featured["search_ranking"] = keys
                 if keys and (len(keys) == 1 or scores[keys[0]] > scores[keys[1]]):
                     featured["首选工具"] = keys[0]
-        if keys and keys[0] in ("surface-scan", "generate head", "generate character"):
+        if keys and keys[0] in ("surface-scan", "generate head", "generate character", "inspect --projection"):
             item = card(keys[0])
             ear_query = "耳" in term or any(t in {"ear", "ears", "airplane", "elf", "horizontal", "--list-ears"}
                                          or t.startswith("--ear-") for t in term.split())

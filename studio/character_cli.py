@@ -10,6 +10,7 @@ from time import perf_counter
 
 import numpy as np
 
+from character_lids import LID_KEYS, PUPIL_KEYS
 from cpp_cli import SAMPLES, generate, head_presets, load_source
 from file_lock import check_path
 from morpheion_core import json_io as wire
@@ -21,7 +22,7 @@ from storage import sha
 FORMAT = "morpheion/character/1"
 KEYS = ("Blink_L","Blink_R","Smile","Mouth_Open","Mouth_Corner_L","Mouth_Corner_R")
 GROUPS = {
-    "eyes":"eye_x eye_z eye_width eye_height eye_tip iris_radius brow_z brow_tilt blink recess lash iris_blue iris_red roundness".split(),
+    "eyes":"eye_x eye_z eye_width eye_height eye_tip iris_radius brow_z brow_tilt blink recess lash iris_blue iris_red roundness".split()+list(LID_KEYS+PUPIL_KEYS),
     "mouth":"x z width corner gap smile lift".split(),
     "nose":"nose_position nose_width nose_gain".split(),
     "pose":list(KEYS),
@@ -39,7 +40,7 @@ def description():
         reference="正面头像配可选侧面。--roi 和 --side-roi 按 X Y 宽 高裁框。全身图用 --body-front / --body-side，单人近正交 A 或 T 姿、透明或纯色底。--body 按参数生成全身。",
         native="--style neutral / portrait / anime 提供起始参数，显式参数优先。--preset 六种脸型，--base 使用本工具裸坯，--multiplier 1 或 2。--fit 使用 generate head 的八项毫米标尺。",
         edit="--params 支持 head、eyes、mouth、nose、ears、body、pose。--reuse 给上次输出目录。--schema 查键。",
-        delivery="默认给 Blender 工程、参数、测量和表情预览。--draft 只求解预览，--glb 另存 GLB，--strict 将待复核项标为退出码 2。详见 character.md。")
+        delivery="输出为可编辑素体初稿。另用 inspect --projection 做独立投影验收。默认给 Blender 工程、参数、测量和表情预览。--draft 只求解预览，--glb 另存 GLB，--strict 将待复核项标为退出码 2。详见 character.md。")
 
 
 def schema():
@@ -50,7 +51,7 @@ def schema():
     return dict(**GROUPS,styles=["neutral","portrait","anime"],head=list(HEAD_OPTIONS.values()),targets=list(AXES),
                 ears=["enabled","ear_preset",*EAR_KEYS,*EAR_DATA],
                 body=sorted(OPTIONS),body_reuse=sorted(EDITABLE),
-                units="原生头坯坐标为 mm，X 横向，−Y 前，Z 上。eye_x 半眼距，z 为唇中。接身体后头按身高等比缩放。pose 各项 0–1。")
+                units="原生头坯坐标为 mm，X 横向，−Y 前，Z 上。eye_x 半眼距，z 为唇中。接身体后头按身高等比缩放。pose 各项 0–1。睑缘偏移 ±8 mm，正 Z 向上。瞳宽高相对虹膜直径为 0.15–0.65，高光角度为 −180° 到 180°。")
 
 
 def parse(args):
@@ -330,7 +331,7 @@ def _work(opts,out):
     if style=="anime" and not {"base","reuse","preset"}.intersection(opts):
         opts["preset"] = "chibi"
     pics = _images(opts)
-    report = dict(warnings=[],timing_ms={})
+    report = dict(deliverable="editable_blockout",independent_acceptance=False,warnings=[],timing_ms={})
     body,front,side = _body(opts,patch,old,pics,report)
     raw,metrics,density,preset = _native(opts,patch,old,pics,out,report)
     form = component(raw)["形体"]["函数面"]
@@ -364,6 +365,20 @@ def _work(opts,out):
     # A new reference replaces old landmark estimates. Explicit edits always win.
     eyes = values("eyes",eyes if ref else old.get("eyes",{}))
     manual = patch.get("eyes",{})
+    if style=="portrait" and ref and ref.get("method")=="paired_iris":
+        from character_lids import estimate
+        from character_eye import validate_aperture
+        inferred, evidence, review = estimate(pics["front"][0],ref,eyes,manual)
+        if set(inferred).intersection(LID_KEYS):
+            try:
+                validate_aperture({**eyes,**inferred})
+            except ValueError:
+                for k in LID_KEYS:
+                    inferred.pop(k,None)
+                review.append("lids_rejected")
+        ref["review"].extend(review)
+        eyes.update(inferred)
+        report["eye_fit"] = dict(evidence,applied=inferred)
     if "brow_z" not in manual and ({"eye_height","eye_z"}.intersection(manual) or
                                     (ref and "brow_y" not in ref["features_px"])):
         if "brow_z" in eyes:
@@ -427,7 +442,7 @@ def _work(opts,out):
     t = perf_counter()
     preview(parts,report,pose,out)
     report["timing_ms"]["preview"] = round((perf_counter()-t)*1000,2)
-    result = dict(generator_calls=report["generator_calls"],reused_head=report["reused_head"],
+    result = dict(deliverable="editable_blockout",independent_acceptance=False,generator_calls=report["generator_calls"],reused_head=report["reused_head"],
                   vertices=sum(len(p["v"]) for p in parts),objects=[p["name"] for p in parts],
                   expression_keys=list(parts[0]["shapes"]),full_body=body is not None,
                   draft=bool(opts.get("draft")),verified=False)

@@ -23,6 +23,9 @@ def main(argv):
     if args[:1] == ["交付导出"]:
         from standalone_export import command
         return command(args[1:])
+    if args[:2] == ["形检", "--projection"]:
+        from projection_check import command
+        return command(args[2:])
     if args[:2] == ["形检", "--delivery"]:
         from delivery_check import command
         return command(args[2:])

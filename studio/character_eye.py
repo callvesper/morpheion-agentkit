@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from character_lids import LID_KEYS, PUPIL_KEYS, envelope, modes
 from morpheion_core.core import check
 from morpheion_core.projection import bounds, rays
 from morpheion_core.routes import number
@@ -124,7 +125,7 @@ def _orbital_field(surface, x0, z0, a, b):
     return depth
 
 
-def _socket(center, extent, orb, slope, side, field, sample, roundness, lash, closed):
+def _socket(center, extent, orb, slope, side, field, sample, roundness, lash, adjust, closed):
     """A single manifold strip: face to eyelid, tarsal return, posterior wall."""
     x0, z0 = center
     a, b = extent
@@ -132,22 +133,33 @@ def _socket(center, extent, orb, slope, side, field, sample, roundness, lash, cl
     t, s = _angles(64)
     lateral = t*side
     upper = s > 0
-    lid = b*s*np.where(upper, abs(s)**.25*(1+.13*lateral), abs(s)**.55*(1-.13*lateral))
-    if roundness:
-        rounded = b*np.where(upper, abs(s)**1.18*(1+.06*lateral), -abs(s)**.70)
-        lid += roundness*(rounded+.11*b*t*t-lid)
+    lid = envelope(lateral, s, b, roundness)
+    lift, floor, corner, sweep, _ = adjust
+    arch = .49*b
+    skew = 0.
+    if np.any(adjust):
+        lid += modes(lateral, upper) @ adjust
+        # At full closure, meet about a quarter of the way up from the
+        # lower rim. The angles at each end still share one corner.
+        corner = lid[0]
+        arch += corner-(.255*lift+.745*floor)
+        # Share the odd displacement equally to keep the blink line
+        # between the two rims near a swept-up inner corner.
+        skew = .5*sweep*(1.5*np.sqrt(3.))
+        check(np.all(lid[1:32]-lid[:32:-1] > .024*s[1:32]), "上下睑相交，请增大开口或减小睑缘偏移")
     if closed:
         # A hairline clearance avoids welding opposite vertices. The dark
         # return keeps the sclera occluded at the contact line.
-        lid = -.49*b*s**2 + .012*s
+        lid = corner+(skew*lateral-arch)*s**2 + .012*s
     rows = []
 
-    def ring(u, v, relief=0., blend=0., arc=0.):
-        dx = u*t
+    def ring(u, v, relief=0., blend=0., arc=0., shift=0.):
+        dx = u*t + shift
         # The seam is a function of physical X. Evaluating it at the
         # angle alone would let the wider folds cross near the canthi.
         if closed and arc:
-            v = v + .49*b*arc*((dx/a)**2-t*t)
+            u = dx/a
+            v = v + arch*arc*(u**2-t*t) + skew*arc*side*(u*(1-u*u)-t*(1-t*t))
         dz = v + slope*dx
         y = field(dx, dz) + relief
         if blend:
@@ -162,11 +174,34 @@ def _socket(center, extent, orb, slope, side, field, sample, roundness, lash, cl
     ink = np.where(upper, 1.27+.79*lateral, .33+.16*lateral)
     ink += lash*np.where(upper, 1.+.6*lateral, .08)
     edge = lid + ink*s
+    # A fixed raised stroke pinches the skin where the projected rim
+    # narrows. Below one mm blend towards the depth of the actual seam.
+    # Restrict this correction to the ends of the stroke, preserving
+    # the central half and the transition onto the cheek. Ease in with
+    # edit size so untouched legacy sockets are unchanged.
+    def smooth(u):
+        t = np.clip(u, 0., 1.)
+        return t*t*(3.-2.*t)
+
+    breadth = np.hypot(width*t, ink*s)
+    fade = (1.-smooth(breadth))*smooth(2.*abs(t)-1.)*min(1., np.max(abs(adjust)))
+
+    def profile(relief, f=0.):
+        return relief+fade*(-.48*(1.-f)-relief)
+
+    # Slide the outer samples along the same cut ellipse. Connecting a
+    # lowered corner to the old angular samples would shear the last
+    # strips through one another when blinking. The remap is monotone
+    # because |corner| < b+5.4. Use the same X for both blink endpoints.
+    rotation = adjust[2]*t/(b+5.4)
+    shifted = s*np.cos(rotation)+t*np.sin(rotation)
+    spread = (a+4.)*(t*np.cos(rotation)-s*np.sin(rotation)-t)
     for f, relief, blend in ((1., 0., 1.), (.73, .1, .76), (.45, .16, .33),
                              (.22, -.4, .08), (0., -.72, 0.)):
-        ring(a + width*(1-f) + 4*f, edge*(1-f) + (b+5.4)*s*f, relief, blend, 1-f)
-    ring(a+.52*width, lid+.56*(edge-lid), -.98, arc=1.)
-    ring(a+.13*width, lid+.16*(edge-lid), -.85, arc=1.)
+        ring(a + width*(1-f) + 4*f, edge*(1-f) + (b+5.4)*shifted*f,
+             profile(relief, f), blend, 1-f, spread*f)
+    ring(a+.52*width, lid+.56*(edge-lid), profile(-.98), arc=1.)
+    ring(a+.13*width, lid+.16*(edge-lid), profile(-.85), arc=1.)
     ring(a, lid, -.48)
     # Tilt the short return when closed to keep the clearance from
     # showing through as a bright thread in a frontal view.
@@ -177,6 +212,15 @@ def _socket(center, extent, orb, slope, side, field, sample, roundness, lash, cl
     ring(rx+1.6, (rz+1.6)*s, 7.)
     for phi in np.linspace(.14, 1.44, 9):
         ring((rx+1.6)*np.cos(phi), (rz+1.6)*s*np.cos(phi), 7.+23*np.sin(phi))
+    if np.any(adjust):
+        # X is invariant through a blink. Each projected turn is affine in
+        # blink weight, so check both endpoints on every exterior strip.
+        quads = np.stack((rows[:7], np.roll(rows[:7], -1, axis=1),
+                          np.roll(rows[1:8], -1, axis=1), rows[1:8]), axis=2)[..., [0, 2]]
+        edge = np.roll(quads, -1, axis=2)-quads
+        nxt = np.roll(edge, -1, axis=2)
+        check(np.all(edge[..., 0]*nxt[..., 1] > edge[..., 1]*nxt[..., 0]),
+              "睑缘偏移使眼角翻折，请减小睑缘或眼角偏移")
     return np.vstack([*rows, [x0, field(0., 0.)+30., z0]])
 
 
@@ -186,7 +230,7 @@ _IRIS = [(.105, .097, .208), *map(tuple, np.linspace((.185, .148, .38), (.585, .
          (.76, .833, .997)]
 
 
-def _globe(label, center, orb, slope, iris, field, blue, red):
+def _globe(label, center, orb, slope, iris, field, blue, red, pupil):
     """One closed globe. Iris, pupil, limbus and glints share its vertices."""
     x0, z0 = center
     rx, rz = orb
@@ -220,13 +264,13 @@ def _globe(label, center, orb, slope, iris, field, blue, red):
         prev = ids
 
     # Boundary parameter in the oblate globe's chart. Preserve a circular
-    # pupil even on slanted eyes. No coincident corneal caps.
+    # pupil by default even on slanted eyes. No coincident corneal caps.
     angle = np.arctan2((s-slope*t)/rz, t/rx)
     dx = rx*np.cos(angle)
     dz = rz*np.sin(angle)+slope*dx
     start = np.arcsin(iris/np.hypot(dx, dz))
     # Curve two small blocks of the iris grid into rounded highlights.
-    # Keep the limbus and pupil circular.
+    # The limbus remains circular for every pupil ratio.
     profile = np.array([.2, .31, .4, .45, .5, .55, .6, .65, .7, .75, .8, .85, .90, .94, 1.])
     i, j = np.indices((len(profile), len(t)))
     radius = profile[i]
@@ -246,12 +290,35 @@ def _globe(label, center, orb, slope, iris, field, blue, red):
         mats_iris = np.rint(mats_iris*(1-tint)+blue*shade+red*ruby_shade).astype(int)
     mats_iris[profile <= .40] = 1
     mats_iris[profile > .90] = 2
-    for a, b, size in ((6, 27, 3), (8, 64+round(5*blue), 2)):
+    pw, ph, glint = pupil
+    highlights = ((6, 27, 3), (8, 64+round(5*blue), 2)) if glint is None else ()
+    for a, b, size in highlights:
         u, v = (i-a)/size, (j-b)/size
         use = (abs(u)<=1) & (abs(v)<=1)
         radius[use] = profile[a] + .05*size*u[use]*(1-.45*red)*np.sqrt(1-.5*v[use]**2)
         theta[use] = (b+size*v[use]*(1-.53*blue-.43*red)*np.sqrt(1-.5*u[use]**2))*(2*np.pi/len(t))
         mats_iris[use & (u>-1) & (v<1)] = len(colors)-1
+    if pw != .4 or ph != .4:
+        # Move the actual boundary ring, not the iris pole or limbus.
+        # Every ray remains ordered, including a narrow vertical pupil.
+        rim = ((np.cos(theta)/pw)**2+(np.sin(theta)/ph)**2)**-.5
+        radius = np.where(radius <= .4, radius*(rim/.4), 1.-(1.-radius)*((1.-rim)/.6))
+    if glint is not None:
+        # Inscribe one catchlight in the pupil. Intersect its disc with
+        # eight sectors of the existing rings. Keep positive thickness at
+        # both ends, and leave a margin to the elliptical pupil boundary.
+        n = len(t)
+        step = 2*np.pi/n
+        at = round(glint*n/360) % n
+        delta = (np.arange(n)-at+n//2) % n-n//2
+        use = abs(delta) <= 4
+        phi = delta[use]*step
+        half = np.sqrt(np.sin(4.1*step)**2-np.sin(phi)**2)
+        near, far = np.cos(phi)-half, np.cos(phi)+half
+        distance = min(.66*radius[2, at], .95*np.min(radius[2, use]/far))
+        radius[0, use] = distance*near
+        radius[1, use] = distance*far
+        mats_iris[1, (delta >= -4) & (delta < 4)] = len(colors)-1
     for r, ang, colors_i in zip(radius, theta, mats_iris):
         x, z = iris*r*np.cos(ang), iris*r*np.sin(ang)
         ring(x, z, np.sqrt(1-(x/rx)**2-((z-slope*x)/rz)**2), colors_i)
@@ -368,10 +435,29 @@ def pole_depth(skin,eyes):
     return float(_orbital_field(sample,x,z,a,h)(0.,0.))+2.24
 
 
+def validate_aperture(eyes):
+    """Test the planar constraints before committing inferred offsets.
+
+    Translation, reflection and depth do not affect the signed turns.
+    The real depth chart and volume checks still run at assembly/export.
+    """
+    a, b = eyes["eye_width"]*.5, eyes["eye_height"]*.5
+    slope = eyes["eye_tip"]/(2*a)
+    orb = (a+2.25, max(b+2.9, eyes["iris_radius"]*(1.16+abs(slope))))
+    offsets = np.array([eyes.get(k, 0.) for k in LID_KEYS])
+
+    def plane(x, z):
+        return np.zeros_like(x)
+
+    for closed in (False, True):
+        _socket((0., 0.), (a, b), orb, slope, 1, plane, plane, eyes["roundness"],
+                eyes["lash"], offsets, closed)
+
+
 def build(skin, options):
     """Add both eyes in place. Preserve incoming vertex IDs and absolute shape targets."""
     check(type(options) is dict and options.keys() <= {
-        "eye_x", "eye_z", "eye_width", "eye_height", "eye_tip",
+        *LID_KEYS, *PUPIL_KEYS, "eye_x", "eye_z", "eye_width", "eye_height", "eye_tip",
         "iris_radius", "brow_tilt", "brow_z", "blink", "recess", "lash", "iris_blue", "iris_red", "roundness",
     }, "未知眼部参数")
     x = number(options.get("eye_x", 31.5), 23, 39, "eye_x")
@@ -391,6 +477,10 @@ def build(skin, options):
     check(x-a >= 7.5 and x+a <= 53, "眼角应位于距面中线 7.5 到 53 mm")
     check(iris <= .86*a, "虹膜半径过大，须不大于眼宽的 43%")
     check(brow >= z+b+5+abs(tilt)*.25, "眉位过低，请提高 brow_z")
+    adjust = np.array([number(options.get(k, 0.), -8., 8., k) for k in LID_KEYS])
+    pupil = (number(options.get("pupil_width_ratio", .4), .15, .65, "pupil_width_ratio"),
+             number(options.get("pupil_height_ratio", .4), .15, .65, "pupil_height_ratio"),
+             number(options["pupil_glint_deg"], -180., 180., "pupil_glint_deg") if "pupil_glint_deg" in options else None)
     recess = number(options.get("recess",0), 0, MAX_RECESS, "recess")
     if recess:
         # Move the orbit and surrounding forehead together, before inserting
@@ -408,7 +498,7 @@ def build(skin, options):
         orb = (a+2.25, max(b+2.9, iris*1.16+abs(slope)*iris))
         sample = front(skin, center, (a+6, orb[1]+8))
         field = _orbital_field(sample, *center, a, orb[1])
-        args = (center, (a, b), orb, slope, side, field, sample, roundness, lash)
+        args = (center, (a, b), orb, slope, side, field, sample, roundness, lash, adjust)
         basis, closed = [_socket(*args, state) for state in (False, True)]
         rim = cut(skin, center, (a+5.6, b+7.1), slope)
         first = len(skin["v"])
@@ -433,7 +523,7 @@ def build(skin, options):
                     accents[tuple(sorted(face))] = _INK if j < 32 or outer else (.43, .28, .34)
         last = rings[-1]
         skin["f"].extend([[i, j, end] for i, j in zip(last, last[1:]+last[:1])])
-        attachments.append(_globe(label, center, orb, slope, iris, field, blue, red))
+        attachments.append(_globe(label, center, orb, slope, iris, field, blue, red, pupil))
         sample = front(skin, (x*side, brow), (a+3, 9))
         attachments.append(_brow(label, (x*side, brow), a, side, tilt, sample))
         if lash:

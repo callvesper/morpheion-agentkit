@@ -2,6 +2,10 @@
 
 在 Linux 上运行 `./cli help generate character`。本入口使用本仓库的头坯生成器、正交截面和独立眼口曲面。原图分析在本机运行，无需网络、模型权重或外部角色。需要造型台现有的 C++ 隔离运行环境、NumPy、g++ 和 Blender 4.5。读图另需系统 Python 3 在隔离模式下能导入 Pillow。
 
+## 交付边界
+
+这个入口交付可编辑素体初稿。先看位置、比例、拓扑、编辑和回退。神态、眉睫、发型、材质和成品相似度需要另立外观目标。保留独立的原画标注和未用于拟合的 45° 或背面，用 [独立投影验收](projection.md) 冷开最终工程复核。先保正面，再判断侧面深度取舍。
+
 ## 从图片起稿
 
 先按 [角色起稿](README.md#从头开始做角色) 确认允许使用的输入。建议正侧同一表情、近正交，留少量透明或单色背景。正脸尽量用特写。全身参考选双足同高、手臂与躯干分开、贴体着装的单人 A 或 T 姿。身高按毫米输入，默认 1650。画面中没有已知标尺时，毫米尺寸依赖这一假设。
@@ -43,10 +47,24 @@
 
 `--reuse` 读取上次目录的被动配方，核对生成器与底稿摘要。眼口、表情或局部身体修改可以跳过重新识图和头坯求值。在回执查 `generator_calls`、`reused_head` 和 `reused_body`。保留上次目录即可回退。仅对本人信任的本地输入使用。
 
+## 眼睑和瞳孔微调
+
+`--style portrait --front` 能识别一对红色或蓝色虹膜时，会在正面图上逐列找上眼线的下缘、下睑与眼白的交界，再对双眼拟合一套镜像参数。估计眼角和睑缘时保持眶位、眼球和眉位不变。瞳宽取两眼中央多行的暗芯宽度，瞳高保留默认值。只有双眼都测到方向一致的近瞳高光时才采用单高光。保留前一版目录可以复测旧造型。对同一张图重新生成时，眼形和瞳孔可能变化。
+
+```sh
+./cli generate character --reuse first --output eye-study --draft \
+  --params '{"eyes":{"upper_lid_z":-1.5,"lower_lid_z":0.2,"lid_corner_z":-1,"lower_lid_sweep":-0.4,"lid_taper":0.3,"pupil_width_ratio":0.28,"pupil_height_ratio":0.38,"pupil_glint_deg":90}}'
+```
+
+- 五项睑缘参数单位为原生头部毫米，默认 0，输入范围 −8 到 8。正 Z 朝上。`upper_lid_z` 和 `lower_lid_z` 分别移动上、下睑中央，`lid_corner_z` 同时移动两个眼角。`lower_lid_sweep` 正值抬高下睑外段、压低内段。`lid_taper` 正值让上下睑在靠近眼角处向中间收拢。过大组合导致上下睑相交或外侧网格翻折时会拦截。
+- `pupil_width_ratio` 和 `pupil_height_ratio` 是瞳孔宽、高各自与虹膜直径的比值，范围 0.15–0.65，默认均为 0.4。`pupil_glint_deg` 指定一个瞳内高光，以正面画面向右为 0°、向上为 90°，范围 −180° 到 180°，按 5° 网格取整。旧配方未设角度时保留原双高光。
+- 直接从图生成时，显式指定任一睑缘参数、眼位、眼宽高、眼角倾斜或圆度，会停用整组睑缘推断。指定任一瞳孔参数或虹膜半径，会停用整组瞳孔推断。要在自动结果上只改一个值，先生成一次，再用 `--reuse` 配合 `--params`，省略原图。
+- 在 `Measurements.json` 查看 `eye_fit` 的两眼有效列数、暗芯宽度、中央睑缘和实际采用值。缺测或不可靠时记录 `lids_unobserved`、`pupil_unobserved`，疑似翻折时记录 `lids_rejected`，对应组保留原初值。原始 `features_px.eye_center` 与 `eye_height` 用于定位眼眶。采用睑缘拟合后，开口自检改用实测的 `central_rims_px`。这些数值仅用于诊断。可见开口用独立标注和最终工程复查，另看半眨、全闭与斜侧。
+
 ## 复核与交付
 
 1. 打开 `index.html` 离线旋转、缩放、看布线和调整六个表情键。下载 edits.json 后交给 `--reuse`。无 WebGL 2 时看静态预览。网页只含求值结果和参数，没有原画。表情图首格使用所选权重，其余格为固定对照。
-2. 看 `Measurements.json`、`fit.svg`。眼口误差按中性状态的开口环回投，颌宽和颏宽按裸坯标尺比较。它们是对已提取目标的残差，识别错位不会自动反映在数字里。原图缺测或超出可调范围看 `warnings`。尺寸解未通过时有 `outline_rejected_base_retained`，仅保留基底。显式 `--fit` 未通过会直接报错。
+2. 看 `Measurements.json`、`fit.svg`。眼口误差按中性状态的开口环回投，颌宽按中性装配网格的全幅投影复测。颏颈遮挡无法区分时颏宽记缺测。它们是对已提取目标的残差，识别错位不会自动反映在数字里。原图缺测或超出可调范围看 `warnings`。尺寸解未通过时有 `outline_rejected_base_retained`，仅保留基底。显式 `--fit` 未通过会直接报错。
 3. `--draft` 只给预览和配方。正式运行另存 character.blend，并在第二个 Blender 进程冷开，核对几何、边界、绕序、形态键、驱动、退化和接触。查看 `Blender.json` 中的逐状态间距及异常。检测覆盖中性、单键、部分半程和组合样本。连续运动、任意混合和视觉一致性仍需复查。可用 `./cli surface-scan checked/character.blend --object Skin --view -Y --maps maps-01` 复测，再按世界毫米用 `--roi-box` 限定颏、颊或耳根。
 4. `verified` 指 Blender 回装和抽测，`review_required` 单列待复核项。几何异常或 `--strict` 下仍有待复核项时返回 2。原始回执在 Result.json。可将 Blank.json 交给头坯工具继续雕刻。角色表情编辑使用完整目录。
 5. Blender 在 Skin 上控制键，睫毛、下齿和舌头跟随。可选 `--glb` 输出各部件形态键。GLB 消费端要给所有同名键同步赋值，Blender 驱动关系不会随 GLB 迁移。

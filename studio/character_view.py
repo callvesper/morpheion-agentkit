@@ -157,14 +157,17 @@ if(data.height)gauge("身高").textContent=data.height.toFixed(1);
 for(const [key,label] of [["face_width","头坯面宽"],["jaw_width","头坯颌宽"]]){
  const value=data.measures[key];if(Number.isFinite(value))gauge(label).textContent=value.toFixed(2);
 }
-const warning={orbit_depth_limited:"眶深保留部分偏差",hairline_estimated:"颅顶有发量估计",profile_unobserved:"侧面鼻尖缺测",depth_unobserved:"侧面深度缺测",eyes_unobserved:"眼部缺测",mouth_unobserved:"口部缺测",outline_rejected_base_retained:"尺寸拟合未通过，已保留基底",occluded_sections:"轮廓有遮挡",outline_limited:"轮廓拟合受限",feature_limits:"五官参数已限幅",standing_face_unobserved:"全身图未测面部"};
+const warning={lids_unobserved:"睑缘证据不足，沿用原开口",lids_rejected:"睑缘拟合可能翻折，沿用原开口",pupil_unobserved:"瞳孔缺测，沿用原比例",orbit_depth_limited:"眶深保留部分偏差",hairline_estimated:"颅顶有发量估计",profile_unobserved:"侧面鼻尖缺测",depth_unobserved:"侧面深度缺测",eyes_unobserved:"眼部缺测",mouth_unobserved:"口部缺测",outline_rejected_base_retained:"尺寸拟合未通过，已保留基底",occluded_sections:"轮廓有遮挡",outline_limited:"轮廓拟合受限",feature_limits:"五官参数已限幅",standing_face_unobserved:"全身图未测面部"};
 $("#review").textContent=data.warnings.length?data.warnings.length+" 项待复核":"未列警告";
 for(const code of data.warnings)text($("#notes"),"p",warning[code]||code);
-if(data.errors.length){
- const worst=data.errors.reduce((a,b)=>Math.abs(a.error_px)>Math.abs(b.error_px)?a:b);
+const measuredErrors=data.errors.filter(e=>Number.isFinite(e.error_px));
+if(measuredErrors.length){
+ const worst=measuredErrors.reduce((a,b)=>Math.abs(a.error_px)>Math.abs(b.error_px)?a:b);
  const names={nose_to_iris:"鼻尖至虹膜",nose_to_lip:"鼻唇前后差",chin_width:"颏宽",jaw_width:"颌宽",skull_width:"颅宽",skull_depth:"颅深",chin_z:"颏底",mouth_center:"嘴高",mouth_width:"嘴宽",eye_center:"眼位",eye_width:"眼宽",eye_height:"眼高",eye_x:"半眼距"};
- text($("#notes"),"p","原图最大偏差 · "+(names[worst.metric]||worst.metric)+" "+Math.abs(worst.error_px).toFixed(2)+" px");
+ text($("#notes"),"p","拟合自检最大偏差 · "+(names[worst.metric]||worst.metric)+" "+Math.abs(worst.error_px).toFixed(2)+" px");
 }
+if(data.errors.length>measuredErrors.length)text($("#notes"),"p","部分截线缺测，详见 Measurements.json");
+text($("#notes"),"p","可编辑素体初稿 · 独立验收请用 inspect --projection");
 const sliders={}, canvas=$("canvas");
 let draw=null,refresh=null,queued=false,dirty=true;
 function request(){

@@ -37,7 +37,7 @@ GOALS = {
                      "冷开确认依赖，按规格核对成品。另存一致不能代替尺寸合格。"),
     "assembly_relation": Goal((DELIVERY,), ("relations", "model_sha256", "spec_sha256"),
                               "按命名对象对核对间距和相交上限。"),
-    "visual_comparison": Goal(("views --quick",), ("reference", "candidate", "matched_views", "images"),
+    "visual_comparison": Goal(("views --quick", "inspect --projection"), ("reference", "candidate", "matched_views", "images"),
                               "对照同机位图片，查看后引用实测回执与图片并记录观察。数值表面另测。"),
 }
 SYMPTOMS = {
@@ -61,7 +61,7 @@ OUTPUT_FILES = {"generate character": ["json","images","blend_optional","glb_opt
                 "surface-scan": ["json", "images_optional"], "views --quick": ["json", "images"], "loft --quick": ["json", "images"],
                 "export": ["blend"], "contact": ["json"], "contact --balance": ["json"],
                 "sections": ["json", "html"], "preview --fit": ["json", "blend_optional"],
-                "inspect --delivery": ["json"], "dataset render": ["json", "images"]}
+                "inspect --projection": ["json","images","html"], "inspect --delivery": ["json"], "dataset render": ["json", "images"]}
 
 
 def inputs_for(key):
@@ -194,6 +194,8 @@ def intent(doc):
         # also cannot establish that the caller has an LOD capture job.
         ready = [k for k in g.routes if k not in ("project", "mesh --lod") and inputs_for(k)
                  and set(inputs_for(k)) <= available]
+        if cat=="visual_comparison" and "inspect --projection" in ready:
+            ready = ["inspect --projection"]
         selected = route or (DELIVERY if target else (ready or g.routes)[0])
         entry = dict(category=cat, tool=selected, 命令模板=template(selected),
                      required_evidence=list(g.evidence), review_hint=g.next_check,
@@ -213,7 +215,10 @@ def intent(doc):
                          missing_inputs=[f for f in ("model.blend", "reference.blend") if f not in available])
         if cat == "surface_quality" and selected == "views --quick":
             entry["suggested_category"] = "visual_comparison"
-        if selected != g.routes[0]:
+        if cat=="visual_comparison" and selected=="inspect --projection":
+            entry.update(required_evidence=["model_sha256","spec","front_passed","holdout_passed","human_review"],
+                         review_hint="先核正面与独立标注，再查侧面和留出画面。数值通过后仍需人工接受。")
+        elif selected != g.routes[0]:
             entry["coverage_warning"] = "该入口可辅助排查。分项复核仍需 " + g.routes[0] + " 的实测回执。"
         if region:
             entry["region"] = region
