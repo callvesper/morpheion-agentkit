@@ -59,7 +59,7 @@ def kernel():
             note.write_text(sha(binary))
             os.replace(binary, lib)
             os.replace(note, mark)
-    fn = ct.CDLL(str(lib)).raster
+    fn = ct.CDLL(str(lib)).raster_ids
     fn.argtypes = [
         ct.c_int,
         ct.c_int,
@@ -69,6 +69,7 @@ def kernel():
         ct.c_int,
         ct.c_double,
         ct.c_bool,
+        ct.c_void_p,
         ct.c_void_p,
     ]
     fn.restype = ct.c_int
@@ -82,7 +83,7 @@ def basis(view):
     return np.array([[c, -s * u, s * v], [s, c * u, -c * v], [0, v, u]])
 
 
-def raster(coords, faces, width, height, step, smooth):
+def raster(coords, faces, width, height, step, smooth, *, with_ids=False):
     p = np.ascontiguousarray(coords, dtype=np.float64)
     check(
         p.ndim == 2
@@ -105,11 +106,13 @@ def raster(coords, faces, width, height, step, smooth):
     check(0 < width <= 4096 and 0 < height <= 4096, "快渲尺寸无效")
     buf = np.zeros((height, width, 4), np.float32)
     buf[:, :, 0] = -np.inf
+    ids = np.full((height,width),-1,np.int32) if with_ids else None
     ret = kernel()(
-        len(p), len(f), p.ctypes.data, f.ctypes.data, width, height, step, smooth, buf.ctypes.data
+        len(p), len(f), p.ctypes.data, f.ctypes.data, width, height, step, smooth, buf.ctypes.data,
+        ids.ctypes.data if with_ids else None
     )
     check(ret == 0, "光栅化失败 " + str(ret))
-    return buf
+    return (buf,ids) if with_ids else buf
 
 
 def png(path, pixels):

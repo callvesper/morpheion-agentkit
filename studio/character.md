@@ -1,0 +1,52 @@
+# 原画拟合与可编辑角色
+
+在 Linux 上运行 `./cli help generate character`。本入口使用本仓库的头坯生成器、正交截面和独立眼口曲面。原图分析在本机运行，无需网络、模型权重或外部角色。需要造型台现有的 C++ 隔离运行环境、NumPy、g++ 和 Blender 4.5。读图另需系统 Python 3 在隔离模式下能导入 Pillow。
+
+## 从图片起稿
+
+先按 [角色起稿](README.md#从头开始做角色) 确认允许使用的输入。建议正侧同一表情、近正交，留少量透明或单色背景。正脸尽量用特写。全身参考选双足同高、手臂与躯干分开、贴体着装的单人 A 或 T 姿。身高按毫米输入，默认 1650。画面中没有已知标尺时，毫米尺寸依赖这一假设。
+
+```sh
+./cli generate character --style portrait --front front.png --side side.png \
+  --body-front standing.png --body-side profile.png --height 1650 --output first --glb
+./cli generate character --reuse first --params edits.json --output second --draft
+./cli generate character --reuse second --output checked --glb
+```
+
+多视图可以重复传同一文件，分别用 `--roi`、`--side-roi`、`--body-roi`、`--body-side-roi` 给正脸、侧脸、正身、侧身划框。四个整数依次为左上角 X、Y、宽、高，单位为按 EXIF 摆正后的原图像素。输入支持单帧 PNG、JPEG、WebP，每张至多 32 MiB、2500 万像素，框内最小边 48 像素。分析时框内等比缩小到 1400 × 1600 以内。报告坐标相对分析框，通过 `source_size` 和 `analysis_size` 换算回原图，再加左上偏移。
+
+- 正脸先定位成对色彩显著的红色或蓝色虹膜、唇线和颏底，同时满足位置与比例条件才采用这条路径。从眼部墨色带估算开口高度，原始带宽另记 eye_ink_height。用可见下颌约束裸坯，发顶到颅顶保留估计量，排除头发覆盖的宽度和深度。侧脸按有效画幅高度配准，取鼻尖到唇部的前后差估计鼻部强度。两幅头像须裁到相近的上下界。
+- 普通轮廓按边界与局部明暗带估计眼位、口线和截面。正面缺测会保留初值并提示。没有头像时尝试从全身正面截取。复杂背景、偏转、彩妆、瞳孔遮挡、衣物外扩都会引入误差。要看 `reference.features_px`、`excluded`、`limited` 和实际三视图。
+- 身体左右取平均。侧面给深度和截面中心，默认朝左，可传 `body.side_facing` 为 `right`。投影交并比按整个输入轮廓计算，头发也计入差异。缺少侧图的深度来自比例估计。身体使用焊接颈圈、简化手掌与足部。贴体色块取自躯干参考色，只有表面材质。分指、骨架、动作、发型、配饰与独立服装另做。
+- 只做头用 `--front` 或直接 `--style anime`。无图全身加 `--body`。用 `--multiplier 2` 加密头部，求解和复验耗时随之增加。
+
+## 调参和复用
+
+`--style neutral` 为常规初值，`portrait` 用偏长眼形与更明显的唇色，`anime` 使用大眼短脸。脸型由 `--preset` 指定。也能用 `--base D_ID` 或本工具的裸坯 JSON。三者中 `--preset`、`--base` 和 `--reuse` 只能选一项。切换风格从原画或裸坯重新开始。输出目录必须尚未存在，父目录须已存在。
+
+```sh
+./cli generate character --schema
+./cli generate character --style anime --output study --draft
+./cli generate character --reuse study --output adjusted --params '{"eyes":{"iris_red":1,"eye_tip":3},"mouth":{"width":29},"pose":{"Smile":0.55,"Mouth_Open":0.4}}'
+```
+
+`--params` 支持内联 JSON 或 JSON 文件。显式参数优先于图像估计和风格初值。
+
+| 组 | 常用控制 |
+|---|---|
+| head | `generate head --list` 的原生控制。另有 `--fit` 给[八项截面标尺](head_blank.md)，显式头坯参数固定。头部参考尺度用 `--head-mm`，接入身体后按全身头高等比缩放。 |
+| eyes | 毫米坐标 `eye_x` 为半眼距，`eye_z` 为眼高位置。开口用 `eye_width`、`eye_height`、`eye_tip`。`recess` 为眼眶相对裸坯内移量，0–16 mm。侧面能定位虹膜时估算，超出范围会提示。另可调 `iris_radius`、`brow_z`、`brow_tilt`、`blink`、`lash`、`roundness`。红蓝权重 `iris_red` 和 `iris_blue` 均在 0–1，和不超过 1。 |
+| mouth | `x`、`z`、`width`、`corner` 调整静态唇形，`gap`、`smile`、`lift` 调整张口和嘴角动作幅度。 |
+| nose / ears | 鼻部用 `nose_gain`、`nose_position`、`nose_width`。耳廓用 `enabled` 或 [耳形参数](head_blank.md)，支持左右与轮廓。 |
+| body | `--schema` 的 body_reuse 列出可局部修改的胸腰臀宽、肩宽、臂长和手臂角度。重定身高时重新提供站姿图。 |
+| pose | `Blink_L`、`Blink_R`、`Smile`、`Mouth_Open`、`Mouth_Corner_L`、`Mouth_Corner_R`，每项 0–1。给出 pose 时整组替换，省略项归零。 |
+
+`--reuse` 读取上次目录的被动配方，核对生成器与底稿摘要。眼口、表情或局部身体修改可以跳过重新识图和头坯求值。在回执查 `generator_calls`、`reused_head` 和 `reused_body`。保留上次目录即可回退。仅对本人信任的本地输入使用。
+
+## 复核与交付
+
+1. 打开 `index.html` 离线旋转、缩放、看布线和调整六个表情键。下载 edits.json 后交给 `--reuse`。无 WebGL 2 时看静态预览。网页只含求值结果和参数，没有原画。表情图首格使用所选权重，其余格为固定对照。
+2. 看 `Measurements.json`、`fit.svg`。眼口误差按中性状态的开口环回投，颌宽和颏宽按裸坯标尺比较。它们是对已提取目标的残差，识别错位不会自动反映在数字里。原图缺测或超出可调范围看 `warnings`。尺寸解未通过时有 `outline_rejected_base_retained`，仅保留基底。显式 `--fit` 未通过会直接报错。
+3. `--draft` 只给预览和配方。正式运行另存 character.blend，并在第二个 Blender 进程冷开，核对几何、边界、绕序、形态键、驱动、退化和接触。查看 `Blender.json` 中的逐状态间距及异常。检测覆盖中性、单键、部分半程和组合样本。连续运动、任意混合和视觉一致性仍需复查。可用 `./cli surface-scan checked/character.blend --object Skin --view -Y --maps maps-01` 复测，再按世界毫米用 `--roi-box` 限定颏、颊或耳根。
+4. `verified` 指 Blender 回装和抽测，`review_required` 单列待复核项。几何异常或 `--strict` 下仍有待复核项时返回 2。原始回执在 Result.json。可将 Blank.json 交给头坯工具继续雕刻。角色表情编辑使用完整目录。
+5. Blender 在 Skin 上控制键，睫毛、下齿和舌头跟随。可选 `--glb` 输出各部件形态键。GLB 消费端要给所有同名键同步赋值，Blender 驱动关系不会随 GLB 迁移。

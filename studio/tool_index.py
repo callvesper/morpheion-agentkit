@@ -258,6 +258,12 @@ TOOLS = {
 
 # Specialized inputs that cannot be substituted for the default template.
 MODES = {
+    "generate character": Tool(
+        "原画自动拟合、独立眼口拓扑与全身反求", "--front face.png --output output-dir",
+        "看正侧轮廓、眼唇间距、表情键和 Blender 冷开自交。身体参考图单独传 --body-front。",
+        "起稿","原画拟合 自动拟合 角色建模 角色生成 头像 眼口拓扑 眼球 眼睑 眨眼 嘴角 唇环 口腔 牙齿 张嘴 微笑 "
+               "形态键 表情 表情键 全身拟合 身体轮廓 单人 站姿 头身接缝 颈圈 角色素体 正侧面 三视图 "
+               "character shape keys blink mouth_open smile glb --front --body-front --body-side --draft --glb"),
     "generate head": Tool(
         "参数化头坯生成与脸型预设", "--preset oval", "用 --list 查参数，先测 inspect FILE head-blank，再接 sculpt FILE head",
         "起稿", "头模 底坯 颅面 头型 头部 三庭 颏弧 颅顶 降顶 头顶 颅顶联动 后枕 应变系数 圆脸 方脸 长脸 心形脸 Q版 "
@@ -369,6 +375,9 @@ def card(key):
     op = key.split()[0]
     spec = spec_for(key)
     result = dict(用途=spec.use, 输入模板=template(key), 实件复查=spec.review, 相关侧栏=location(spec.page))
+    if key == "generate character":
+        result.update(example_argv=["generate","character","--output","actor-01","--draft"],
+                      help_argv=["help","generate","character"])
     if key == "generate head":
         result.update(example_argv=["generate", "head", "--list"], help_argv=["help", "generate", "head"],
                       fit_argv=["generate","head","--fit-view","rulers.html"],
@@ -464,7 +473,7 @@ def lookup(words, verbose=False):
                 featured["search_ranking"] = keys
                 if keys and (len(keys) == 1 or scores[keys[0]] > scores[keys[1]]):
                     featured["首选工具"] = keys[0]
-        if keys and keys[0] in ("surface-scan", "generate head"):
+        if keys and keys[0] in ("surface-scan", "generate head", "generate character"):
             item = card(keys[0])
             ear_query = "耳" in term or any(t in {"ear", "ears", "airplane", "elf", "horizontal", "--list-ears"}
                                          or t.startswith("--ear-") for t in term.split())

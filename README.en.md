@@ -115,6 +115,8 @@ The image shows default parameters, with display materials, studio lighting and 
 
 [Head fitting](studio/head_blank.md) uses the native generator and section measurements. Run `./studio/cli generate head --preset round --fit-view first.html` to set millimetre targets in an offline three-view report. Fit them with `--fit targets.json`. Add `--jaw-follow 1` to distribute changes under the chin and into the front of the neck.
 
+[Character fitting](studio/character.md) takes explicit front and profile images. Run `./studio/cli generate character --style portrait --front face.png --output first`. Add `--body-front` and `--body-side` for a standing figure. Preview six expression keys in first/index.html and iterate with `--reuse first`. Hands and feet are simplified. The output has no body rig.
+
 ## Quick start
 
 Use Python 3.11 or later, NumPy and Blender 4.5. Put Blender on your PATH or set `BLENDER` to its executable. The CLI prefers Blender’s bundled Python. Set `MORPHEION_AGENTKIT_PYTHON` to choose another interpreter with NumPy.

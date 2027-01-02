@@ -4,6 +4,16 @@
 
 一个可直接交给 DSH Web 的 npm 组合包，包名 `@local/dsh-morpheion-agentkit`，预设 ID 为 `morpheion-agentkit`。内含造型台、建模技能、说明文档和通用样件。目标机无需克隆开发仓库，无需另装 npm 依赖。角色、历史任务、个人配置和 Blender 程序都不随包分发。分发及使用请遵守包内 `LICENSE`。
 
+## 原画拟合与表情键
+
+用 `search` 查“全身反求”或“眼口拓扑”。在 `execute` 用下面的形式传参。多视图裁框、风格和复验说明在 `runtime/studio/character.md`。读图需系统 Python 3 带 Pillow，原生求值与预览需 Linux。
+
+```json
+{"argv":["generate","character","--style","portrait","--front","face.png","--side","side.png","--output","first","--draft"]}
+```
+
+用 `viewer_file` 打开离线表情工作台，下载 edits.json 后运行 `generate character --reuse first --params edits.json --output second`。核对 `verified`、`review_required` 和 `measurements`。
+
 ## 原生头坯反求
 
 `search` 搜“头坯 标尺”。`execute` 支持一次传入毫米目标，或只给 `fit_view` 输出可编辑的离线三面标尺。颏底和颅顶是绝对 Z，其余为截面全宽或全深。明确指定的生成参数保持不变。示例同时复测裸坯。
@@ -20,8 +30,8 @@
 2. 把 `.tgz` 和同名 `.sha256` 放到**运行 DSH 的机器**，例如 `~/.dsh/tools/morpheion-agentkit/`。进入该目录，核对摘要并取得绝对路径。保留安装包，pnpm 重装时还会读取它。
 
 ```sh
-sha256sum -c dsh-morpheion-agentkit-0.0.13.tgz.sha256
-realpath dsh-morpheion-agentkit-0.0.13.tgz
+sha256sum -c dsh-morpheion-agentkit-0.0.14.tgz.sha256
+realpath dsh-morpheion-agentkit-0.0.14.tgz
 ```
 
 3. 在 DSH Web 打开「插件 → 添加插件 → 安装第三方插件」，粘贴上一步输出的绝对路径，确认安装。插件由 DSH 注册并启用。默认 Web 配置下，模块位于 `~/.dsh/profiles/web/node_modules/@local/dsh-morpheion-agentkit/`。如果改过 `DSH_HOME`，请替换目录前缀。

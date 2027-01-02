@@ -20,8 +20,8 @@ struct V {
 
 // xyz: n*3 vertices. faces: m*3 indices. out: h*w*4 camera depth + unit normals.
 // Only projected input from the fixed Python wrapper is accepted. No file or scene access.
-extern "C" int raster(int n, int m, const double* xyz, const int32_t* faces, int w,
-                      int h, double pitch, bool smooth, float* out) noexcept {
+extern "C" int raster_ids(int n, int m, const double* xyz, const int32_t* faces, int w,
+                      int h, double pitch, bool smooth, float* out, int32_t* ids) noexcept {
     if (n<=0 || m<=0 || w<=0 || h<=0 || pitch<=0 || !std::isfinite(pitch)) return -1;
     try {
         std::vector<V> p(n), normals(n,V{0,0,0});
@@ -63,10 +63,16 @@ extern "C" int raster(int n, int m, const double* xyz, const int32_t* faces, int
                         if (q.x==0 && q.y==0 && q.z==0) q=normal;
                     }
                     if (q.z<0) q=q*(-1);
+                    if(ids) ids[size_t(h-1-y)*w+x]=j;
                     hit[0]=z;hit[1]=q.x;hit[2]=q.y;hit[3]=q.z;
                 }
             }
         }
         return 0;
     } catch(...) { return -3; }
+}
+
+extern "C" int raster(int n, int m, const double* xyz, const int32_t* faces, int w,
+                      int h, double pitch, bool smooth, float* out) noexcept {
+    return raster_ids(n,m,xyz,faces,w,h,pitch,smooth,out,nullptr);
 }

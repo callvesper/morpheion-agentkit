@@ -264,6 +264,8 @@ Blender 从磁盘安装 [造型台主插件 ZIP（源码构建）](https://githu
 
 `motion … --sample` 返回库样件及 14 位样件编号。需要带工作区的普通 Blender 文件时，用 `./cli project sample-id`。可加 `--focus X Y Z 高度mm` 设置正侧两个近景。它只读取本安装的已验配方和回读记录，在单独的导出进程里从空场景重建、保存工程、重新打开并逐档核对。返回的 `工程` 路径可以直接打开，无需插件或启动脚本。
 
+[原画自动拟合、独立眼口拓扑、全身反求与表情键](character.md) 用 `./cli generate character --style anime --output first --draft` 快速起稿。正面原画用 `--front`，侧面用 `--side`。在 first/index.html 调参后，用 `./cli generate character --reuse first --params edits.json --output second` 生成工程并冷开复查。
+
 ## 从头开始做角色
 
 先做完整素体，再做头发、服装、饰品及其他细节。头部素体包括独立眼球、眶腔、眼睑、口腔内壁和舌体。先核对口周到下颌的连续轮廓，再检查闭唇与张口时的牙弓遮挡、咬合和穿插。复用手足时检查指趾结构、腕踝接缝和代表动作。仅有表面浮雕时登记为「头壳」。

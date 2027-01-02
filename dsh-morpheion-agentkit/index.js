@@ -132,7 +132,7 @@ const tools = {
     limit: {type:'integer', minimum:1, maximum:100, description:'每页条数，1–100。'},
     offset: {type:'integer', minimum:0, description:'结果偏移，第一页从 0 开始。'},
   }],
-  execute: ['生成头模用 action=generate 和 params，按毫米反求用 fit，标尺页用 fit_view，续雕用 model_id 和 adjust。也可给 argv 或 reuse_report，三种方式任选其一。小鼻浅颏形检用 --style stylized，下唇下方用 --smooth below-lip。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
+  execute: ['原画拟合、全身和表情用 argv 的 generate character --output 新目录，--draft 快速试算。生成头模用 action=generate 和 params，按毫米反求用 fit，标尺页用 fit_view，续雕用 model_id 和 adjust。也可给 argv 或 reuse_report，三种方式任选其一。小鼻浅颏形检用 --style stylized，下唇下方用 --smooth below-lip。曲面折痕用 surface-scan，报告复诊用 report-diagnose。遵循授权，优先副本。返回码 2 表示拦截。', {
     ...headRequest,
     argv: array('CLI 参数，首项为英文命令，如 ["loft","knob.json","--validate","--next"]。不含 shell 或 cli 前缀。'),
     reuse_report: string('复用当前任务已登记的冷开回执，传 full_result 或原 output 路径，附 item、items 或 bind_spec。'),

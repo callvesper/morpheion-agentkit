@@ -149,6 +149,9 @@ def help_topic(words, verbose):
     row = capability(key)
     op = key.split()[0]
     row["parent_help"] = "help " + op
+    if key == "generate character":
+        from character_cli import description
+        row.update(description())
     if key == "generate head":
         from recipes import head_help
         row.update(head_help())
@@ -255,6 +258,8 @@ def dispatch(argv, run):
     else:
         op = COMMANDS.get(name) or SESSION.get(name)
         check(op is not None, "Unknown command. Use ./cli help")
+    if name == "generate" and args[:1]==["character"]:
+        return run([op,*args])
     if name == "plan":
         topic = " ".join(args)
         result, status = run([op, TOPICS.get(topic.lower(), topic)])

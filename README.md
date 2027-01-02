@@ -117,6 +117,8 @@ Muse 在四核虚拟机上使用 CPU 渲染，从第一版头坯做到带精灵�
 
 图中采用默认参数。为方便比较，三个样件按不同倍率展示，材质和灯光为展示设置。表中数据来自静态求值，未测试运动中的连续碰撞。
 
+[原画拟合与表情编辑](studio/character.md) 用 `./studio/cli generate character --style portrait --front face.png --output first` 生成可编辑头部。全身正侧图另给 `--body-front` 和 `--body-side`。打开 first/index.html 调表情，用 `--reuse first` 继续。
+
 ## 快速开始
 
 准备 Python 3.11+、NumPy 和 Blender 4.5。将 Blender 加入 PATH，或把环境变量 `BLENDER` 设为可执行文件路径。工具优先使用 Blender 随附的 Python，也可以用 `MORPHEION_AGENTKIT_PYTHON` 指定带 NumPy 的解释器。

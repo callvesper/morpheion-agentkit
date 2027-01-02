@@ -12,6 +12,8 @@
 4. **完整素体复查。** 去掉遮挡，检查正、侧、背、斜视图。按关节功能测试抬臂、屈肘、提膝、屈髋和换重心，检查动作中间帧。记录未通过或未覆盖的区域。完成素体并复查后才进入头发、服装、饰品与材质。
 5. **附加层。** 按设计查 `help locks`、`help cloth`、`help ornaments`、`help material`。分别验证固定点、层间间隙和遮挡，再回到整套装配检查动作。不要靠衣物掩盖素体问题。
 
+有正侧图时可用 [角色拟合](../../../../studio/character.md) 的 `generate character --front face.png --side side.png --body-front standing.png --body-side profile.png --output first`。用 `--draft` 快速检查，再用 `--reuse first --params edits.json --output second` 复验。分开看原画缺测、轮廓差与回装抽测。简化手足和未绑定的站姿仍需继续建模。
+
 ## 分开检查五官和耳廓
 
 需要同时定多项尺寸时，用 `generate head --preset round --jaw-follow 1 --fit-view first.html` 查八项裸坯标尺。把毫米目标写入 JSON，再用同一初值和 `--fit targets.json --fit-view next.html --inspect head-blank --validate` 求解。`chin_z`、`crown_z` 是绝对高度。看 `head_fit.evaluated_error_mm` 和 `surface_failures`。先测裸坯，再添加五官并重新验收。详见 `studio/head_blank.md`。

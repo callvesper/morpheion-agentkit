@@ -104,7 +104,9 @@ def command(argv, stdin=None, *, worker=False):
     p = subprocess.run([sys.executable, "-I", "-X", "utf8", "-B", str(entry), *argv],
                        input=stdin or "", encoding="utf-8", capture_output=True, env=env)
     try:
-        if (argv[0] == "report" and p.returncode == 0
+        if argv[:2]==["generate","character"] and p.returncode in (0,2):
+            data = json.RawReport(wire.loads(p.stdout))
+        elif (argv[0] == "report" and p.returncode == 0
                 and any(a == "--level" and b == "raw" for a, b in zip(argv, argv[1:]))):
             data = json.RawReport(wire.loads(p.stdout))
         else:
@@ -126,6 +128,9 @@ def command(argv, stdin=None, *, worker=False):
     return p.returncode, data, p.stdout
 
 
+CHARACTER_TERMS = frozenset("原画 原画拟合 自动拟合 角色 角色生成 角色建模 全身 全身反求 全身拟合 独立眼口拓扑 眼口拓扑 眼睑 眼球 口腔 "
+                            "微笑 张嘴 眨眼 形态键 表情 表情键 嘴角 牙齿 站姿 角色素体 正侧面 身体轮廓 头身接缝 颈圈 "
+                            "character shape keys blink mouth_open smile glb --body-front --body-side --draft".split())
 SURFACE_TERMS = frozenset("曲面 光顺 曲面折痕 曲率 折痕 曲率图 斑马纹 curvature zebra crease heatmap smoothness inspect_surface.scan".split())
 HEAD_TERMS = frozenset("头坯 底坯 脸型 头模 颅面 参数化头坯 参数化 脸型预设 head parametric "
                        "标尺 下颌联动 颏底 截面反求 头坯反求 头部拟合 尺寸拟合 轮廓对照 --jaw-follow --fit-view --fit --fit-tolerance --fit-steps "
@@ -142,6 +147,8 @@ def search(args):
         for k in options:
             if k in args:
                 argv.extend(["--" + k, str(args[k])])
+    elif args.get("help") and word and all(term in CHARACTER_TERMS for term in word.casefold().split()):
+        argv = ["help","generate character"]
     elif args.get("help") and word and all(term in SURFACE_TERMS for term in word.casefold().split()):
         argv = ["help", "--index", word] if len(word.split()) > 1 else ["help", "surface-scan"]
     elif args.get("help") and word and word.casefold() != "head" and all(
@@ -934,9 +941,15 @@ def inventory_summary(data):
 
 def continuation(data):
     """Retain machine-readable handles in their original positions, even on the second size cut."""
-    if type(data) is not dict:
+    if not isinstance(data,dict):
         return {}
     kept = {}
+    if "character_dir" in data:
+        for key in ("character_dir","result_file","project","viewer_file","glb_file","draft","full_body","head_blank_file",
+                    "character_recipe","preview_sheet","figure_sheet",
+                    "measurements","verified","review_required","warnings","geometry_issues","expression_keys","generator_calls"):
+            if key in data and len(dump({**kept,key:data[key]}))<=1700:
+                kept[key] = data[key]
     if data.get("inventory") and isinstance(data.get("mesh_inventory"), list):
         return inventory_summary(data)
     if isinstance(data.get("head_fit"),dict):

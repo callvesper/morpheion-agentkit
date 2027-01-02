@@ -172,6 +172,19 @@ try {
     assert.ok(entry.model_tools['surface-scan'])
   }
   await assert.rejects(call('morpheion_agentkit_execute',{argv:['sculpt','','head']}),/exit_code.*1/)
+  const characterTerms=['原画拟合','全身反求','眼口拓扑','表情键']
+  for(const query of characterTerms){
+    const entry=await call('morpheion_agentkit_search',{query})
+    assert.ok(entry.model_tools['generate character'],query)
+    assert.equal(entry.recommended_tool,'generate character',query)
+    assert.deepEqual(entry.example_argv,['generate','character','--output','actor-01','--draft'],query)
+  }
+  for(const query of ['generate character',characterTerms.join(' ')]){
+    const help=await call('morpheion_agentkit_search',{query,help:true})
+    assert.equal(help.tool,'generate character',query)
+    assert.ok(help.usage.some(line=>line.includes('--body-front') && line.includes('--body-side')),query)
+    assert.ok(help.usage.some(line=>line.includes('--reuse') && line.includes('--params')),query)
+  }
   const rulersSearch=await call('morpheion_agentkit_search',{query:'头坯 标尺'})
   assert.equal(rulersSearch.recommended_tool,'generate head')
   assert.equal(rulersSearch.example_argv[2],'--fit-view')
@@ -259,6 +272,22 @@ try {
       {params:{ears:{left:{bend:'one'}}}}, {params:{brows:{unknown:1}}},
       {params:{unknown_option:0}}, {params:{crown_profile:'untested'}},
     ]) await assert.rejects(head(bad))
+    const character=await head({argv:['generate','character','--output','check','--draft']})
+    assert.equal(character.exit_code,0)
+    const draft=character.model_results
+    assert.equal(draft.draft,true)
+    assert.equal(draft.verified,false)
+    assert.equal(draft.project,undefined)
+    assert.deepEqual(draft.expression_keys,['Blink_L','Blink_R','Smile','Mouth_Open','Mouth_Corner_L','Mouth_Corner_R'])
+    const folder=await realpath('check')
+    assert.equal(draft.character_dir,folder)
+    for(const [key,file] of Object.entries({result_file:'Result.json',character_recipe:'Character.json',
+      head_blank_file:'Blank.json',viewer_file:'index.html',measurements:'Measurements.json',preview_sheet:'expressions.png'})){
+      assert.equal(draft[key],join(folder,file),key)
+      assert.ok(existsSync(draft[key]),key)
+    }
+    const receipt=JSON.parse(await readFile(draft.result_file,'utf8'))
+    assert.deepEqual(receipt.expression_keys,draft.expression_keys)
     const rulers=await head({action:'generate',params:{jaw_follow:.5},fit:{crown_z:254},fit_view:'head-fit.html',inspect:'head-blank',validate:true})
     assert.equal(rulers.exit_code,0)
     assert.ok(rulers.model_id && rulers.model_results.head_fit.view_file.endsWith('head-fit.html'))
