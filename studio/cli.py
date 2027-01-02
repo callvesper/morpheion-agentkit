@@ -48,6 +48,10 @@ def main(argv):
         check(args[1] in catalog.CHECKS, "验证只接受自测或复验命令")
         args = args[1:]
     op = args[0]
+    if op in ('角色拟合自测', '角色拟合复验'):
+        from character_checks import run
+        check(len(args) == 1, '角色拟合检查仅使用合成试片，不接受工程输入')
+        return run(live=op == '角色拟合复验')
     if op == "样本集" or args == ["帮助", "样本集"]:
         from dataset_cli import command
         return command(args[1:] if op == "样本集" else [])

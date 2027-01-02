@@ -158,6 +158,7 @@ for(const [key,label] of [["face_width","头坯面宽"],["jaw_width","头坯颌�
  const value=data.measures[key];if(Number.isFinite(value))gauge(label).textContent=value.toFixed(2);
 }
 const warning={lids_unobserved:"睑缘证据不足，沿用原开口",lids_rejected:"睑缘拟合可能翻折，沿用原开口",pupil_unobserved:"瞳孔缺测，沿用原比例",orbit_depth_limited:"眶深保留部分偏差",hairline_estimated:"颅顶有发量估计",profile_unobserved:"侧面鼻尖缺测",depth_unobserved:"侧面深度缺测",eyes_unobserved:"眼部缺测",mouth_unobserved:"口部缺测",outline_rejected_base_retained:"尺寸拟合未通过，已保留基底",occluded_sections:"轮廓有遮挡",outline_limited:"轮廓拟合受限",feature_limits:"五官参数已限幅",standing_face_unobserved:"全身图未测面部"};
+warning.nose_y_mismatch="正侧面鼻尖高度不一致，请核对定标与标注";
 $("#review").textContent=data.warnings.length?data.warnings.length+" 项待复核":"未列警告";
 for(const code of data.warnings)text($("#notes"),"p",warning[code]||code);
 const measuredErrors=data.errors.filter(e=>Number.isFinite(e.error_px));

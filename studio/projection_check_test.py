@@ -67,6 +67,12 @@ def spec():
 
 
 class Samples(unittest.TestCase):
+    def test_summary_error_does_not_echo_input_path(self):
+        with tempfile.TemporaryDirectory(prefix='PrivateDirectory') as folder:
+            with self.assertRaisesRegex(ValueError,'独立复测失败') as caught:
+                command(['--summary',folder])
+            self.assertNotIn('PrivateDirectory', str(caught.exception))
+
     def test_clipped_missing_or_occluded_is_never_zero(self):
         ref = np.full((161,241,4),255,np.uint8)
         frame = dict(ids=np.full((161,241),-1),rgb=ref[:,:,:3])
@@ -119,6 +125,36 @@ class Samples(unittest.TestCase):
                             objects=["Skin"]),ref,frame,["Skin"])
         self.assertEqual(test["mean_span_error_px"],-12)
         self.assertFalse(test["passed"])
+
+    def test_lip_color_is_not_a_seam_displacement(self):
+        # Hold all first hits fixed. Changing only the material can move the
+        # coloured edges while the dark seam stays exactly where it was.
+        ref = np.full((40,60,4),255,np.uint8)
+        ref[10:31,:,:3] = [180,62,82]
+        ref[20,:,:3] = [65,8,10]
+        frame = dict(ids=np.zeros((40,60),int),rgb=ref[:,:,:3].copy())
+        args = dict(samples=[20,30,40],objects=['Skin'],max_px=3,window=[4,36])
+
+        def read(kind):
+            return measure(dict(args,id=kind,kind=kind),ref,frame,['Skin'])['score_px']
+
+        self.assertEqual((read('lip_line'),read('lip_band')),(0.,0.))
+        frame['rgb'][10:14] = frame['rgb'][27:31] = [180,145,147]
+        self.assertEqual((read('lip_line'),read('lip_band')),(0.,8.))
+        frame['rgb'][:] = ref[:,:,:3]
+        frame['rgb'][20],frame['rgb'][24] = [180,62,82],[65,8,10]
+        self.assertEqual((read('lip_line'),read('lip_band')),(4.,0.))
+
+    def test_profile_landmarks_do_not_certify_intermediate_rows(self):
+        ref = np.full((40,60,4),255,np.uint8)
+        ids = np.full((40,60),-1)
+        ids[:,10:] = 0
+        ids[18:23,10:18] = -1
+        curve = dict(id='profile',kind='silhouette',objects=['Skin'],edge='left',max_px=4,
+                     samples=[[y,10] for y in (10,15,20,25,30)])
+        result = measure(curve,ref,dict(ids=ids,rgb=ref[:,:,:3]),['Skin'])
+        self.assertEqual([r['error_px'][0] for r in result['rows']], [0,0,8,0,0])
+        self.assertFalse(result['passed'])
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"),"Linux viewport renderer")
@@ -220,6 +256,25 @@ class Delivery(unittest.TestCase):
         status.write_text(json.dumps(manifest))
         with self.assertRaisesRegex(ValueError,"独立复测"):
             command(["--status",str(self.view)])
+        with self.assertRaisesRegex(ValueError,"独立复测"):
+            command(["--summary",str(self.view)])
+
+    def test_summary_is_read_only_and_excludes_free_text(self):
+        self.source['views'][0]['id'] = 'PrivateView'
+        self.source['views'][0]['curves'][0]['id'] = 'PrivateCurve'
+        receipt, _ = self.run_check()
+        self.decide(receipt, 'reject')
+        before = {f.name:sha256(f.read_bytes()).digest() for f in self.view.iterdir()}
+        summary, code = command(['--summary',str(self.view)])
+        self.assertEqual(code,2)
+        self.assertEqual(summary['evidence_id'],receipt['evidence_id'])
+        self.assertEqual(summary['human_review'],'reject')
+        self.assertFalse(summary['accepted'])
+        self.assertEqual(summary['views'][0]['measures'][0]['score_px'],12.)
+        for private in ('PrivateView','PrivateCurve','fixture only','Synthetic test',str(self.work),
+                        'front.png','view-1','pid','source','objects','rows','reviewer'):
+            self.assertNotIn(private,json.dumps(summary))
+        self.assertEqual(before, {f.name:sha256(f.read_bytes()).digest() for f in self.view.iterdir()})
 
     def test_holdout_cannot_be_relabelled(self):
         for update in ("same","yaw","missing","duplicate","overlap","reencoded","same_eye","wrong_scope"):

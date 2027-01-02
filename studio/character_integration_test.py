@@ -187,9 +187,86 @@ class CharacterWorkflow(unittest.TestCase):
         self.assertIn('--output', error['error_message'])
         self.assertEqual({p.name: digest(p) for p in first.iterdir()}, before)
 
+    def test_explicit_cold_generation_repeat_and_revoke(self):
+        from character_image_test import portrait
+        pixels, mask, _ = portrait()
+        noisy = pixels.copy()
+        noisy[~mask] = np.random.default_rng(17).integers(0, 256, ((~mask).sum(), 3), dtype=np.uint8)
+        png(self.work/'front.png', pixels)
+        png(self.work/'noisy.png', noisy)
+        inputs = {name:digest(self.work/name) for name in ('front.png','noisy.png')}
+        (self.work/'STATIC_ACCEPTANCE_STATUS.json').write_text(json.dumps(dict(
+            pixel_provenance='FITTED', source='Analytic face fixture', files=inputs)), encoding='utf-8')
+        marks = dict(format='morpheion/observations/1',
+                     front=dict(size_px=[400,500], center_x=200, crown_y=30, chin_y=470,
+                                eyes=[[104,250,164,280],[236,250,296,280]], mouth=[176,365,224]),
+                     contour=dict(bounds_y_px=[330,417], rows_px=[[363,76,326.5],
+                                  [374,83.25,319.25],[385,91.75,311]], tolerance_mm=.13))
+        args = ['--observations', json.dumps(marks), '--params', '{"ears":{"enabled":false}}']
+        runs = [self.work/name for name in ('first','repeat','noisy','replay','undo')]
+        first, repeat, changed, replay, undo = runs
+        for out in (first, repeat):
+            result = self.generate('--front', 'front.png', *args, '--output', out)
+            self.assertFalse(result['independent_acceptance'])
+            self.assertTrue(result['verified'])
+            self.assertGreater(result['generator_calls'], 0)
+        self.generate('--front','noisy.png', *args, '--draft','--output',changed)
+        original = {p.name:digest(p) for p in first.iterdir()}
+        result = self.generate('--reuse', first, '--output', replay)
+        self.assertEqual(result['generator_calls'], 0)
+        self.assertTrue(result['verified'])
+        for folder in (repeat, changed, replay):
+            for name in ('Blank.json', 'Head.json', 'Character.json'):
+                self.assertEqual(digest(folder/name), original[name], (folder.name, name))
+            r = read(folder/'Measurements.json')['contour']
+            self.assertEqual(r['status'], 'fitted')
+            self.assertEqual(r['replayed'], folder == replay)
+            self.assertLessEqual(r['assembled_peak_mm'], .13)
+        def states(folder):
+            return {k:v['digest'] for k,v in read(folder/'Blender.json')['states'].items()}
+        self.assertEqual(states(first), states(repeat))
+        self.assertEqual(states(first), states(replay))
+        self.generate('--reuse', replay, '--drop-contour','--draft','--output', undo)
+        unedited = read(undo/'Character.json')
+        self.assertNotIn('contour', unedited)
+        self.assertEqual(digest(undo/'Head.json'), original['Head.json'])
+        self.assertNotEqual(digest(undo/'expressions.png'), original['expressions.png'])
+        baseline = self.work/'no-contour'
+        plain = {k:v for k,v in marks.items() if k != 'contour'}
+        self.generate('--front','front.png','--observations',json.dumps(plain),*args[2:],
+                      '--draft','--output',baseline)
+        for name in ('Character.json', 'Head.json', 'expressions.png'):
+            self.assertEqual(digest(baseline/name), digest(undo/name), name)
+        refused = self.work/'refused'
+        self.generate('--reuse',first,'--params','{"nose":{"nose_gain":0.31}}',
+                      '--draft','--output',refused,code=1)
+        self.assertFalse(refused.exists())
+        marks['contour']['rows_px'][0][1] = None
+        failure = self.generate('--front','front.png','--observations',json.dumps(marks),
+                                '--draft','--output',refused,code=2)
+        self.assertEqual(failure['contour']['status'], 'missing')
+        self.assertFalse(refused.exists())
+        self.assertEqual({p.name:digest(p) for p in first.iterdir()}, original)
+
+    def test_side_iris_without_front_eyes_keeps_depth_unobserved(self):
+        self.inputs()
+        size = lambda name: list(map(int, np.frombuffer((self.work/name).read_bytes()[16:24], dtype='>u4')))
+        marks = dict(format='morpheion/observations/1',
+                     front=dict(size_px=size('front.png'), center_x=90, crown_y=30, chin_y=470),
+                     side=dict(size_px=size('side.png'), crown_y=30, chin_y=470,
+                               facing='left', nose=[40,330], lip=[60,370], iris=[90,268]))
+        target = self.work/'side-only'
+        self.generate('--front','front.png','--side','side.png','--observations',json.dumps(marks),
+                      '--draft','--output',target)
+        r = read(target/'Measurements.json')
+        self.assertIn('eyes_unobserved', r['warnings'])
+        self.assertEqual(r['eye_recess_mm'], 0.)
+        self.assertNotIn('pre_cut_estimate_mm', r['reference']['profile'])
+
     def test_invalid_requests_leave_no_output(self):
         dest = self.work / 'failed'
         for args in (('--body-side', 'side.png'), ('--height', '0'), ('--draft', '--glb'),
+                     ('--observations','{}'), ('--drop-contour',),
                      ('--params', '{"pose":{"Smile":1.1}}'),
                      ('--params', '{"body":{"waist_width_mm":-1}}'),
                      ('--params', '{"eyes":{"unknown":0}}')):

@@ -41,7 +41,7 @@ COMMANDS = {k: v for group in GROUPS.values() for k, v in group.items()}
 SESSION = pairs("start:开始 status:状态 refresh:刷新工具 stop:结束 plugins:插件指引")
 TESTS = {
     **COMMANDS,
-    **pairs("surface:曲面 peak:追峰 faces:面检 head:头坯 polish:精修 batch:批量 shape:量形"),
+    **pairs("surface:曲面 peak:追峰 faces:面检 head:头坯 polish:精修 batch:批量 shape:量形 character:角色拟合"),
 }
 WORKFLOWS = {
     "geometry": ["example knob > knob.json", "loft knob.json --validate", "export knob.json knob.blend --verify", "inspect --delivery --example > checks.json", "inspect --delivery knob.blend --spec checks.json", "verify loft"],
@@ -108,7 +108,7 @@ MODULES = dict(
 TEST_MODULE = {"折角", "关节", "饰组", "裁片", "发束"}
 EXTRAS = {"转移": ("--柔摆", "sway"), "适衣": ("--联片", "joined")}
 PAIR = set(MODULES) | set(
-    "骨架 权重 曲面 拓扑 测站 补点 追峰 对照 面检 头坯 函数 放样 连拍 样册 沿束 摄影 材质 回传 通用件 量体".split()
+    "骨架 权重 曲面 拓扑 测站 补点 追峰 对照 面检 头坯 角色拟合 函数 放样 连拍 样册 沿束 摄影 材质 回传 通用件 量体".split()
 )
 ACCEPT_ONLY = set("起稿 胯部 顺角 精修 连雕 批量 动作 量形 全身对标 曲线对标 局部保护 关节剖面 搭盖".split())
 ALIASES = {"顺角自测": "曲面自测"}

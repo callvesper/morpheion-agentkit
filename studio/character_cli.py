@@ -33,6 +33,7 @@ def description():
     return dict(
         usage=["generate character --output head-01",
                "generate character --style portrait --front face.png --side profile.png --output fitted",
+               "generate character --front face.png --observations points.json --output marked",
                "generate character --style anime --output anime",
                "generate character --front face.png --body-front standing.png --body-side side.png --height 1650 --output actor --glb",
                "generate character --reuse actor --params edits.json --output actor-02",
@@ -40,6 +41,7 @@ def description():
         reference="正面头像配可选侧面。--roi 和 --side-roi 按 X Y 宽 高裁框。全身图用 --body-front / --body-side，单人近正交 A 或 T 姿、透明或纯色底。--body 按参数生成全身。",
         native="--style neutral / portrait / anime 提供起始参数，显式参数优先。--preset 六种脸型，--base 使用本工具裸坯，--multiplier 1 或 2。--fit 使用 generate head 的八项毫米标尺。",
         edit="--params 支持 head、eyes、mouth、nose、ears、body、pose。--reuse 给上次输出目录。--schema 查键。",
+        observations="--observations 接收相对原始裁框的像素标注，替代头像自动识别；另可指定正面轮廓带。--reuse 时用 --drop-contour 单独撤回该带。独立验收标注不能作为拟合输入。",
         delivery="输出为可编辑素体初稿。另用 inspect --projection 做独立投影验收。默认给 Blender 工程、参数、测量和表情预览。--draft 只求解预览，--glb 另存 GLB，--strict 将待复核项标为退出码 2。详见 character.md。")
 
 
@@ -51,6 +53,9 @@ def schema():
     return dict(**GROUPS,styles=["neutral","portrait","anime"],head=list(HEAD_OPTIONS.values()),targets=list(AXES),
                 ears=["enabled","ear_preset",*EAR_KEYS,*EAR_DATA],
                 body=sorted(OPTIONS),body_reuse=sorted(EDITABLE),
+                observations=dict(format='morpheion/observations/1',
+                    front=dict(size_px=[400,500],center_x=200,crown_y=30,chin_y=470,
+                               eyes=[[100,245,168,277],[232,245,300,277]],mouth=[170,390,230],nose_y=338)),
                 units="原生头坯坐标为 mm，X 横向，−Y 前，Z 上。eye_x 半眼距，z 为唇中。接身体后头按身高等比缩放。pose 各项 0–1。睑缘偏移 ±8 mm，正 Z 向上。瞳宽高相对虹膜直径为 0.15–0.65，高光角度为 −180° 到 180°。")
 
 
@@ -58,7 +63,8 @@ def parse(args):
     opts = {}
     sizes = dict(output=1,front=1,side=1,roi=4,side_roi=4,body=0,body_front=1,body_side=1,
                  body_roi=4,body_side_roi=4,height=1,head_mm=1,preset=1,params=1,multiplier=1,
-                 style=1,base=1,reuse=1,fit=1,draft=0,blend=0,glb=0,strict=0)
+                 style=1,base=1,reuse=1,fit=1,draft=0,blend=0,glb=0,strict=0,
+                 observations=1,drop_contour=0)
     rest = list(args)
     while rest:
         flag = rest.pop(0)
@@ -74,6 +80,8 @@ def parse(args):
                        ("body_side_roi","body_side"),("body_side","body_front"),("head_mm","front")):
         check(crop not in opts or image in opts,"--"+crop.replace("_","-")+" 需要对应的 --"+image.replace("_","-"))
     check("side" not in opts or "front" in opts,"--side 需要 --front")
+    check("observations" not in opts or "front" in opts,"--observations 需要单独的 --front")
+    check("drop_contour" not in opts or "reuse" in opts,"--drop-contour 需要 --reuse")
     check(len({"base","reuse","preset"}.intersection(opts))<=1,"--base、--reuse、--preset 请选择一项")
     check(opts.get("preset","oval") in head_presets(),"未知头坯预设")
     check(opts.get("multiplier","1") in ("1","2"),"--multiplier 需要 1 或 2")
@@ -130,7 +138,11 @@ def options(opts):
     if "reuse" in opts:
         base = payload(Path(opts["reuse"])/"Character.json")
         check(base.get("format")==FORMAT,"--reuse 需要上次 generate character 输出目录")
-        check(not base.keys()-(allowed|{"format","style","study_suit","reference_review","multiplier","preset","cache_key","blank_sha256"}),"角色配方含未知字段")
+        check(not base.keys()-(allowed|{"format","style","study_suit","reference_review","multiplier","preset","cache_key","blank_sha256","contour"}),"角色配方含未知字段")
+        check('drop_contour' not in opts or 'contour' in base, '上次配方没有可撤回的轮廓修订')
+        check('contour' not in base or type(base['contour']) is dict, '无效的轮廓修订')
+        check('contour' not in base or 'front' not in opts or 'drop_contour' in opts,
+              '更换原画前请先用 --drop-contour 撤回旧轮廓')
         check(type(base.get("multiplier")) is int and base["multiplier"] in (1,2)
               and type(base.get("preset")) is str and base["preset"] in head_presets()
               and type(base.get("head")) is dict and type(base.get("body",{})) is dict,"角色配方基底或倍率异常")
@@ -152,7 +164,8 @@ def _images(opts):
     pics = {}
     for name,crop in (("front","roi"),("side","side_roi"),("body_front","body_roi"),("body_side","body_side_roi")):
         if name in opts:
-            pics[name] = image(opts[name],opts.get(crop))
+            explicit = 'observations' in opts and name in ('front','side')
+            pics[name] = image(opts[name],opts.get(crop),segment=not explicit)
     if "front" not in pics and "body_front" in pics and "reuse" not in opts:
         rgb,mask,record = pics["body_front"]
         try:
@@ -216,7 +229,19 @@ def _native(opts,patch,old,pics,out,report):
     mesh,measures = sample(first[0])
     report["before_mm"] = measures
     image_fit = None
-    if "front" in pics:
+    if 'observations' in opts:
+        from character_observations import observe_explicit
+        marks = payload(opts['observations'])
+        digest = sha256(json.dumps(marks,sort_keys=True).encode()).hexdigest()
+        has_contour = 'contour' in marks
+        contour = marks.pop('contour', None)
+        image_fit = observe_explicit(marks, pics['front'][2], pics['side'][2] if 'side' in pics else None,
+                                     measures, float(opts['head_mm']) if 'head_mm' in opts else None)
+        image_fit['observations_sha256'] = digest
+        if has_contour:
+            from character_contour import calibrated_request
+            report['contour_request'] = calibrated_request(contour, image_fit, measures['crown_z'])
+    elif "front" in pics:
         try:
             image_fit = observe(pics["front"],pics.get("side"),measures,
                                 float(opts["head_mm"]) if "head_mm" in opts else None)
@@ -392,13 +417,24 @@ def _work(opts,out):
     pose = patch.get("pose",old.get("pose",{}))
     check(all(0<=x<=1 for x in pose.values()),"形态键权重需要 0–1")
     mesh,key = _head(raw,nose,ears,opts,old,out,report)
-    if ref and "recess" not in patch.get("eyes",{}):
+    # Estimate on the unedited base so dropping a stroke cannot retain its
+    # influence on orbital depth. A side iris alone is not a frontal eye chart.
+    if ref and 'eye_center' in ref['features_px'] and "recess" not in patch.get("eyes",{}):
         from character_portrait import eye_depth
         eye_depth(ref,mesh,eyes,metrics)
+    revision = None
+    if 'contour_request' in report or ('contour' in old and 'drop_contour' not in opts):
+        from character_contour import revise
+        mesh, revision, report['contour'] = revise(mesh, report.pop('contour_request', None),
+                                                   None if 'drop_contour' in opts else old.get('contour'))
+        if report['contour']['status'] in ('blocked', 'missing'):
+            return dict(contour=report['contour'], verified=False, review_required=True, independent_acceptance=False)
     report["eye_recess_mm"] = eyes.get("recess",0.)
     recipe = dict(format=FORMAT,style=style,preset=preset,multiplier=density,cache_key=key,
                   blank_sha256=sha(out/"Blank.json"),pose=pose,eyes=eyes,mouth=mouth,nose=nose,ears=ears,
                   head={k:v for k,v in wire.external(params).items() if k in HEAD_OPTIONS.values()})
+    if revision is not None:
+        recipe['contour'] = revision
     # Retain visibility limitations during local edits. Geometry is always
     # remeasured; a cached fit must never imply that an occlusion disappeared.
     notes = dict(old.get("reference_review",{}))
@@ -434,6 +470,10 @@ def _work(opts,out):
     parts,measured = assemble(mesh,form["格数"],metrics,eye_options,mouth_options,body,front,side,style,suit)
     check(set(parts[0]["shapes"])==set(KEYS),"缺少角色表情键")
     report.update(measured)
+    if revision is not None:
+        from character_contour import verify_assembly
+        if not verify_assembly(parts, report, revision):
+            return dict(contour=report['contour'], verified=False, review_required=True, independent_acceptance=False)
     if body is not None:
         report["warnings"].extend(measured["body"]["warnings"])
     if ref:
@@ -446,6 +486,8 @@ def _work(opts,out):
                   vertices=sum(len(p["v"]) for p in parts),objects=[p["name"] for p in parts],
                   expression_keys=list(parts[0]["shapes"]),full_body=body is not None,
                   draft=bool(opts.get("draft")),verified=False)
+    if revision is not None:
+        result['contour'] = {k:report['contour'][k] for k in ('status','assembled_peak_mm','replayed')}
     if body is not None:
         result.update(body_metrics=measured["body"],reused_body=report["reused_body"])
     if not opts.get("draft"):
@@ -478,6 +520,8 @@ def command(args):
         out = Path(tmp)/"result"
         out.mkdir()
         result = _work(opts,out)
+        if 'contour' in result and result['contour']['status'] in ('blocked', 'missing'):
+            return wire.RawReport(result),2
         paths = dict(viewer_file="index.html",project="character.blend",glb_file="character.glb",character_recipe="Character.json",
                      head_blank_file="Blank.json",measurements="Measurements.json",preview_sheet="expressions.png",
                      blender_report="Blender.json",figure_sheet="figure.png",fit_chart="fit.svg")

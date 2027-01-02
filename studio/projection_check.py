@@ -24,11 +24,13 @@ USAGE = "inspect --projection model.blend --spec checks.json --output new-dir"
 
 def description():
     return dict(usage=[USAGE,"inspect --projection --example","inspect --projection --status DIR",
+                       "inspect --projection --summary DIR",
                        "inspect --projection --record DIR --review decision.json"],
                 scope="blockout 检查可编辑结构初稿。likeness 另查外观和人工相似度。均需独立正面和留出视角。",
                 input="每视图给 image、roi、role、camera 与 curves。只读冷开最终 .blend，按可见首交测量。见 projection.md。",
                 evidence="0 表示投影数值通过，2 表示超差或缺测。最终通过还须人工接受，查 --status 的 accepted。",
-                review="决定文件含 evidence_id、decision (accept/reject)、reviewer、note，须来自人工明确结论。")
+                review="决定文件含 evidence_id、decision (accept/reject)、reviewer、note，须来自人工明确结论。",
+                summary="--summary 冷开复核后只输出分项读数与结论，无图像、路径、名称或评语。不能替代原证据。")
 
 
 def example():
@@ -296,7 +298,18 @@ def _replay(report,files,parent):
               "独立复测与存档不一致，不能接受")
 
 
-def review(folder,decision_path=None):
+def _summary(response, report):
+    # Only verified numeric fields, enumerations and the evidence digest. Do
+    # not copy user-defined IDs, object names, reviewer notes or image paths.
+    fields = ('scope','evidence_id','numerical_passed','front_passed','holdout_passed','human_review','accepted')
+    metrics = ('kind','samples','valid','max_px','score_px','passed')
+    views = [dict(role=v['role'], passed=v['passed'],
+                  measures=[{k:m[k] for k in metrics} for m in v['measures']]) for v in report['views']]
+    return RawReport(dict(format='morpheion/projection-summary/1', views=views,
+                          **{k:response[k] for k in fields}))
+
+
+def review(folder,decision_path=None,*,summary=False):
     check(folder.is_dir(),"请提供已生成的独立验收目录")
     with exclusive(folder,directory=True,wait=True):
         status = _path(folder/STATUS)
@@ -326,6 +339,8 @@ def review(folder,decision_path=None):
             check(type(stamp) is str and stamp,"记录缺少时间")
             _decision(decision,identity,report["numerical_passed"])
         response = _status(folder,report,identity,decision)
+        if summary:
+            response = _summary(response,report)
         return response,0 if response["accepted"] else 2
 
 
@@ -336,6 +351,13 @@ def command(args):
         return RawReport(description()),0
     if len(args)==2 and args[0]=="--status":
         return review(_path(args[1]))
+    if len(args)==2 and args[0]=="--summary":
+        try:
+            return review(_path(args[1]),summary=True)
+        except Exception:
+            # The outer CLI prints exception text, including paths from nested
+            # image decoders and Blender. Keep those diagnostics local to --status.
+            raise ValueError('无法生成摘要：独立复测失败，请在本机使用 --status 查看原因') from None
     if len(args)==4 and args[0]=="--record" and args[2]=="--review":
         return review(_path(args[1]),_path(args[3]))
     check(len(args)==5 and set(args[1::2])=={"--spec","--output"},USAGE)

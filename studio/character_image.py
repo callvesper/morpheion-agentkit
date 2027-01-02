@@ -33,7 +33,7 @@ with Image.open(io.BytesIO(sys.stdin.buffer.read()),formats=("PNG","JPEG","WEBP"
 """
 
 
-def image(path, roi=None):
+def image(path, roi=None, *, segment=True):
     src = Path(path).absolute()
     for p in (*src.parents,src):
         check_path(p)
@@ -51,7 +51,8 @@ def image(path, roi=None):
     w,h,n,m = struct.unpack_from("<4I",p.stdout)
     check(len(p.stdout)==16+n*m*4 and min(n,m)>=48, "原画或裁框过小，最小边 48 像素")
     pixels = np.frombuffer(p.stdout,dtype=np.uint8,offset=16).reshape(m,n,4)
-    mask,method = foreground(pixels)
+    # Explicit, calibrated measurements do not depend on border segmentation.
+    mask,method = foreground(pixels) if segment else (None, 'explicit')
     return pixels[:,:,:3],mask,dict(sha256=sha256(raw).hexdigest(),roi=roi,
         source_size=[w,h],analysis_size=[n,m],segmentation=method)
 

@@ -97,7 +97,11 @@ python3 -B interface_test.py
 ./cli verify rig --project --quiet
 ./cli verify weights --project --quiet
 ./cli verify compare --sample --quiet
+./cli test character
+./cli verify character
 ./cli stop
 ```
 
-Python 需带 NumPy。上述命令只用独立试片。目录共 84 项，46 个自测名含 1 个共享用例，58 个复验名。独立检查不代表全部桌面交互、连续碰撞或人物观感通过。
+Python 需带 NumPy。上述命令只用独立试片。目录共 84 项，47 个自测名含 1 个共享用例，59 个复验名。独立检查不代表全部桌面交互、连续碰撞或人物观感通过。
+
+`test character` 跑轮廓、观测、眼口、身体和投影规则等合成快检；`verify character` 另跑需要 Linux、g++、Blender 4.5 和系统 Python + Pillow 的独立冷开组。两组互补，不读取已有角色。回执按组列出用例数、耗时和未完成或失败的用例；跳过不算通过。可在本目录用带 NumPy 的 Python 执行 `python3 -B -m unittest -v 用例名` 定位。汇总通过仅表示工具试片达标，不是角色验收。
